@@ -1,16 +1,15 @@
 package io.coderf.arklab.user.activity;
-
+import androidx.annotation.NonNull;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog;
 import io.coderf.arklab.user.R;
 import io.coderf.arklab.user.databinding.TechnicalSupportActivityBinding;
-
 
 /**
  * 技术支持
@@ -21,14 +20,8 @@ import io.coderf.arklab.user.databinding.TechnicalSupportActivityBinding;
  * @created 2019/12/23
  */
 @AndroidEntryPoint
-public class TechnicalSupportActivity extends BaseActivity<EmptyViewModel, TechnicalSupportActivityBinding> {
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.technical_support_activity;
-    }
-
-    @Override
+public class TechnicalSupportActivity extends BaseVbActivity<EmptyViewModel, TechnicalSupportActivityBinding> {
+@Override
     public String setTitleBar() {
         return "技术支持";
     }

@@ -39,7 +39,7 @@ public class ImageShowAdapter extends BaseMediaRecyclerViewAdapter<AttachmentBea
     @Override
     public void onBindHolder(BaseViewHolder<AdapterImageShowItemBinding> holder, int pos) {
         AttachmentBean item = mList.get(pos);
-        LivePhotoInfo.applyBadge(holder.getBinding().tvLiveBadge, item);
+        LivePhotoInfo.applyBadge(holder.getBinding().tvLiveBadge.getRoot(), item);
         Glide.with(holder.getBinding().cornerImage.getContext())
                 .load(getDisplayPath(item))
                 .apply(new RequestOptions().placeholder(placeholderImage == null ? getPlaceholderDefaultImage() : placeholderImage)

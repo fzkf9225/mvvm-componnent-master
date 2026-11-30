@@ -6,7 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import com.bumptech.glide.Glide
 import dagger.hilt.android.AndroidEntryPoint
-import io.coderf.arklab.common.base.BaseActivity
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
 import io.coderf.arklab.common.helper.CameraHelper
 import io.coderf.arklab.common.helper.CornerShapeHelper
 import io.coderf.arklab.core.utils.DensityUtil
@@ -26,9 +26,8 @@ import io.coderf.arklab.media.helper.ConstantsHelper
  * @updated 2026/9/1 22:51
  */
 @AndroidEntryPoint
-class CustomCameraActivity : BaseActivity<EmptyViewModel, ActivityCustomCameraBinding>() {
-
-    private var cameraHelper: CameraHelper? = null
+class CustomCameraActivity : BaseVbActivity<EmptyViewModel, ActivityCustomCameraBinding>() {
+private var cameraHelper: CameraHelper? = null
 
     private var permissionManager: PermissionManager? = null
     override fun getLayoutId() = R.layout.activity_custom_camera

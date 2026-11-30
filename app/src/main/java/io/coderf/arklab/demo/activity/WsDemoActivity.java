@@ -1,5 +1,5 @@
 package io.coderf.arklab.demo.activity;
-
+import androidx.annotation.NonNull;
 import android.os.Bundle;
 import android.text.TextUtils;
 
@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Locale;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.demo.R;
 import io.coderf.arklab.demo.databinding.ActivityWsDemoBinding;
@@ -50,9 +50,8 @@ import io.coderf.arklab.ws.widget.WsReconnectDialog;
  * @created 2026/10/30
  */
 @AndroidEntryPoint
-public class WsDemoActivity extends BaseActivity<EmptyViewModel, ActivityWsDemoBinding> {
-
-    private WsClient wsClient;
+public class WsDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityWsDemoBinding> {
+private WsClient wsClient;
     private WsSession wsSession;
 
     @Nullable
@@ -67,11 +66,6 @@ public class WsDemoActivity extends BaseActivity<EmptyViewModel, ActivityWsDemoB
     private final StringBuilder logBuffer = new StringBuilder();
     private final SimpleDateFormat timeFormat =
             new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_ws_demo;
-    }
 
     @Override
     public String setTitleBar() {
@@ -196,7 +190,6 @@ public class WsDemoActivity extends BaseActivity<EmptyViewModel, ActivityWsDemoB
             }
         });
     }
-
 
     private void disconnectWs() {
         dismissReconnectDialog();

@@ -9,7 +9,7 @@ import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dagger.hilt.android.AndroidEntryPoint
-import io.coderf.arklab.common.base.BaseActivity
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
 import io.coderf.arklab.core.ui.state.UiState
 import io.coderf.arklab.core.ui.state.collectUiState
 import io.coderf.arklab.demo.R
@@ -23,10 +23,8 @@ import io.coderf.arklab.demo.viewmodel.UiStateDemoViewModel
  * - 「仅 RequestUi 遮罩」走 ViewModel [UiStateDemoViewModel.demoRequestUiMask]，不改变 UiState
  */
 @AndroidEntryPoint
-class UiStateDemoActivity :
-    BaseActivity<UiStateDemoViewModel, ActivityUiStateDemoBinding>() {
-
-    private val listAdapter = SimpleStringAdapter()
+class UiStateDemoActivity : BaseVbActivity<UiStateDemoViewModel, ActivityUiStateDemoBinding>() {
+private val listAdapter = SimpleStringAdapter()
 
     override fun getLayoutId(): Int = R.layout.activity_ui_state_demo
 

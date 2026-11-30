@@ -56,7 +56,7 @@ public class MediaShowAdapter extends BaseMediaRecyclerViewAdapter<AttachmentBea
             holder.getBinding().mediaPlay.setVisibility(View.GONE);
         }
         // 实况图显示 LIVE 角标，不走视频播放钮
-        LivePhotoInfo.applyBadge(holder.getBinding().tvLiveBadge,
+        LivePhotoInfo.applyBadge(holder.getBinding().tvLiveBadge.getRoot(),
                 AttachmentTypeEnum.VIDEO == attachmentTypeEnum ? null : item);
         Glide.with(holder.getBinding().imageVideo.getContext())
                 .load(getDisplayPath(item))

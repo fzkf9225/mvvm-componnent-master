@@ -1,5 +1,5 @@
 package io.coderf.arklab.demo.activity;
-
+import androidx.annotation.NonNull;
 import android.os.Build;
 import android.os.Bundle;
 
@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.bean.AttachmentBean;
 import io.coderf.arklab.common.enums.AttachmentTypeEnum;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
@@ -28,14 +28,8 @@ import io.coderf.arklab.demo.databinding.ActivityPreviewInfoPhotoBinding;
  * @created 2026/9/11
  */
 @AndroidEntryPoint
-public class PreviewInfoPhotoActivity extends BaseActivity<EmptyViewModel, ActivityPreviewInfoPhotoBinding> {
-
-    private UseCase useCase;
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_preview_info_photo;
-    }
+public class PreviewInfoPhotoActivity extends BaseVbActivity<EmptyViewModel, ActivityPreviewInfoPhotoBinding> {
+private UseCase useCase;
 
     @Override
     public String setTitleBar() {

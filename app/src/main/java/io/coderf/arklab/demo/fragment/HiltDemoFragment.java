@@ -1,12 +1,12 @@
 package io.coderf.arklab.demo.fragment;
-
+import androidx.annotation.NonNull;
 import android.os.Bundle;
 
 import javax.inject.Inject;
 import javax.inject.Named;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseFragment;
+import io.coderf.arklab.common.base.viewbinding.BaseVbFragment;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.demo.R;
 import io.coderf.arklab.demo.bean.HiltSingletonCounter;
@@ -21,19 +21,13 @@ import io.coderf.arklab.demo.databinding.FragmentHiltDemoBinding;
  * @updated 2026/9/1 22:51
  */
 @AndroidEntryPoint
-public class HiltDemoFragment extends BaseFragment<EmptyViewModel, FragmentHiltDemoBinding> {
-
-    @Inject
+public class HiltDemoFragment extends BaseVbFragment<EmptyViewModel, FragmentHiltDemoBinding> {
+@Inject
     @Named("env_prod")
     String prodEnv;
 
     @Inject
     HiltSingletonCounter singletonCounter;
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.fragment_hilt_demo;
-    }
 
     @Override
     protected void initView(Bundle savedInstanceState) {

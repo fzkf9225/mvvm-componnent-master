@@ -4,39 +4,34 @@
   reverseLayout 贴底；底部上拉可映射为 Room 全量 refresh（本地数据不丢）。
   四个壳 id 引用 core-base 的 @id/，与 BaseSmartPagingFragment 查找的是同一个资源。
 -->
-<layout xmlns:android="http://schemas.android.com/apk/res/android">
+<com.scwang.smart.refresh.layout.SmartRefreshLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@id/smartFreshLayout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
 
-    <data />
-
-    <com.scwang.smart.refresh.layout.SmartRefreshLayout
-        android:id="@id/smartFreshLayout"
+    <FrameLayout
+        android:id="@id/fl_container"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:background="?android:attr/colorBackground">
 
-        <FrameLayout
-            android:id="@id/fl_container"
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@id/mRecyclerview"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="?android:attr/colorBackground">
+            android:overScrollMode="never" />
 
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@id/mRecyclerview"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:overScrollMode="never" />
-
-            <io.coderf.arklab.common.widget.empty.EmptyLayout
-                android:id="@id/mEmptyLayout"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_gravity="center"
-                android:gravity="center" />
-        </FrameLayout>
-
-        <!-- 底部刷新区：SmartRefresh 中 Footer 固定在内容下方 -->
-        <com.scwang.smart.refresh.footer.ClassicsFooter
-            android:id="@+id/v_footer"
+        <io.coderf.arklab.common.widget.empty.EmptyLayout
+            android:id="@id/mEmptyLayout"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-    </com.scwang.smart.refresh.layout.SmartRefreshLayout>
-</layout>
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:gravity="center" />
+    </FrameLayout>
+
+    <com.scwang.smart.refresh.footer.ClassicsFooter
+        android:id="@+id/v_footer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+</com.scwang.smart.refresh.layout.SmartRefreshLayout>

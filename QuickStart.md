@@ -1,6 +1,7 @@
 # 五分钟快速入门
 
-> 对应各模块 `build.gradle` 发布号：**common `4.8.0`** · **core-base `2.0.3`** · **core-network `2.0.2`** · **core-db `2.0.0`** · **core-ui `1.3.1`** · **core-utils `1.2.2`** · **core-log `1.2.0`** · **core-form `3.8.1`** · **core-media `3.7.0`** · **core-ws `1.0.1`** · **core-gnss `4.0.0`**。主题为 **Material3 DayNight**（Views + Material Components，不是 Compose）。
+> 对应各模块 `build.gradle` 发布号：**common `4.8.1`** · **core-base `2.2.0`** · **core-network `2.0.4`** · **core-db `2.0.1`** · **core-ui `1.3.2`** · **core-utils `1.2.3`** · **core-log `1.2.1`** · **core-form `3.8.3`** · **core-media `4.0.0`** · **core-ws `1.0.1`** · **core-gnss `4.0.2`**。主题为 **Material3 DayNight**（Views + Material Components，不是 Compose）。
+> **core-base 2.2.0**：页面可走 DataBinding 或 ViewBinding（`BaseVb*`）；空壳页推荐 VB。见 [UPGRADE.md §0.0](./UPGRADE.md#00-core-base-220viewbinding-双轨兼容增补)。
 > 新代码只走协程：网络用 `BaseNetworkRepository`，本地库用 `RoomDataRepository`。RxJava3 的 `RepositoryImpl` / `RoomRepositoryImpl` 只留给存量，不要再写新接口。
 > 模块说明见 [MODULES.md](MODULES.md)。升级见 [UPGRADE.md](UPGRADE.md)。2.0 破坏性变更见 [MIGRATION-2.0.0.md](./MIGRATION-2.0.0.md)。
 
@@ -43,21 +44,21 @@
 
 ### 2.2 版本目录
 
-`libs.versions.toml` 按当前发布号填写。`common` 是门面，Maven 宿主仍要显式钉住 `core-base` / `core-network` / `core-db`，三者保持 2.0 线，不要只升 `common`。
+`libs.versions.toml` 按当前发布号填写。`common` 是门面，Maven 宿主仍要显式钉住 `core-base` / `core-network` / `core-db`，不要只升 `common`。`core-base` 请钉 **2.2.0**（ViewBinding 双轨）。
 
 ```toml
-annotation = "3.3.1"
+annotation = "3.3.2"
 roomProcessor = "1.2.0"
-coreForm = "3.8.1"
-coreGnss = "4.0.0"
-coreMedia = "3.7.0"
-commonVersion = "4.8.0"
-coreNetwork = "2.0.2"
-coreDb = "2.0.0"
-coreBase = "2.0.3"
-coreUi = "1.3.1"
-coreUtils = "1.2.2"
-coreLog = "1.2.0"
+coreForm = "3.8.3"
+coreGnss = "4.0.2"
+coreMedia = "4.0.0"
+commonVersion = "4.8.1"
+coreNetwork = "2.0.4"
+coreDb = "2.0.1"
+coreBase = "2.2.0"
+coreUi = "1.3.2"
+coreUtils = "1.2.3"
+coreLog = "1.2.1"
 coreAutosize = "1.0.0"
 coreWs = "1.0.1"
 coreMqtt = "1.6.2"
@@ -79,10 +80,11 @@ base-annotation = { module = "io.coderf.arklab.annotation:annotation", version.r
 room-processor = { module = "io.coderf.arklab.room:room-processor", version.ref = "roomProcessor" }
 ```
 
-业务模块：
+业务模块（建议显式钉 base，确保拿到 2.2.0 双轨 API）：
 
 ```groovy
 implementation libs.base.common
+implementation libs.base.core.base
 implementation libs.base.core.network
 implementation libs.base.core.db
 ```
@@ -228,9 +230,29 @@ Kotlin、KSP、Gradle 插件版本与框架 `libs.versions.toml` 对齐。
 
 官方没有 XML 圆角属性的文字和容器，继续用框架控件：`CornerTextView`、`CircleTextView`、`CornerConstraintLayout`。`CornerButton`、`CornerImageView`、`RoundImageView`、`CornerEditText` 已删除。
 
-Toolbar 不再挂 ActionBar。不要调用 `setSupportActionBar`、`getSupportActionBar()`、`onCreateOptionsMenu`。页面继承 `BaseActivity` 后设置 `ToolbarConfig`，菜单用 `inflateToolbarMenu`。重写 `createdToolbarConfig()` 时背景用 `R.color.cardSurface`，不要改回 `R.color.white`。
+Toolbar 不再挂 ActionBar。不要调用 `setSupportActionBar`、`getSupportActionBar()`、`onCreateOptionsMenu`。页面继承 `BaseActivity` / `BaseVbActivity` 后设置 `ToolbarConfig`，菜单用 `inflateToolbarMenu`。重写 `createdToolbarConfig()` 时背景用 `R.color.cardSurface`，不要改回 `R.color.white`。
 
-### 4.4 夜间与动态取色
+### 4.4 页面选轨（DataBinding / ViewBinding）
+
+| 布局 | 基类 | 布局要求 |
+|------|------|----------|
+| 有 `<variable>` / `@{}` | `BaseActivity` / `BaseFragment` | 保留 `<layout>` |
+| 仅找 id、代码赋值（**新页推荐**） | `BaseVbActivity` / `BaseVbFragment` | 普通 XML；实现 `inflateBinding` |
+
+```kotlin
+@AndroidEntryPoint
+class XxxActivity : BaseVbActivity<XxxViewModel, ActivityXxxBinding>() {
+    // 泛型钉死 Binding 即可；框架从泛型解析，无需再写 inflate / getBindingClass
+    override fun setTitleBar() = "标题"
+    override fun initView(savedInstanceState: Bundle?) {
+        binding.btnOk.setOnClickListener { /* … */ }
+    }
+}
+```
+
+列表：空壳 item 用 `BaseVbRecyclerViewAdapter` / `BaseVbPagingAdapter`；带表达式的 item 继续原 DataBinding Adapter。明细见 [core-base/README.md](./core-base/README.md#220)。
+
+### 4.5 夜间与动态取色
 
 暗色只走 `values-night`。框架已关闭系统 `forceDarkAllowed`，不要再依赖 Force Dark。跟随系统或手动切换用 `Config.setNightMode`，并且必须在 `init()` 之前。
 
@@ -435,7 +457,7 @@ class EventViewModel @Inject constructor(
 
 登录成功后的跳转用 ViewModel 的 `LiveData` / `SharedFlow`，页面 observe 后再导航。不要再写页面契约接口回调 ViewModel。
 
-`Activity` / `Fragment` 继承 `BaseActivity` / `BaseFragment`，并加上 `@AndroidEntryPoint`。基类会绑定 `NetworkRequestUiHost`，一般不用自己弹 Dialog。
+`Activity` / `Fragment` 按选轨继承 `BaseActivity` / `BaseVbActivity`（或对应 Fragment），并加上 `@AndroidEntryPoint`。基类会绑定 `NetworkRequestUiHost`，一般不用自己弹 Dialog。
 
 ## 8. 协程数据库
 

@@ -1,12 +1,12 @@
 package io.coderf.arklab.demo.activity;
-
+import androidx.annotation.NonNull;
 import android.os.Bundle;
 
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.request.RequestOptions;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.utils.theme.EdgeToEdgeHelper;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.demo.R;
@@ -21,13 +21,8 @@ import io.coderf.arklab.demo.databinding.ActivityCoordinatorBinding;
  * @created 2023/8/17 16:12
  */
 @AndroidEntryPoint
-public class CoordinatorActivity extends BaseActivity<EmptyViewModel, ActivityCoordinatorBinding> {
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_coordinator;
-    }
-
-    @Override
+public class CoordinatorActivity extends BaseVbActivity<EmptyViewModel, ActivityCoordinatorBinding> {
+@Override
     protected boolean enableImmersionBar() {
         return true;
     }

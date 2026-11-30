@@ -5,9 +5,8 @@ import android.view.View
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dagger.hilt.android.AndroidEntryPoint
-import io.coderf.arklab.common.base.BasePagingAdapter
 import io.coderf.arklab.common.base.BaseSmartPagingFragment
-import io.coderf.arklab.common.databinding.BaseSmartPagingBinding
+import io.coderf.arklab.common.base.host.BaseHostPagingAdapter
 import io.coderf.arklab.common.widget.dialog.ConfirmDialog
 import io.coderf.arklab.common.widget.recyclerview.RecycleViewDivider
 import io.coderf.arklab.core.bean.RequestResult
@@ -29,16 +28,16 @@ import io.coderf.arklab.speak.widget.SpeakerView
  */
 @AndroidEntryPoint
 class SpeakSmartPagingFragment :
-    BaseSmartPagingFragment<SpeakDemoViewModel, BaseSmartPagingBinding, VoiceMessage>() {
+    BaseSmartPagingFragment<SpeakDemoViewModel, VoiceMessage>() {
 
-    override fun getRecyclerAdapter(): BasePagingAdapter<VoiceMessage, *> {
+    override fun getRecyclerAdapter(): BaseHostPagingAdapter<VoiceMessage, *> {
         return PagingSpeakAdapter()
     }
 
     override fun initData(bundle: Bundle?) {
         super.initData(bundle)
         mViewModel.getItems().observe(viewLifecycleOwner, observer)
-        onRefresh(binding.smartFreshLayout)
+        onRefresh(refreshLayout)
     }
 
     override fun onItemClick(view: View?, item: VoiceMessage, position: Int) {
@@ -58,7 +57,7 @@ class SpeakSmartPagingFragment :
                 mViewModel.delete(item) { result ->
                     if (result is RequestResult.Success) {
                         showToast("已删除")
-                        onRefresh(binding.smartFreshLayout)
+                        onRefresh(refreshLayout)
                     }
                 }
             }
@@ -69,7 +68,7 @@ class SpeakSmartPagingFragment :
     /** 发送入库成功后刷新列表（与下拉刷新同入口）。 */
     fun saveSend(result: VoiceRecordResult, onDone: (() -> Unit)? = null) {
         mViewModel.saveSend(result) {
-            onRefresh(binding.smartFreshLayout)
+            onRefresh(refreshLayout)
             onDone?.invoke()
         }
     }
@@ -79,6 +78,6 @@ class SpeakSmartPagingFragment :
     }
 
     fun refreshList() {
-        onRefresh(binding.smartFreshLayout)
+        onRefresh(refreshLayout)
     }
 }

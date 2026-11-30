@@ -5,7 +5,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import dagger.hilt.android.AndroidEntryPoint
-import io.coderf.arklab.common.base.BaseActivity
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
 import io.coderf.arklab.core.utils.DateUtil
 import io.coderf.arklab.demo.R
 import io.coderf.arklab.demo.bean.UseCase
@@ -24,8 +24,8 @@ import kotlinx.coroutines.Job
  * @updated 2026/9/1 22:51
  */
 @AndroidEntryPoint
-class GoogleGPSActivity : BaseActivity<GoogleGpsViewModel, ActivityGoogleGpsBinding>() {
-    private var useCase: UseCase? = null
+class GoogleGPSActivity : BaseVbActivity<GoogleGpsViewModel, ActivityGoogleGpsBinding>() {
+private var useCase: UseCase? = null
     private lateinit var gpsStarter: GpsStarter
 
     // 分别管理不同定位方式的停止句柄
@@ -34,16 +34,12 @@ class GoogleGPSActivity : BaseActivity<GoogleGpsViewModel, ActivityGoogleGpsBind
     private val gpsCallback by lazy {
         GpsCallbackImpl(this@GoogleGPSActivity)
     }
-    override fun getLayoutId(): Int {
-        return R.layout.activity_google_gps
-    }
 
     override fun setTitleBar(): String {
         return "GPS工具类"
     }
 
     override fun initView(savedInstanceState: Bundle?) {
-        binding.setGoogleGPSViewModel(mViewModel)
         gpsStarter = GpsStarter(this, this)
         setupHighPowerModeUi()
         binding.checkPermission.setOnClickListener { v: View? ->

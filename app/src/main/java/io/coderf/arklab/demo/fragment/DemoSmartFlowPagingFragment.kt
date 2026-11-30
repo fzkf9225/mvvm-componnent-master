@@ -8,7 +8,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import io.coderf.arklab.common.base.BaseSmartPagingFragment
-import io.coderf.arklab.common.databinding.BaseSmartPagingBinding
 import io.coderf.arklab.common.widget.dialog.ConfirmDialog
 import io.coderf.arklab.demo.adapter.PagingDemoAdapter
 import io.coderf.arklab.demo.bean.NotificationMessageBean
@@ -30,7 +29,7 @@ import kotlinx.coroutines.launch
  */
 @AndroidEntryPoint
 class DemoSmartFlowPagingFragment :
-    BaseSmartPagingFragment<DemoFlowPagingViewModel, BaseSmartPagingBinding, NotificationMessageBean>() {
+    BaseSmartPagingFragment<DemoFlowPagingViewModel, NotificationMessageBean>() {
     override fun getRecyclerAdapter() = PagingDemoAdapter()
 
     override fun initData(bundle: Bundle?) {

@@ -42,15 +42,15 @@ public class BaseViewPagerAdapter extends FragmentStateAdapter {
         return mInfoList.length;
     }
 
-    public Fragment getItem(int position){
-        return fragmentManager.findFragmentByTag("f"+position);
+    public Fragment getItem(int position) {
+        return fragmentManager.findFragmentByTag("f" + position);
     }
 
-    public Fragment getFragment(int position){
+    public Fragment getFragment(int position) {
         return mInfoList[position].getFragment();
     }
 
-    public String getTitle(int position){
+    public String getTitle(int position) {
         return mInfoList[position].getTitle();
     }
 

@@ -3,7 +3,7 @@ package io.coderf.arklab.demo.activity
 import android.os.Bundle
 import androidx.navigation.fragment.NavHostFragment
 import dagger.hilt.android.AndroidEntryPoint
-import io.coderf.arklab.common.base.BaseActivity
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
 import io.coderf.arklab.common.viewmodel.EmptyViewModel
 import io.coderf.arklab.demo.R
 import io.coderf.arklab.demo.databinding.ActivitySpeakDemoBinding
@@ -24,9 +24,8 @@ import io.coderf.arklab.speak.style.SpeakUiStyle
  * @updated 2026/11/25 按住说话改为 SpeakHelper.attach
  */
 @AndroidEntryPoint
-class SpeakDemoActivity : BaseActivity<EmptyViewModel, ActivitySpeakDemoBinding>() {
-
-    private var speakHelper: SpeakHelper? = null
+class SpeakDemoActivity : BaseVbActivity<EmptyViewModel, ActivitySpeakDemoBinding>() {
+private var speakHelper: SpeakHelper? = null
 
     override fun getLayoutId(): Int = R.layout.activity_speak_demo
 

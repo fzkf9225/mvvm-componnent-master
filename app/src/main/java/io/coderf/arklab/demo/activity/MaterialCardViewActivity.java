@@ -1,12 +1,12 @@
 package io.coderf.arklab.demo.activity;
-
+import androidx.annotation.NonNull;
 import android.os.Build;
 import android.os.Bundle;
 
 import com.bumptech.glide.Glide;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.common.widget.feedback.ToastHelper;
 import io.coderf.arklab.demo.R;
@@ -17,15 +17,9 @@ import io.coderf.arklab.demo.databinding.ActivityMaterialCardBinding;
  * MaterialCardView 主流能力：三种表面、媒体卡、可选中、形状、描边与 Ripple。
  */
 @AndroidEntryPoint
-public class MaterialCardViewActivity extends BaseActivity<EmptyViewModel, ActivityMaterialCardBinding> {
-
-    private static final String MEDIA_COVER =
+public class MaterialCardViewActivity extends BaseVbActivity<EmptyViewModel, ActivityMaterialCardBinding> {
+private static final String MEDIA_COVER =
             "https://img1.baidu.com/it/u=805676447,2282344960&fm=253&fmt=auto&app=120&f=JPEG?w=1280&h=800";
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_material_card;
-    }
 
     @Override
     public String setTitleBar() {

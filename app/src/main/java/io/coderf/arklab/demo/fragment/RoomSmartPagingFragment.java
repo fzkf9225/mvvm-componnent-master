@@ -11,7 +11,6 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import io.coderf.arklab.common.api.ApiRetrofit;
 import io.coderf.arklab.common.base.BasePagingAdapter;
 import io.coderf.arklab.common.base.BaseSmartPagingFragment;
-import io.coderf.arklab.common.databinding.BaseSmartPagingBinding;
 import io.coderf.arklab.common.utils.log.LogUtil;
 import io.coderf.arklab.common.widget.dialog.ConfirmDialog;
 import io.coderf.arklab.core.bean.RequestResult;
@@ -29,12 +28,12 @@ import io.coderf.arklab.demo.viewmodel.DemoRoomPagingViewModel;
  * @created 2024/11/6 10:23
  * @updated 2026/11/9
  */
-public class RoomSmartPagingFragment extends BaseSmartPagingFragment<DemoRoomPagingViewModel, BaseSmartPagingBinding, Person> {
+public class RoomSmartPagingFragment extends BaseSmartPagingFragment<DemoRoomPagingViewModel, Person> {
 
     private final ActivityResultLauncher<Intent> editLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
                 if (result.getResultCode() == Activity.RESULT_OK) {
-                    onRefresh(binding.smartFreshLayout);
+                    onRefresh(refreshLayout);
                 }
             });
 
@@ -47,7 +46,7 @@ public class RoomSmartPagingFragment extends BaseSmartPagingFragment<DemoRoomPag
     protected void initData(Bundle bundle) {
         super.initData(bundle);
         mViewModel.getItems().observe(getViewLifecycleOwner(), observer);
-        onRefresh(binding.smartFreshLayout);
+        onRefresh(refreshLayout);
     }
 
     @Override
@@ -62,12 +61,12 @@ public class RoomSmartPagingFragment extends BaseSmartPagingFragment<DemoRoomPag
     public void searcher(String keywords) {
         mViewModel.setKeywords(keywords);
         // 与下拉刷新同一入口：refreshData() 换新 Pager + adapter.refresh()
-        onRefresh(binding.smartFreshLayout);
+        onRefresh(refreshLayout);
     }
 
     /** 新增/编辑成功后刷新，复用基类 onRefresh 链路 */
     public void refreshList() {
-        onRefresh(binding.smartFreshLayout);
+        onRefresh(refreshLayout);
     }
 
     @Override
@@ -80,7 +79,7 @@ public class RoomSmartPagingFragment extends BaseSmartPagingFragment<DemoRoomPag
                     mViewModel.deletePerson(item, result -> {
                         if (result instanceof RequestResult.Success) {
                             LogUtil.logger(ApiRetrofit.TAG, "删除成功");
-                            onRefresh(binding.smartFreshLayout);
+                            onRefresh(refreshLayout);
                         } else if (result instanceof RequestResult.Error) {
                             LogUtil.logger(ApiRetrofit.TAG, "删除失败：" + ((RequestResult.Error) result).getError());
                         }

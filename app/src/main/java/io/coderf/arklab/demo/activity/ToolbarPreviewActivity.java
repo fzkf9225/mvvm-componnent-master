@@ -1,5 +1,4 @@
 package io.coderf.arklab.demo.activity;
-
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.MenuItem;
@@ -24,7 +23,7 @@ import java.util.List;
 import io.coderf.arklab.common.bean.BannerBean;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.bean.base.ToolbarConfig;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.core.utils.DensityUtil;
@@ -36,9 +35,8 @@ import io.coderf.arklab.demo.enums.ToolbarDemoStyle;
  * 按 {@link ToolbarDemoStyle} 套用一套 ToolbarConfig，必要时再挂菜单或运行时按钮。
  */
 @AndroidEntryPoint
-public class ToolbarPreviewActivity extends BaseActivity<EmptyViewModel, ActivityToolbarPreviewBinding> {
-
-    public static final String EXTRA_STYLE = "toolbar_demo_style";
+public class ToolbarPreviewActivity extends BaseVbActivity<EmptyViewModel, ActivityToolbarPreviewBinding> {
+public static final String EXTRA_STYLE = "toolbar_demo_style";
 
     private static final String[] TITLES = {
             "运行时标题",
@@ -55,11 +53,6 @@ public class ToolbarPreviewActivity extends BaseActivity<EmptyViewModel, Activit
     private boolean tall;
     @Nullable
     private Boolean iconsLight;
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_toolbar_preview;
-    }
 
     @Override
     public String setTitleBar() {

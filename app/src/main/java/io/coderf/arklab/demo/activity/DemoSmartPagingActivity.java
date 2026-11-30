@@ -1,11 +1,10 @@
 package io.coderf.arklab.demo.activity;
-
-
+import androidx.annotation.NonNull;
 import android.os.Build;
 import android.os.Bundle;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.demo.R;
 import io.coderf.arklab.demo.bean.UseCase;
@@ -20,14 +19,8 @@ import io.coderf.arklab.demo.databinding.ActivityDemoSmartPagingBinding;
  * @updated 2026/9/1 22:51
  */
 @AndroidEntryPoint
-public class DemoSmartPagingActivity extends BaseActivity<EmptyViewModel, ActivityDemoSmartPagingBinding> {
-
-    private UseCase useCase;
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_demo_smart_paging;
-    }
+public class DemoSmartPagingActivity extends BaseVbActivity<EmptyViewModel, ActivityDemoSmartPagingBinding> {
+private UseCase useCase;
 
     @Override
     public String setTitleBar() {

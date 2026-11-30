@@ -1,5 +1,5 @@
 package io.coderf.arklab.demo.activity;
-
+import androidx.annotation.NonNull;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -10,7 +10,7 @@ import androidx.core.widget.PopupWindowCompat;
 import java.util.List;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.bean.PopupWindowBean;
 import io.coderf.arklab.common.utils.common.DrawableUtil;
 import io.coderf.arklab.common.utils.theme.ThemeAttrs;
@@ -37,18 +37,12 @@ import io.coderf.arklab.demo.databinding.ActivityPopupWindowSampleBinding;
  */
 @AndroidEntryPoint
 public class PopupWindowSampleActivity
-        extends BaseActivity<EmptyViewModel, ActivityPopupWindowSampleBinding> {
-
-    private UseCase useCase;
+        extends BaseVbActivity<EmptyViewModel, ActivityPopupWindowSampleBinding> {
+private UseCase useCase;
     private ExposedDropdownBinder<PopupWindowBean<?>> exposedBinder;
     private PopupView<PopupWindowBean<?>> cityPopup;
     private MultiPopupView<PopupWindowBean<?>> materialPopup;
     private TreePopupView<PopupWindowBean> treePopup;
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_popup_window_sample;
-    }
 
     @Override
     public String setTitleBar() {

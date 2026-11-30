@@ -7,7 +7,7 @@ import io.coderf.arklab.common.databinding.BaseTablayoutViewpagerBinding;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 
 /**
- * ViewPagerTabSampleFragment 类。
+ * ViewPager Tab 样例（{@link BaseViewPagerFragment}，ViewBinding）。
  *
  * @author fz
  * @version 1.0
@@ -15,13 +15,14 @@ import io.coderf.arklab.common.viewmodel.EmptyViewModel;
  * @created 2023/8/17 11:01
  */
 @AndroidEntryPoint
-public class ViewPagerTabSampleFragment extends BaseViewPagerFragment<EmptyViewModel, BaseTablayoutViewpagerBinding> {
+public class ViewPagerTabSampleFragment
+        extends BaseViewPagerFragment<EmptyViewModel, BaseTablayoutViewpagerBinding> {
     @Override
     protected PagerInfo[] getPagers() {
         return new PagerInfo[]{
-                new PagerInfo("北京",ViewPagerSampleFragment.newInstance(0)),
-                new PagerInfo("合肥",ViewPagerSampleFragment.newInstance(1)),
-                new PagerInfo("上海",ViewPagerSampleFragment.newInstance(2))
+                new PagerInfo("北京", ViewPagerSampleFragment.newInstance(0)),
+                new PagerInfo("合肥", ViewPagerSampleFragment.newInstance(1)),
+                new PagerInfo("上海", ViewPagerSampleFragment.newInstance(2))
         };
     }
 }

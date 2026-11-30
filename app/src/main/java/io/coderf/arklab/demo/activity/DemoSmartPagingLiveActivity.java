@@ -1,5 +1,5 @@
 package io.coderf.arklab.demo.activity;
-
+import androidx.annotation.NonNull;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -10,7 +10,7 @@ import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.core.ui.delegate.ImeAdjustEnabled;
 import io.coderf.arklab.demo.R;
@@ -28,18 +28,12 @@ import io.coderf.arklab.demo.fragment.DemoSmartPagingLiveFragment;
  * @updated 2026/10/27 改为 Room insert 演示
  */
 @AndroidEntryPoint
-public class DemoSmartPagingLiveActivity extends BaseActivity<EmptyViewModel, ActivityDemoSmartPagingLiveBinding> {
-
-    private UseCase useCase;
+public class DemoSmartPagingLiveActivity extends BaseVbActivity<EmptyViewModel, ActivityDemoSmartPagingLiveBinding> {
+private UseCase useCase;
 
     {
         // Edge-to-Edge 下用 IME inset 顶起底部输入栏（勿依赖 Manifest adjustResize）
         imeInsetPolicy = ImeAdjustEnabled.INSTANCE;
-    }
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_demo_smart_paging_live;
     }
 
     @Override

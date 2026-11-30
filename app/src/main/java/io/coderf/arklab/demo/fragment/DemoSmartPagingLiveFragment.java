@@ -12,13 +12,12 @@ import com.scwang.smart.refresh.layout.api.RefreshLayout;
 import com.scwang.smart.refresh.layout.listener.OnLoadMoreListener;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BasePagingAdapter;
 import io.coderf.arklab.common.base.BaseSmartPagingFragment;
+import io.coderf.arklab.common.base.host.BaseHostPagingAdapter;
 import io.coderf.arklab.common.widget.dialog.ConfirmDialog;
 import io.coderf.arklab.demo.R;
 import io.coderf.arklab.demo.adapter.PagingLocalChatAdapter;
 import io.coderf.arklab.demo.bean.LocalChatMessage;
-import io.coderf.arklab.demo.databinding.DemoSmartPagingReverseBinding;
 import io.coderf.arklab.core.bean.RequestResult;
 import io.coderf.arklab.demo.viewmodel.DemoLocalChatPagingViewModel;
 import kotlin.Unit;
@@ -30,7 +29,7 @@ import kotlin.Unit;
  */
 @AndroidEntryPoint
 public class DemoSmartPagingLiveFragment
-        extends BaseSmartPagingFragment<DemoLocalChatPagingViewModel, DemoSmartPagingReverseBinding, LocalChatMessage>
+        extends BaseSmartPagingFragment<DemoLocalChatPagingViewModel, LocalChatMessage>
         implements OnLoadMoreListener {
 
     private boolean pendingScrollToNewest;
@@ -41,7 +40,7 @@ public class DemoSmartPagingLiveFragment
     }
 
     @Override
-    protected BasePagingAdapter<LocalChatMessage, ?> getRecyclerAdapter() {
+    protected BaseHostPagingAdapter<LocalChatMessage, ?> getRecyclerAdapter() {
         return new PagingLocalChatAdapter();
     }
 

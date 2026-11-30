@@ -1,5 +1,5 @@
 package io.coderf.arklab.user.activity;
-
+import androidx.annotation.NonNull;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -12,7 +12,7 @@ import javax.inject.Inject;
 
 import dagger.hilt.android.AndroidEntryPoint;
 import io.coderf.arklab.common.adapter.ImageAddAdapter;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.utils.common.AttachmentUtil;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.common.widget.recyclerview.FullyGridLayoutManager;
@@ -29,17 +29,12 @@ import io.coderf.arklab.base.gateway.MediaGateway;
  * @created 2018/1/22
  */
 @AndroidEntryPoint
-public class FeedBackActivity extends BaseActivity<EmptyViewModel, FeedbackBinding> implements ImageAddAdapter.ImageViewAddListener,
+public class FeedBackActivity extends BaseVbActivity<EmptyViewModel, FeedbackBinding> implements ImageAddAdapter.ImageViewAddListener,
         ImageAddAdapter.ImageViewClearListener {
-    private ImageAddAdapter imageAddAdapter;
+private ImageAddAdapter imageAddAdapter;
 
     @Inject
     MediaGateway mediaGateway;
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.feedback;
-    }
 
     @Override
     public String setTitleBar() {

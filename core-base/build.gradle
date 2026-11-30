@@ -39,6 +39,7 @@ android {
     java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
     buildFeatures {
         dataBinding = true
+        viewBinding = true
         buildConfig = true
     }
     publishing {
@@ -79,7 +80,8 @@ dependencies {
     implementation libs.androidx.lifecycle.lifecycle.livedata.ktx
     implementation libs.androidx.lifecycle.viewmodel.ktx
     implementation libs.androidx.lifecycle.common.java8
-    implementation libs.gsyvideoplayer.java
+    // ViewBinding 生成类需解析 ArkVideoPlayerView 父类，故 java 用 api 暴露
+    api libs.gsyvideoplayer.java
     implementation libs.gsyvideoplayer.arm64
     implementation libs.gsyvideoplayer.armv7a
     implementation libs.github.gsyvideoplayer.x86
@@ -125,7 +127,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.core'
                 artifactId = 'base'
-                version = '2.1.0'
+                version = '2.2.1'
             }
         }
         repositories {

@@ -1,5 +1,5 @@
 package io.coderf.arklab.demo.activity;
-
+import androidx.annotation.NonNull;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -7,7 +7,7 @@ import android.os.Looper;
 import android.view.View;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.common.widget.empty.EmptyLayout;
 import io.coderf.arklab.demo.R;
@@ -23,19 +23,13 @@ import io.coderf.arklab.demo.databinding.ActivityEmptyLayoutDemoBinding;
  * @created 2026/7/13
  */
 @AndroidEntryPoint
-public class EmptyLayoutDemoActivity extends BaseActivity<EmptyViewModel, ActivityEmptyLayoutDemoBinding> {
-
-    private static final long MOCK_LOAD_DELAY_MS = 1500L;
+public class EmptyLayoutDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityEmptyLayoutDemoBinding> {
+private static final long MOCK_LOAD_DELAY_MS = 1500L;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private UseCase useCase;
     private Runnable pendingLoadFinish;
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_empty_layout_demo;
-    }
 
     @Override
     public String setTitleBar() {
@@ -187,5 +181,4 @@ public class EmptyLayoutDemoActivity extends BaseActivity<EmptyViewModel, Activi
     }
 
 }
-
 

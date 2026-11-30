@@ -18,7 +18,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import io.coderf.arklab.common.api.AppManager
 import io.coderf.arklab.common.api.Config
 import io.coderf.arklab.common.api.ConstantsHelper
-import io.coderf.arklab.common.base.BaseActivity
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
 import io.coderf.arklab.common.base.BaseResponse
 import io.coderf.arklab.common.inter.ErrorService
 import io.coderf.arklab.common.utils.common.KeyBoardUtil
@@ -46,8 +46,8 @@ import javax.inject.Inject
  * @updated 2026/9/12
  */
 @AndroidEntryPoint
-class LoginActivity : BaseActivity<LoginViewModel, ActivityLoginBinding>() {
-    private var bundle: Bundle? = null
+class LoginActivity : BaseVbActivity<LoginViewModel, ActivityLoginBinding>() {
+private var bundle: Bundle? = null
 
     companion object {
         const val NOT_SUPPORT_LOGIN = "notSupportLogin"
@@ -58,10 +58,6 @@ class LoginActivity : BaseActivity<LoginViewModel, ActivityLoginBinding>() {
 
     override fun setTitleBar(): String {
         return "登录"
-    }
-
-    override fun getLayoutId(): Int {
-        return R.layout.activity_login
     }
 
     override fun hasToolBar(): Boolean {

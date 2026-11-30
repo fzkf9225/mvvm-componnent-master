@@ -7,19 +7,14 @@ import dagger.hilt.android.AndroidEntryPoint;
 import io.coderf.arklab.common.base.BaseSearchTitleActivity;
 import io.coderf.arklab.common.bean.base.ToolbarConfig;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
-import io.coderf.arklab.demo.R;
 import io.coderf.arklab.demo.databinding.ActivityToolbarSearchDemoBinding;
 
 /**
  * 搜索标题栏：{@link ToolbarConfig#setTitleHint(String)} 驱动 hint，点击搜索回写关键字。
  */
 @AndroidEntryPoint
-public class ToolbarSearchDemoActivity extends BaseSearchTitleActivity<EmptyViewModel, ActivityToolbarSearchDemoBinding> {
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_toolbar_search_demo;
-    }
+public class ToolbarSearchDemoActivity
+        extends BaseSearchTitleActivity<EmptyViewModel, ActivityToolbarSearchDemoBinding> {
 
     @Override
     public String setTitleBar() {

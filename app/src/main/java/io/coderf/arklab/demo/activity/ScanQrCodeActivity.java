@@ -1,5 +1,4 @@
 package io.coderf.arklab.demo.activity;
-
 import android.content.ContentResolver;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -23,7 +22,7 @@ import java.io.InputStream;
 
 import dagger.hilt.android.AndroidEntryPoint;
 import io.coderf.arklab.common.activity.CaptureActivity;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.base.BaseException;
 import io.coderf.arklab.common.helper.QrScanHelper;
 import io.coderf.arklab.common.helper.bean.QrScanConfig;
@@ -50,18 +49,12 @@ import io.coderf.arklab.common.utils.theme.ThemeAttrs;
  * @updated 2026/9/12
  */
 @AndroidEntryPoint
-public class ScanQrCodeActivity extends BaseActivity<ScanQrCodeViewModel, ActivityQrCodeBinding> {
-
-    private QrScanHelper qrScanHelper;
+public class ScanQrCodeActivity extends BaseVbActivity<ScanQrCodeViewModel, ActivityQrCodeBinding> {
+private QrScanHelper qrScanHelper;
     private MediaHelper mediaHelper;
 
     /** 相册识码时复用，与 {@link #identifyUri} 配合 */
     private CallbackContext callbackContext;
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_qr_code;
-    }
 
     @Override
     public String setTitleBar() {

@@ -1,11 +1,11 @@
 package io.coderf.arklab.demo.activity;
-
+import androidx.annotation.NonNull;
 import android.os.Build;
 import android.os.Bundle;
 
 import java.util.Arrays;
 
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.bean.base.ToolbarConfig;
 import io.coderf.arklab.common.viewmodel.VideoPlayerViewModel;
 import io.coderf.arklab.common.widget.video.VideoPlayerClarityOption;
@@ -24,17 +24,11 @@ import io.coderf.arklab.demo.databinding.ActivityVideoPlayerEmbedBinding;
  * @since 1.0
  * @updated 2026/9/1 22:51
  */
-public class VideoPlayerEmbedDemoActivity extends BaseActivity<VideoPlayerViewModel, ActivityVideoPlayerEmbedBinding> {
-
-    private static final String DEMO_URL =
+public class VideoPlayerEmbedDemoActivity extends BaseVbActivity<VideoPlayerViewModel, ActivityVideoPlayerEmbedBinding> {
+private static final String DEMO_URL =
         "http://alvideo.ippzone.com/zyvd/98/90/b753-55fe-11e9-b0d8-00163e0c0248";
 
     private VideoPlayerController controller;
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_video_player_embed;
-    }
 
     @Override
     public String setTitleBar() {

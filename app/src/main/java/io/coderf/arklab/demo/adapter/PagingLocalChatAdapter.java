@@ -1,7 +1,6 @@
 package io.coderf.arklab.demo.adapter;
 
 import android.view.View;
-
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.DiffUtil;
 
@@ -10,21 +9,15 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.Objects;
 
-import io.coderf.arklab.common.base.BasePagingAdapter;
 import io.coderf.arklab.common.base.BaseViewHolder;
-import io.coderf.arklab.demo.R;
+import io.coderf.arklab.common.base.viewbinding.BaseVbPagingAdapter;
 import io.coderf.arklab.demo.bean.LocalChatMessage;
 import io.coderf.arklab.demo.databinding.ChatMessageItemBinding;
 
 /**
- * 本地聊天气泡 Adapter（Room + Paging）。
- *
- * @author fz
- * @version 1.0
- * @since 1.0
- * @created 2026/10/27
+ * 本地聊天气泡 Adapter（Room + Paging / ViewBinding）。
  */
-public class PagingLocalChatAdapter extends BasePagingAdapter<LocalChatMessage, ChatMessageItemBinding> {
+public class PagingLocalChatAdapter extends BaseVbPagingAdapter<LocalChatMessage, ChatMessageItemBinding> {
 
     private final SimpleDateFormat timeFormat =
             new SimpleDateFormat("HH:mm", Locale.getDefault());
@@ -66,8 +59,4 @@ public class PagingLocalChatAdapter extends BasePagingAdapter<LocalChatMessage, 
         }
     }
 
-    @Override
-    protected int getLayoutId() {
-        return R.layout.chat_message_item;
-    }
 }

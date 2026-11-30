@@ -1,5 +1,5 @@
 package io.coderf.arklab.demo.activity;
-
+import androidx.annotation.NonNull;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -12,7 +12,7 @@ import androidx.navigation.fragment.NavHostFragment;
 
 import dagger.hilt.android.AndroidEntryPoint;
 import io.coderf.arklab.common.api.AppSettingHelper;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.navigator.StateNavigationUI;
 import io.coderf.arklab.common.widget.dialog.ConfirmDialog;
 import io.coderf.arklab.demo.R;
@@ -28,14 +28,8 @@ import io.coderf.arklab.demo.viewmodel.MainViewModel;
  * @created 2023/4/27 14:51
  */
 @AndroidEntryPoint
-public class MainActivity extends BaseActivity<MainViewModel, ActivityMainBinding>{
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_main;
-    }
-
-    @Override
+public class MainActivity extends BaseVbActivity<MainViewModel, ActivityMainBinding>{
+@Override
     public String setTitleBar() {
         return "首页";
     }

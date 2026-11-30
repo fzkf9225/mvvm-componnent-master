@@ -14,8 +14,8 @@ import androidx.paging.LoadStateAdapter;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
 
-import io.coderf.arklab.common.base.BasePagingAdapter;
 import io.coderf.arklab.common.base.BaseViewHolder;
+import io.coderf.arklab.common.base.host.BaseHostPagingAdapter;
 import io.coderf.arklab.common.databinding.PagingFooterBinding;
 import io.coderf.arklab.common.widget.empty.EmptyLayoutConfig;
 
@@ -41,7 +41,7 @@ public class PagingFooterAdapter extends LoadStateAdapter<BaseViewHolder<PagingF
 
     private final Runnable retry;
     @Nullable
-    private final BasePagingAdapter<?, ?> contentAdapter;
+    private final BaseHostPagingAdapter<?, ?> contentAdapter;
     /** 进程级或页面级配置；为 null 时使用 defaults() */
     @Nullable
     private EmptyLayoutConfig config;
@@ -77,7 +77,7 @@ public class PagingFooterAdapter extends LoadStateAdapter<BaseViewHolder<PagingF
      * @param retry          重试回调
      * @param contentAdapter 主列表 PagingAdapter，用于判断是否有数据；为 null 时不做空列表判断（兼容旧用法）
      */
-    public PagingFooterAdapter(Runnable retry, @Nullable BasePagingAdapter<?, ?> contentAdapter) {
+    public PagingFooterAdapter(Runnable retry, @Nullable BaseHostPagingAdapter<?, ?> contentAdapter) {
         this(retry, contentAdapter, null);
     }
 
@@ -88,7 +88,7 @@ public class PagingFooterAdapter extends LoadStateAdapter<BaseViewHolder<PagingF
      */
     public PagingFooterAdapter(
             Runnable retry,
-            @Nullable BasePagingAdapter<?, ?> contentAdapter,
+            @Nullable BaseHostPagingAdapter<?, ?> contentAdapter,
             @Nullable EmptyLayoutConfig config) {
         this.retry = retry;
         this.contentAdapter = contentAdapter;

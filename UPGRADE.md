@@ -1,12 +1,53 @@
 # 升级与迁移说明
 
 > **当前主干（以各模块 `build.gradle` 发布号为准）：**  
-> **core-base / core-network / core-db `2.0.0`（破坏性，须同升）** · **common `4.8.1`** · **core-base `2.0.7`** · **core-ui `1.3.1`** · **core-utils `1.2.3`** · **core-log `1.2.0`** · **core-autosize `1.0.0`** · **room-processor `1.2.0`** · **core-mqtt `1.6.2`** · **core-ws `1.0.1`** · **core-form `3.8.2`** · **core-media `3.7.1`** · **core-gnss `4.0.1`** · **annotation `3.3.1`**
+> **common `4.8.1`** · **core-base `2.2.0`** · **core-network `2.0.4`** · **core-db `2.0.1`** · **core-ui `1.3.2`** · **core-utils `1.2.3`** · **core-log `1.2.1`** · **core-autosize `1.0.0`** · **room-processor `1.2.0`** · **core-mqtt `1.6.2`** · **core-ws `1.0.1`** · **core-form `3.8.3`** · **core-media `4.0.0`** · **core-speak `1.1.0`** · **core-gnss `4.0.2`** · **annotation `3.3.2`**
 >
-> **本轮重点（2.0.0）：** MVVM 请求路径加固 —— 无泛型 `BaseViewModel`、`launchRequest`（Flow 重载 / Session）、仓库无 UI、分页 `onAppError` → Host、`trackUiRequest` protected。  
-> **业务工程请优先阅读：** [**MIGRATION-2.0.0.md**](./MIGRATION-2.0.0.md)（完整迁移步骤 / 对照 / 验收）。  
+> **本轮重点（core-base `2.2.0`）：** DataBinding / ViewBinding **双轨并存**（Host + `BaseVb*`）；存量 DB 页零改动；空壳页可迁 VB 减编译成本。详见 [§0.0](#00-core-base-220viewbinding-双轨兼容增补) / [core-base/README.md](./core-base/README.md)。  
+> **2.0.0 请求契约：** 无泛型 `BaseViewModel`、`launchRequest`、仓库无 UI —— 见 [**MIGRATION-2.0.0.md**](./MIGRATION-2.0.0.md)。  
 > 用法速查：[QuickStart.md](./QuickStart.md)；模块职责：[MODULES.md](./MODULES.md)；网络细项：[core-network/MIGRATION.md](./core-network/MIGRATION.md)；Room：[core-db/README.md](./core-db/README.md)。  
 > 历史：协程下载 [§0.2](#02-协程下载真内核base-1100)；Loading 可取消 [§0.3](#03-loading-可取消base-190--network-180--db-170)；剔除 BaseView [§2](#2-120彻底剔除-baseview--mvp-页面绑定)；Material3 [§1](#1-460appcompat-主题--material3)；4.4.x 拆分 [附录 A](#附录-a4451从-444x-单体拆到-core)。
+
+---
+
+## 0.0 core-base `2.2.0`：ViewBinding 双轨（兼容增补）
+
+**兼容性：** 不破坏既有 DataBinding 契约。`BaseActivity` / `BaseFragment` / `BaseStateful*` / `BaseRecyclerViewAdapter` / `BasePagingAdapter` 行为与签名保持；真 DataBinding 页（`<variable>` / `@{}`）**不要迁**。
+
+| 模块 | 版本 | 要点 |
+|------|------|------|
+| core-base | **2.2.0** | Host 抽层；`BaseVb*` ViewBinding 轨；SmartPaging 壳去 `<layout>`；双开 `dataBinding` + `viewBinding` |
+| network / db | 无需为本特性抬版本 | 请求契约仍以 2.0 线为准 |
+
+### 架构
+
+```text
+BaseHostActivity / Fragment / Adapter / SmartPaging
+        ├── DataBinding 轨：BaseActivity / BaseFragment / Base*Adapter（布局保留 <layout>）
+        └── ViewBinding 轨：BaseVbActivity / BaseVbFragment / BaseVb*Adapter（普通 XML + inflateBinding）
+Toolbar：ActivityToolbarShell（双轨共用）
+```
+
+### 业务侧怎么用
+
+1. **钉依赖** `io.coderf.arklab.core:base:2.2.0`（Maven 宿主建议显式声明）。
+2. 模块 `buildFeatures { viewBinding = true }`（与 `dataBinding = true` 可并存）。
+3. **空壳页**（无变量绑定）：改继承 `BaseVbActivity<VM, XxxBinding>` / `BaseVbFragment<…>`（泛型钉死 Binding；`ViewBindingUtil` 自动 inflate，一般不用再写方法）；布局去掉外层 `<layout>` / `<data>`，根节点保留 `xmlns`。
+4. **真 DB 页**：继续 `BaseActivity` 等，零改动。
+5. Adapter：空壳 item → `BaseVbRecyclerViewAdapter` / `BaseVbPagingAdapter`；带 `@{}` 的 item → 原 `BaseRecyclerViewAdapter` / `BasePagingAdapter`。
+6. SmartPaging：`BaseSmartPagingFragment<VM, T>` 已无 Binding 泛型；`getRecyclerAdapter()` 返回 `BaseHostPagingAdapter`（DB/VB Adapter 均可）。
+
+示例与包名见 [core-base/README.md §2.2.0](./core-base/README.md#220)。本仓库 Demo（`app` / `user`）已做空壳迁移对照。
+
+### 注意
+
+- 剥离 `<layout>` 时勿丢掉根节点 `xmlns:android` / `app` / `tools`。
+- 自定义 View 若出现在 VB 布局中，其父类须在编译 classpath 上（本库已将 `gsyvideoplayer-java` 以 `api` 暴露，供 `ArkVideoPlayerView`）。
+- **禁止**对已去掉 `<data variable>` 的 Binding 再调用 `binding.setXxx(...)`（那是 DB 生成方法）。
+
+```gradle
+implementation 'io.coderf.arklab.core:base:2.2.0'
+```
 
 ---
 
@@ -63,26 +104,26 @@ implementation 'io.coderf.arklab.core:db:2.0.0'
 
 ```gradle
 implementation 'io.coderf.arklab.common:common:4.8.1'
-implementation 'io.coderf.arklab.core:base:2.0.7'
-implementation 'io.coderf.arklab.core:network:2.0.0'
-implementation 'io.coderf.arklab.core:db:2.0.0'
-implementation 'io.coderf.arklab.core:ui:1.3.1'
+implementation 'io.coderf.arklab.core:base:2.2.0'
+implementation 'io.coderf.arklab.core:network:2.0.4'
+implementation 'io.coderf.arklab.core:db:2.0.1'
+implementation 'io.coderf.arklab.core:ui:1.3.2'
 implementation 'io.coderf.arklab.core:utils:1.2.3'
-implementation 'io.coderf.arklab.core:log:1.2.0'
+implementation 'io.coderf.arklab.core:log:1.2.1'
 ksp 'io.coderf.arklab.room:room-processor:1.2.0'   // 使用 @RoomObservedEntity 时
 // 按需：
-implementation 'io.coderf.arklab.ui:ui:3.8.2'
-implementation 'io.coderf.arklab.media:media:3.7.1'
+implementation 'io.coderf.arklab.ui:ui:3.8.3'
+implementation 'io.coderf.arklab.media:media:4.0.0'
 implementation 'io.coderf.arklab.mqtt:mqtt:1.6.2'
 implementation 'io.coderf.arklab.ws:ws:1.0.1'
-implementation 'io.coderf.arklab.gnss:core-gnss:4.0.1'
+implementation 'io.coderf.arklab.gnss:core-gnss:4.0.2'
 ```
 
 工程依赖 `implementation project(':common')` 时随源码即可。
 
 ### core-form（原 commonui）
 
-Gradle 模块由 `:commonui` 重命名为 `:core-form`；**包名与 Maven 坐标不变**（`io.coderf.arklab.ui:ui:3.8.2`）。勿与 `:core-ui`（`io.coderf.arklab.core:ui`）混淆。
+Gradle 模块由 `:commonui` 重命名为 `:core-form`；**包名与 Maven 坐标不变**（`io.coderf.arklab.ui:ui:3.8.3`）。勿与 `:core-ui`（`io.coderf.arklab.core:ui`）混淆。
 
 ```gradle
 // 旧
@@ -90,12 +131,12 @@ implementation project(':commonui')
 // 新
 implementation project(':core-form')
 // Maven 仍为：
-implementation 'io.coderf.arklab.ui:ui:3.8.2'
+implementation 'io.coderf.arklab.ui:ui:3.8.3'
 ```
 
 ### core-media（原 commonmedia）
 
-Gradle 模块由 `:commonmedia` 重命名为 `:core-media`；**包名与 Maven 坐标不变**（`io.coderf.arklab.media:media:3.7.1`）。
+Gradle 模块由 `:commonmedia` 重命名为 `:core-media`；**包名与 Maven 坐标不变**（`io.coderf.arklab.media:media:4.0.0`）。
 
 ```gradle
 // 旧
@@ -103,7 +144,7 @@ implementation project(':commonmedia')
 // 新
 implementation project(':core-media')
 // Maven 仍为：
-implementation 'io.coderf.arklab.media:media:3.7.1'
+implementation 'io.coderf.arklab.media:media:4.0.0'
 ```
 
 ### core-gnss `4.0.0` 包名与模块重命名（原 googlegps）
@@ -116,7 +157,7 @@ implementation project(':googlegps')
 implementation 'io.coderf.arklab.googlegps:googlegps:3.4.0'
 // 新
 implementation project(':core-gnss')
-implementation 'io.coderf.arklab.gnss:core-gnss:4.0.1'
+implementation 'io.coderf.arklab.gnss:core-gnss:4.0.2'
 ```
 
 ```text
@@ -128,20 +169,21 @@ import io.coderf.arklab.googlegps.*  →  import io.coderf.arklab.gnss.*
 | 模块 | 坐标 |
 |------|------|
 | common | `io.coderf.arklab.common:common:4.8.1` |
-| core-base | `io.coderf.arklab.core:base:2.0.7` |
-| core-network | `io.coderf.arklab.core:network:2.0.0` |
-| core-db | `io.coderf.arklab.core:db:2.0.0` |
-| core-ui | `io.coderf.arklab.core:ui:1.3.1` |
+| core-base | `io.coderf.arklab.core:base:2.2.0` |
+| core-network | `io.coderf.arklab.core:network:2.0.4` |
+| core-db | `io.coderf.arklab.core:db:2.0.1` |
+| core-ui | `io.coderf.arklab.core:ui:1.3.2` |
 | core-utils | `io.coderf.arklab.core:utils:1.2.3` |
-| core-log | `io.coderf.arklab.core:log:1.2.0` |
+| core-log | `io.coderf.arklab.core:log:1.2.1` |
 | core-autosize | `io.coderf.arklab.core:autosize:1.0.0` |
 | room-processor | `io.coderf.arklab.room:room-processor:1.2.0` |
 | core-mqtt | `io.coderf.arklab.mqtt:mqtt:1.6.2` |
 | core-ws | `io.coderf.arklab.ws:ws:1.0.1` |
-| core-form | `io.coderf.arklab.ui:ui:3.8.2`（原模块名 `commonui`；包名 / Maven 坐标不变） |
-| core-media | `io.coderf.arklab.media:media:3.7.1`（原模块名 `commonmedia`；包名 / Maven 坐标不变） |
-| core-gnss | `io.coderf.arklab.gnss:core-gnss:4.0.1`（原 `googlegps`，包名 `io.coderf.arklab.gnss`，无旧坐标兼容） |
-| annotation | `io.coderf.arklab.annotation:annotation:3.3.1` |
+| core-form | `io.coderf.arklab.ui:ui:3.8.3`（原模块名 `commonui`；包名 / Maven 坐标不变） |
+| core-media | `io.coderf.arklab.media:media:4.0.0`（原模块名 `commonmedia`；包名 / Maven 坐标不变） |
+| core-speak | `io.coderf.arklab.speak:speak:1.1.0`（可选） |
+| core-gnss | `io.coderf.arklab.gnss:core-gnss:4.0.2`（原 `googlegps`，包名 `io.coderf.arklab.gnss`，无旧坐标兼容） |
+| annotation | `io.coderf.arklab.annotation:annotation:3.3.2` |
 
 ---
 

@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layout xmlns:android="http://schemas.android.com/apk/res/android">
-
-    <data />
-
-    <com.google.android.material.textview.MaterialTextView
+<com.google.android.material.textview.MaterialTextView xmlns:android="http://schemas.android.com/apk/res/android"
         android:id="@+id/tvFragmentInject"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -13,4 +9,3 @@
         android:padding="@dimen/horizontal_margin_s"
         android:textColor="@color/onSurfacePrimary"
         android:textSize="13sp" />
-</layout>

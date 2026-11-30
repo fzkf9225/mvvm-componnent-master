@@ -71,7 +71,7 @@ public class MediaAddAdapter extends BaseMediaRecyclerViewAdapter<AttachmentBean
             holder.getBinding().mediaAdd.setVisibility(View.VISIBLE);
             holder.getBinding().ivMediaShow.setVisibility(View.GONE);
             holder.getBinding().ivClearMedia.setVisibility(View.GONE);
-            holder.getBinding().tvLiveBadge.setVisibility(View.GONE);
+            holder.getBinding().tvLiveBadge.getRoot().setVisibility(View.GONE);
         } else {
             holder.getBinding().ivClearMedia.setVisibility(View.VISIBLE);
             holder.getBinding().mediaAdd.setVisibility(View.GONE);
@@ -84,7 +84,7 @@ public class MediaAddAdapter extends BaseMediaRecyclerViewAdapter<AttachmentBean
             } else {
                 holder.getBinding().ivPlayer.setVisibility(View.GONE);
             }
-            LivePhotoInfo.applyBadge(holder.getBinding().tvLiveBadge,
+            LivePhotoInfo.applyBadge(holder.getBinding().tvLiveBadge.getRoot(),
                     AttachmentTypeEnum.VIDEO == attachmentTypeEnum ? null : item);
             Glide.with(holder.getBinding().ivMediaShow.getContext())
                     .load(getDisplayPath(item))

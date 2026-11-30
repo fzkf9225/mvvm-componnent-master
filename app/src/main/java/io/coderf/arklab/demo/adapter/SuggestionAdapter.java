@@ -1,25 +1,18 @@
 package io.coderf.arklab.demo.adapter;
 
 import android.annotation.SuppressLint;
-
 import androidx.annotation.NonNull;
 
 import java.util.List;
 
-import io.coderf.arklab.common.base.BaseRecyclerViewAdapter;
 import io.coderf.arklab.common.base.BaseViewHolder;
-import io.coderf.arklab.demo.R;
+import io.coderf.arklab.common.base.viewbinding.BaseVbRecyclerViewAdapter;
 import io.coderf.arklab.demo.databinding.ItemSearchSuggestionBinding;
 
 /**
- *
- *
- * @author fz
- * @version 1.0
- * @since 1.0
- * @created 2026/9/9 9:03
+ * 搜索建议（ViewBinding）。
  */
-public class SuggestionAdapter extends BaseRecyclerViewAdapter<String, ItemSearchSuggestionBinding> {
+public class SuggestionAdapter extends BaseVbRecyclerViewAdapter<String, ItemSearchSuggestionBinding> {
 
     public SuggestionAdapter(OnPick onPick) {
         this.onPick = onPick;
@@ -45,9 +38,4 @@ public class SuggestionAdapter extends BaseRecyclerViewAdapter<String, ItemSearc
         holder.getBinding().tvSuggestion.setOnClickListener(v -> onPick.onPick(text));
     }
 
-    @Override
-    protected int getLayoutId() {
-        return R.layout.item_search_suggestion;
-    }
 }
-

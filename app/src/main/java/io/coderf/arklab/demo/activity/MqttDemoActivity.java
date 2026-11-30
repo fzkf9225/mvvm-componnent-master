@@ -1,5 +1,5 @@
 package io.coderf.arklab.demo.activity;
-
+import androidx.annotation.NonNull;
 import android.os.Bundle;
 import android.text.TextUtils;
 
@@ -12,7 +12,7 @@ import java.util.Date;
 import java.util.Locale;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.demo.R;
 import io.coderf.arklab.demo.databinding.ActivityMqttDemoBinding;
@@ -46,9 +46,8 @@ import io.coderf.arklab.mqtt.widget.MqttReconnectDialog;
  * @updated 2026/9/1 22:51
  */
 @AndroidEntryPoint
-public class MqttDemoActivity extends BaseActivity<EmptyViewModel, ActivityMqttDemoBinding> {
-
-    /** 业务推送 / 订阅通道（核心 API 示例） */
+public class MqttDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityMqttDemoBinding> {
+/** 业务推送 / 订阅通道（核心 API 示例） */
     private MqttClient mqttClient;
 
     /** 在线心跳通道（与上方独立实例，互不影响） */
@@ -64,11 +63,6 @@ public class MqttDemoActivity extends BaseActivity<EmptyViewModel, ActivityMqttD
     private final StringBuilder logBuffer = new StringBuilder();
     private final SimpleDateFormat timeFormat =
             new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_mqtt_demo;
-    }
 
     @Override
     public String setTitleBar() {

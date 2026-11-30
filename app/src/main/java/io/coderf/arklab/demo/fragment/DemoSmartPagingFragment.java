@@ -6,7 +6,6 @@ import android.view.View;
 import dagger.hilt.android.AndroidEntryPoint;
 import io.coderf.arklab.common.base.BasePagingAdapter;
 import io.coderf.arklab.common.base.BaseSmartPagingFragment;
-import io.coderf.arklab.common.databinding.BaseSmartPagingBinding;
 import io.coderf.arklab.common.widget.dialog.ConfirmDialog;
 import io.coderf.arklab.demo.adapter.PagingDemoAdapter;
 import io.coderf.arklab.demo.bean.NotificationMessageBean;
@@ -21,7 +20,7 @@ import io.coderf.arklab.demo.viewmodel.DemoPagingViewModel;
  * @created 2023/12/1 16:40
  */
 @AndroidEntryPoint
-public class DemoSmartPagingFragment extends BaseSmartPagingFragment<DemoPagingViewModel, BaseSmartPagingBinding, NotificationMessageBean> {
+public class DemoSmartPagingFragment extends BaseSmartPagingFragment<DemoPagingViewModel, NotificationMessageBean> {
 
     @Override
     protected BasePagingAdapter<NotificationMessageBean, ?> getRecyclerAdapter() {
@@ -32,7 +31,7 @@ public class DemoSmartPagingFragment extends BaseSmartPagingFragment<DemoPagingV
     protected void initData(Bundle bundle) {
         super.initData(bundle);
         mViewModel.getItems().observe(getViewLifecycleOwner(), observer);
-        onRefresh(binding.smartFreshLayout);
+        onRefresh(refreshLayout);
     }
 
     @Override

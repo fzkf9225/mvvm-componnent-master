@@ -1,13 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.fragment.app.FragmentContainerView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools">
-
-    <data>
-
-    </data>
-
-    <androidx.fragment.app.FragmentContainerView
+    xmlns:tools="http://schemas.android.com/tools"
         android:background="?android:attr/colorBackground"
         android:name="androidx.navigation.fragment.NavHostFragment"
         android:id="@+id/demo_smart_paging_fragment_view"
@@ -16,4 +10,3 @@
         app:navGraph="@navigation/demo_smart_paging_navigation"
         android:layout_height="match_parent"
         tools:context=".activity.DemoSmartPagingActivity"/>
-</layout>

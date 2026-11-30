@@ -1,16 +1,16 @@
 package io.coderf.arklab.demo.adapter;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import io.coderf.arklab.common.base.BaseRecyclerViewAdapter;
 import io.coderf.arklab.common.base.BaseViewHolder;
-import io.coderf.arklab.demo.R;
+import io.coderf.arklab.common.base.viewbinding.BaseVbRecyclerViewAdapter;
 import io.coderf.arklab.demo.databinding.ToolbarDemoItemBinding;
 
 /**
- * Toolbar 演示目录。
+ * Toolbar 演示目录（ViewBinding）。
  */
-public class ToolbarDemoAdapter extends BaseRecyclerViewAdapter<ToolbarDemoAdapter.Entry, ToolbarDemoItemBinding> {
+public class ToolbarDemoAdapter extends BaseVbRecyclerViewAdapter<ToolbarDemoAdapter.Entry, ToolbarDemoItemBinding> {
 
     @Override
     public void onBindHolder(BaseViewHolder<ToolbarDemoItemBinding> holder, int pos) {
@@ -19,12 +19,7 @@ public class ToolbarDemoAdapter extends BaseRecyclerViewAdapter<ToolbarDemoAdapt
         holder.getBinding().tvDescribe.setText(item.describe);
     }
 
-    @Override
-    protected int getLayoutId() {
-        return R.layout.toolbar_demo_item;
-    }
-
-    public static final class Entry {
+public static final class Entry {
         public final String name;
         public final String describe;
         public final Class<?> target;

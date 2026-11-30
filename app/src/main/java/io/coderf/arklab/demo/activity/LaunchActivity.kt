@@ -20,7 +20,7 @@ import com.bumptech.glide.request.target.Target
 import com.bumptech.glide.request.transition.Transition
 import dagger.hilt.android.AndroidEntryPoint
 import io.coderf.arklab.common.activity.WebViewActivity
-import io.coderf.arklab.common.base.BaseActivity
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
 import io.coderf.arklab.common.enums.WebViewUrlTypeEnum
 import io.coderf.arklab.common.utils.log.LogUtil
 import io.coderf.arklab.common.utils.permission.PermissionManager
@@ -46,8 +46,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 @AndroidEntryPoint
 @SuppressLint("CustomSplashScreen")
-class LaunchActivity : BaseActivity<EmptyViewModel, ActivityLaunchBinding>() {
-    private var disposable: Disposable? = null
+class LaunchActivity : BaseVbActivity<EmptyViewModel, ActivityLaunchBinding>() {
+private var disposable: Disposable? = null
 
     private val countDown = 2
 
@@ -96,10 +96,6 @@ class LaunchActivity : BaseActivity<EmptyViewModel, ActivityLaunchBinding>() {
         splashScreen?.setKeepOnScreenCondition {
             keepOnScreenCondition.get()
         }
-    }
-
-    override fun getLayoutId(): Int {
-        return R.layout.activity_launch
     }
 
     override fun hasToolBar(): Boolean {

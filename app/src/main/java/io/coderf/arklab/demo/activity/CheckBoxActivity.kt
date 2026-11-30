@@ -5,13 +5,12 @@ import android.os.Bundle
 import androidx.recyclerview.widget.LinearLayoutManager
 import dagger.hilt.android.AndroidEntryPoint
 import io.coderf.arklab.common.adapter.CheckBoxAdapter
-import io.coderf.arklab.common.base.BaseActivity
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
 import io.coderf.arklab.common.bean.PopupWindowBean
 import io.coderf.arklab.core.utils.DensityUtil
 import io.coderf.arklab.common.viewmodel.EmptyViewModel
 import io.coderf.arklab.demo.R
 import io.coderf.arklab.demo.databinding.ActivityCheckBoxBinding
-
 
 /**
  * CheckBoxActivity 类。
@@ -22,9 +21,8 @@ import io.coderf.arklab.demo.databinding.ActivityCheckBoxBinding
  * @updated 2026/9/1 22:51
  */
 @AndroidEntryPoint
-class CheckBoxActivity : BaseActivity<EmptyViewModel, ActivityCheckBoxBinding>() {
-
-    val singleDataList: List<PopupWindowBean<*>> by lazy {
+class CheckBoxActivity : BaseVbActivity<EmptyViewModel, ActivityCheckBoxBinding>() {
+val singleDataList: List<PopupWindowBean<*>> by lazy {
         listOf(
             PopupWindowBean<Any>("1", "选项一", true),
             PopupWindowBean<Any>("2", "选项二", true),

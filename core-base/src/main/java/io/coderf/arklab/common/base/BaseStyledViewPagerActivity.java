@@ -3,38 +3,34 @@ package io.coderf.arklab.common.base;
 import android.os.Bundle;
 import android.widget.LinearLayout;
 
-import androidx.databinding.ViewDataBinding;
+import androidx.viewbinding.ViewBinding;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.google.android.material.tabs.TabLayoutMediator;
 
 import io.coderf.arklab.common.R;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.bean.PagerInfo;
 import io.coderf.arklab.common.widget.customview.StyledTabLayout;
 
 /**
- * StyledTabLayout + ViewPager2 Activity 基类。
+ * StyledTabLayout + ViewPager2 Activity 基类（ViewBinding）。
  *
- * <p>用法与 {@link BaseStyledViewPagerFragment} 相同，适用于 Activity 层封装。</p>
+ * <p>用法与 {@link BaseStyledViewPagerFragment} 相同。</p>
  *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @updated 2.2.1 直接迁为 ViewBinding
  */
-public abstract class BaseStyledViewPagerActivity<VM extends BaseViewModel, VDB extends ViewDataBinding>
-        extends BaseActivity<VM, VDB> {
+public abstract class BaseStyledViewPagerActivity<VM extends BaseViewModel, VB extends ViewBinding>
+        extends BaseVbActivity<VM, VB> {
 
     protected ViewPager2 mBaseViewPager;
     protected StyledTabLayout tabLayout;
     protected LinearLayout llTab;
     protected BaseViewPagerAdapter adapter;
     private TabLayoutMediator tabLayoutMediator;
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.base_styled_tablayout_viewpager;
-    }
 
     @Override
     public void initView(Bundle savedInstanceState) {

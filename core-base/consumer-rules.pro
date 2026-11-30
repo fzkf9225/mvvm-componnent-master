@@ -5,7 +5,10 @@
 -keep class io.coderf.arklab.core.request.** { *; }
 -dontwarn io.coderf.arklab.core.request.**
 
-# DataBinding / 子类基类
+# 泛型签名：ViewBindingUtil.resolveBindingClass 依赖 ParameterizedType
+-keepattributes Signature,InnerClasses,EnclosingMethod
+
+# DataBinding / ViewBinding / 子类基类
 -keep class * extends io.coderf.arklab.common.base.** { *; }
 -keep class *Binding { *; }
 -keep class *BindingImpl { *; }

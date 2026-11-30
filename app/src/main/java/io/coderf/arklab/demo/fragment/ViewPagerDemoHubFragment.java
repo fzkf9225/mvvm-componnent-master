@@ -1,5 +1,5 @@
 package io.coderf.arklab.demo.fragment;
-
+import androidx.annotation.NonNull;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -13,7 +13,7 @@ import androidx.core.content.ContextCompat;
 import androidx.navigation.Navigation;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseFragment;
+import io.coderf.arklab.common.base.viewbinding.BaseVbFragment;
 import io.coderf.arklab.core.utils.DensityUtil;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.demo.R;
@@ -31,14 +31,8 @@ import io.coderf.arklab.common.utils.theme.ThemeAttrs;
  * @updated 2026/9/1 22:51
  */
 @AndroidEntryPoint
-public class ViewPagerDemoHubFragment extends BaseFragment<EmptyViewModel, ViewPagerDemoHubFragmentBinding> {
-
-    private TabLayoutDemoConfig config;
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.view_pager_demo_hub_fragment;
-    }
+public class ViewPagerDemoHubFragment extends BaseVbFragment<EmptyViewModel, ViewPagerDemoHubFragmentBinding> {
+private TabLayoutDemoConfig config;
 
     @Override
     protected void initView(Bundle savedInstanceState) {

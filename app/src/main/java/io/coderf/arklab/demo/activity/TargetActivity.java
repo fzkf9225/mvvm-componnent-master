@@ -1,11 +1,11 @@
 package io.coderf.arklab.demo.activity;
-
+import androidx.annotation.NonNull;
 import android.os.Bundle;
 import android.text.TextUtils;
 
 import dagger.hilt.android.AndroidEntryPoint;
 import io.coderf.arklab.common.annotation.NeedLogin;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.demo.R;
 import io.coderf.arklab.demo.databinding.ActivityTargetBinding;
@@ -20,13 +20,8 @@ import io.coderf.arklab.demo.databinding.ActivityTargetBinding;
  */
 @NeedLogin(enable = true)
 @AndroidEntryPoint
-public class TargetActivity extends BaseActivity<EmptyViewModel, ActivityTargetBinding> {
-    public final static String ARGS = "ARGS";
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_target;
-    }
+public class TargetActivity extends BaseVbActivity<EmptyViewModel, ActivityTargetBinding> {
+public final static String ARGS = "ARGS";
 
     @Override
     public String setTitleBar() {

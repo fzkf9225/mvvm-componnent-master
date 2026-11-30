@@ -1,11 +1,11 @@
 package io.coderf.arklab.demo.activity;
-
+import androidx.annotation.NonNull;
 import android.os.Bundle;
 
 import androidx.core.content.ContextCompat;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.demo.R;
 import io.coderf.arklab.demo.databinding.ActivityToolbarTitleBarBinding;
@@ -14,15 +14,9 @@ import io.coderf.arklab.demo.databinding.ActivityToolbarTitleBarBinding;
  * 页内 {@link io.coderf.arklab.common.widget.customview.TitleBar}：XML 属性与代码 API。
  */
 @AndroidEntryPoint
-public class ToolbarTitleBarDemoActivity extends BaseActivity<EmptyViewModel, ActivityToolbarTitleBarBinding> {
-
-    private boolean rightVisible = true;
+public class ToolbarTitleBarDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityToolbarTitleBarBinding> {
+private boolean rightVisible = true;
     private boolean bindBackVisible = true;
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_toolbar_title_bar;
-    }
 
     @Override
     public String setTitleBar() {

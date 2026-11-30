@@ -1,11 +1,8 @@
 package io.coderf.arklab.demo.activity;
-
 import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
-import android.view.LayoutInflater;
-import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.TextView;
 
@@ -28,7 +25,7 @@ import java.util.List;
 import java.util.Locale;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.utils.theme.ThemeAttrs;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.common.widget.dialog.MaterialAlertHelper;
@@ -53,9 +50,8 @@ import io.coderf.arklab.demo.databinding.ActivityMaterial3KitBinding;
  */
 @ExperimentalBadgeUtils
 @AndroidEntryPoint
-public class Material3KitActivity extends BaseActivity<EmptyViewModel, ActivityMaterial3KitBinding> {
-
-    private static final List<String> SEARCH_SUGGESTIONS = Arrays.asList(
+public class Material3KitActivity extends BaseVbActivity<EmptyViewModel, ActivityMaterial3KitBinding> {
+private static final List<String> SEARCH_SUGGESTIONS = Arrays.asList(
             "Chip 筛选标签",
             "日期选择 MaterialDatePicker",
             "相册选图 MediaHelper",
@@ -74,11 +70,6 @@ public class Material3KitActivity extends BaseActivity<EmptyViewModel, ActivityM
     private BadgeHandle badgeText;
     private int badgeCount = 3;
     private SuggestionAdapter suggestionAdapter;
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_material3_kit;
-    }
 
     @Override
     public String setTitleBar() {

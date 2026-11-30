@@ -3,30 +3,33 @@ package io.coderf.arklab.common.base;
 import android.os.Bundle;
 import android.view.View;
 
-import androidx.databinding.DataBindingUtil;
-import androidx.databinding.ViewDataBinding;
+import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.lifecycle.MutableLiveData;
+import androidx.viewbinding.ViewBinding;
 
 import io.coderf.arklab.common.R;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.bean.base.ToolbarConfig;
 import io.coderf.arklab.common.databinding.BaseActivityTitleSearchBinding;
 import io.coderf.arklab.common.utils.theme.EdgeToEdgeHelper;
 import io.coderf.arklab.common.widget.customview.CustomSearchEditText;
 
 /**
- * 带搜索框的标题栏 Activity。
+ * 带搜索框的标题栏 Activity（ViewBinding）。
  * <p>
- * 外壳布局 {@code base_activity_title_search}，正文通过 {@link #getLayoutId()} 嵌入
- * {@code searcher_title_container}。MaterialToolbar 样式统一走 {@link ToolbarConfig}。
+ * 外壳 {@link R.layout#base_activity_title_search}；正文由子类 Binding 泛型 inflate 到
+ * {@code searcher_title_container}。Toolbar 外观由 {@link ToolbarConfig} 命令式套用
+ * （对齐原 DataBinding {@code @{toolbarConfig.*}}）。
  * </p>
  *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @updated 2.2.1 直接迁为 ViewBinding
  */
-public abstract class BaseSearchTitleActivity<VM extends BaseViewModel, VDB extends ViewDataBinding>
-        extends BaseActivity<VM, VDB> {
+public abstract class BaseSearchTitleActivity<VM extends BaseViewModel, VB extends ViewBinding>
+        extends BaseVbActivity<VM, VB> {
 
     protected BaseActivityTitleSearchBinding searchBinding;
 
@@ -40,16 +43,14 @@ public abstract class BaseSearchTitleActivity<VM extends BaseViewModel, VDB exte
 
     @Override
     protected void initToolbar() {
-        searchBinding = DataBindingUtil.setContentView(this, R.layout.base_activity_title_search);
-        searchBinding.setLifecycleOwner(this);
-        searchBinding.setContext(this);
-        binding = DataBindingUtil.inflate(getLayoutInflater(), getLayoutId(),
-                searchBinding.searcherTitleContainer, true);
-        binding.setLifecycleOwner(this);
+        searchBinding = BaseActivityTitleSearchBinding.inflate(getLayoutInflater());
+        setContentView(searchBinding.getRoot());
 
         ToolbarConfig config = createdToolbarConfig();
-        searchBinding.setToolbarConfig(config);
+        applySearchShellConfig(config);
         applySearchToolbarHeight(config);
+
+        binding = inflateBinding(getLayoutInflater(), searchBinding.searcherTitleContainer, true);
 
         if (shouldApplyEdgeToEdge()) {
             // 正文只吃导航栏；状态栏由 MaterialToolbar insets 承担
@@ -59,6 +60,25 @@ public abstract class BaseSearchTitleActivity<VM extends BaseViewModel, VDB exte
 
         searchBinding.searchToolBar.setNavigationOnClickListener(
                 v -> getOnBackPressedDispatcher().onBackPressed());
+    }
+
+    /**
+     * 将原布局 DataBinding 表达式改为命令式赋值，契约与 ToolbarConfig 字段一致。
+     */
+    protected void applySearchShellConfig(@NonNull ToolbarConfig config) {
+        searchBinding.searchToolBar.setBackgroundColor(
+                ContextCompat.getColor(this, config.getBgColor()));
+        ToolbarConfig.bindNavigationIcon(
+                searchBinding.searchToolBar,
+                config.isShowBackButton(),
+                config.getBackIconRes(),
+                ContextCompat.getColor(this, config.getBackIconColor()));
+        ToolbarConfig.bindToolbarElevationDp(
+                searchBinding.searchToolBar, config.getElevationDp());
+        CharSequence hint = config.getTitleHint();
+        searchBinding.inputEdit.setHint(hint == null ? "" : hint);
+        searchBinding.tvSearch.setTextColor(
+                ContextCompat.getColor(this, config.getTextColor()));
     }
 
     /**
@@ -134,4 +154,3 @@ public abstract class BaseSearchTitleActivity<VM extends BaseViewModel, VDB exte
         return keywordsLiveData;
     }
 }
-

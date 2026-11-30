@@ -1,9 +1,9 @@
 package io.coderf.arklab.demo.fragment;
-
+import androidx.annotation.NonNull;
 import android.os.Bundle;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseFragment;
+import io.coderf.arklab.common.base.viewbinding.BaseVbFragment;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.demo.R;
 import io.coderf.arklab.demo.databinding.ViewPagerSampleFragmentBinding;
@@ -18,13 +18,8 @@ import io.coderf.arklab.demo.databinding.ViewPagerSampleFragmentBinding;
  */
 
 @AndroidEntryPoint
-public class ViewPagerSampleFragment extends BaseFragment<EmptyViewModel, ViewPagerSampleFragmentBinding> {
-    @Override
-    protected int getLayoutId() {
-        return R.layout.view_pager_sample_fragment;
-    }
-
-    @Override
+public class ViewPagerSampleFragment extends BaseVbFragment<EmptyViewModel, ViewPagerSampleFragmentBinding> {
+@Override
     protected void initView(Bundle savedInstanceState) {
 
     }

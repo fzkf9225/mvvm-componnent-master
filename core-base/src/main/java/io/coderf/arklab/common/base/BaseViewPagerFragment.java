@@ -3,34 +3,36 @@ package io.coderf.arklab.common.base;
 import android.os.Bundle;
 import android.widget.LinearLayout;
 
-import androidx.databinding.ViewDataBinding;
+import androidx.viewbinding.ViewBinding;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 
 import io.coderf.arklab.common.R;
+import io.coderf.arklab.common.base.viewbinding.BaseVbFragment;
 import io.coderf.arklab.common.bean.PagerInfo;
 
 /**
- * Create by fz on 2019/8/1
- * tabLayout+viewpager侧滑fragment布局封装
+ * TabLayout + ViewPager2 Fragment 封装（ViewBinding）。
+ * <p>
+ * 默认壳：{@link R.layout#base_tablayout_viewpager}。子类钉死 Binding 泛型并实现
+ * {@link #getPagers()}；自定义壳时换 Binding，控件 id 须含 {@code viewpager} /
+ * {@code tabLayout} / {@code ll_tab}。
+ * </p>
  *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @updated 2.2.1 直接迁为 ViewBinding（壳布局无 DataBinding 表达式）
  */
-public abstract class BaseViewPagerFragment<VM extends BaseViewModel, VDB extends ViewDataBinding> extends BaseFragment<VM, VDB> {
+public abstract class BaseViewPagerFragment<VM extends BaseViewModel, VB extends ViewBinding>
+        extends BaseVbFragment<VM, VB> {
+
     protected ViewPager2 mBaseViewPager;
     protected TabLayout tabLayout;
     protected LinearLayout llTab;
     protected BaseViewPagerAdapter adapter;
-
-    @Override
-    protected int getLayoutId() {
-        return R.layout.base_tablayout_viewpager;
-    }
 
     @Override
     protected void initView(Bundle savedInstanceState) {
@@ -73,11 +75,10 @@ public abstract class BaseViewPagerFragment<VM extends BaseViewModel, VDB extend
 
     @Override
     protected void initData(Bundle bundle) {
-
     }
 
-    protected TabLayoutMediator.TabConfigurationStrategy tabConfigurationStrategy = (tab, position) -> tab.setText(adapter.getPagerInfo()[position].getTitle());
+    protected TabLayoutMediator.TabConfigurationStrategy tabConfigurationStrategy =
+            (tab, position) -> tab.setText(adapter.getPagerInfo()[position].getTitle());
 
     protected abstract PagerInfo[] getPagers();
-
 }

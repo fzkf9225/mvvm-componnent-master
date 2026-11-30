@@ -4,10 +4,10 @@
 | 文档 | 说明 |
 |------|------|
 | [MODULES.md](MODULES.md) | 各模块职责、依赖关系、Maven 坐标、Gateway / 新网络 API 用法 |
-| [UPGRADE.md](UPGRADE.md) | **§2：core-* 1.2.0 剔除 BaseView / MVP**；§1：4.6.0 Material3；附录：4.4.x → 4.5.1 拆分 |
+| [UPGRADE.md](UPGRADE.md) | **§0.0：core-base 2.2.0 ViewBinding 双轨**；§2：剔除 BaseView；§1：Material3；附录：4.4.x 拆分 |
 | [MIGRATION-2.0.0.md](MIGRATION-2.0.0.md) | core-base/network/db **2.0.0** breaking migration (CN) |
-| [QuickStart.md](QuickStart.md) | 五分钟接入（依赖、Manifest、主题、配置、页面脚手架） |
-| [core-base/README.md](core-base/README.md) | 基座模块；控件与主题补丁 |
+| [QuickStart.md](QuickStart.md) | 五分钟接入（依赖、Manifest、主题、配置、页面脚手架 / BaseVb*） |
+| [core-base/README.md](core-base/README.md) | 基座模块；**2.2.0** Host + DataBinding/ViewBinding 双轨 |
 | [core-db/README.md](core-db/README.md) | Room：**1.5.0** 协程栈 / Rx 并行；配套 processor |
 | [room-processor/README.md](room-processor/README.md) | KSP Bridge：**1.2.0**（含 suspend RawQuery） |
 | [core-form/README.md](core-form/README.md) | 表单 / 日历等（原 commonui） |
@@ -15,7 +15,7 @@
 | [core-speak/README.md](core-speak/README.md) | 仿微信按住说话 / 本地录音（可选） |
 | [core-gnss/README.md](core-gnss/README.md) | GNSS / 轨迹（原 googlegps） |
 
-当前主干版本：**common `4.7.0`** · **core-base `1.7.2`** · **core-network `1.7.1`** · **core-db `1.6.2`** · **core-ui `1.3.1`** · **core-utils `1.2.0`** · **core-form `3.7.7`** · **core-media `3.7.0`** · **core-ws `1.0.1`** · **core-gnss `4.0.0`**，主题为 **Material3 DayNight**（Views + MDC 1.14）。业务侧仍可依赖 `common`，但 Maven 请按 [UPGRADE.md 文首](UPGRADE.md) **显式钉住** core / ui / media / gps。包名多为 `io.coderf.arklab.common.*`。升级说明见 [UPGRADE.md](UPGRADE.md)（附件缩略图见 §0.4.3，附件模型见 §0.4.2）。
+当前主干版本：**common `4.8.1`** · **core-base `2.2.0`** · **core-network `2.0.4`** · **core-db `2.0.1`** · **core-ui `1.3.2`** · **core-utils `1.2.3`** · **core-form `3.8.3`** · **core-media `4.0.0`** · **core-ws `1.0.1`** · **core-gnss `4.0.2`**，主题为 **Material3 DayNight**（Views + MDC 1.14）。**2.2.0** 起页面基类支持 DataBinding / ViewBinding 双轨（详见 [UPGRADE.md §0.0](UPGRADE.md#00-core-base-220viewbinding-双轨兼容增补)）。业务侧仍可依赖 `common`，但 Maven 请按 [UPGRADE.md 文首](UPGRADE.md) **显式钉住** `core:base:2.2.0` 等。包名多为 `io.coderf.arklab.common.*`。
 
 **1.2.0**：删除 `BaseView` 与 Repository/ViewModel 上的页面泛型；请求 UI 走 `NetworkRequestUiHost` + **`RequestUi`**（已删除旧版 `RequestUiCallback`）；业务导航用 LiveData/Flow。
 
@@ -32,7 +32,7 @@
 **core-base 1.1.1 / core-form（原 commonui）3.6.1**：在 4.6.0 主题之上做控件落地——能用官方 Material3 控件的不再包一层；需要 XML `radius` / `bgColor` / `stroke*` 的三个容器/文字控件改为 `MaterialShapeDrawable`。主题默认按钮 `inset`/`minHeight` 清零，`layout_height` 即视觉高度。
 
 主要封装功能：
-1. 基础`BaseActivity`、`BaseFragment`主要的页面UI的基础类（位于 `core-base`）
+1. 基础页面类（`core-base`）：**DataBinding 轨** `BaseActivity` / `BaseFragment`；**ViewBinding 轨** `BaseVbActivity` / `BaseVbFragment`（空壳页推荐，见 2.2.0）
 2. 自动集成`今日头条UI适配方案`（独立模块 `:core-autosize`，经 `core-base` 传递）
 3. 网络请求封装：`OkHttp`+`RxJava`+`Retrofit`，以及协程 `Flow`；**推荐**新 API `BaseNetworkRepository`（`core` 包）；旧 Rx `RepositoryImpl` 仍保留；过渡层 `FlowRepositoryImpl` 已删除
 4. 本地数据库封装，使用`Room`+`RxJava` / `Flow`（`core-db`）
@@ -74,20 +74,20 @@
 
 ## MVVM架构示例代码，重构版本
 
-### 业务侧依赖入口：继续用 `common`（4.7.0 facade）
+### 业务侧依赖入口：继续用 `common`（4.8.1 facade）
 
 #### 在线引用（Maven）
 
 仓库与凭证同前（`ALIYUN_USER_NAME` / `ALIYUN_PASSWORD`）。推荐坐标（完整矩阵见 [UPGRADE.md](UPGRADE.md) / [MODULES.md](MODULES.md)）：
 
 ```gradle
-implementation 'io.coderf.arklab.common:common:4.7.0'
+implementation 'io.coderf.arklab.common:common:4.8.1'
 // 一般可由 common POM 传递；Maven 宿主建议显式钉：
-// implementation 'io.coderf.arklab.core:base:2.0.0'
-// implementation 'io.coderf.arklab.core:network:1.7.0'
-// implementation 'io.coderf.arklab.core:db:2.0.0'
-// implementation 'io.coderf.arklab.core:ui:1.3.1'
-// implementation 'io.coderf.arklab.core:utils:1.1.1'
+implementation 'io.coderf.arklab.core:base:2.2.0'
+// implementation 'io.coderf.arklab.core:network:2.0.4'
+// implementation 'io.coderf.arklab.core:db:2.0.1'
+// implementation 'io.coderf.arklab.core:ui:1.3.2'
+// implementation 'io.coderf.arklab.core:utils:1.2.3'
 ```
 
 本仓库发布：`./gradlew :common:publish` / `:core-*:publish`（详见 [MODULES.md](MODULES.md)）。
@@ -156,24 +156,21 @@ implementation project(':userapi')   // 需要用户契约时
 2. `ErrorService`：提供全局的api，处理网络请求回调的一些错误和跳转登录拦截等问题，还有统一网络请求头的配置等
 
 #### UI相关
-1. 普通`Activity`继承`BaseActivity`即可
-2. 普通`Fragment`继承`BaseFragment`即可
-3. 普通`Adapter`继承`BaseRecyclerViewAdapter`即可
-4. 如果需要`pinging`分页的`Adapter`的话，继承`BasePagingAdapter`
-5. 列表分页请继承 `BaseSmartPagingFragment`（原 SwipeRefreshLayout 版 `BasePagingFragment` 已移除）
-6. 不带`pinging`分页的列表`Fragment`继承`BaseRecyclerViewFragment`
-7. 最常用的分页列表`Fragment`，支持多样式刷新，加载更多，`paging3`分页继承`BaseSmartPagingFragment`
-8. 请求侧 UI（加载框 / 错误 / 业务码）由 `BaseActivity` / `BaseFragment` 实现 **`RequestUi`**，经 `NetworkRequestUiBinder` 订阅 ViewModel 内 `NetworkRequestUiHost`；错误统一 `showError(AppError)`；业务导航用 LiveData/Flow（如登录 `PostLoginRoute`），ViewModel/Repository 不持有页面
-9. `adapter`如果需要实现自定义的事件控件等，可以自定义`BaseViewHolder`，然后在adapter中重写createViewHold方法
-10. 普通`ViewModel`可以直接继承`BaseViewModel`
-11. 分页列表的`ViewModel`继承`PagingViewModel`
-12. 支持tab标签侧滑功能的`Fragment`继承`BaseViewPagerFragment`，如果不需要`Fragment`的话直接`Activity`继承`BaseViewPagerActivity`
-13. 自定义相机可以直接调用`CameraActivity`，视频播放可以直接调用`VideoPlayerActivity`，二维码扫描可以直接调用`CaptureActivity`，WebView可以直接调用`WebViewActivity`
+1. **DataBinding 页**（布局有 `<variable>` / `@{}`）：`Activity` / `Fragment` 继承 `BaseActivity` / `BaseFragment`
+2. **空壳 / ViewBinding 页**（无表达式绑定，**推荐新页**）：继承 `BaseVbActivity` / `BaseVbFragment`，实现 `inflateBinding`；模块开启 `viewBinding = true`。详见 [core-base/README.md §2.2.0](core-base/README.md#220)
+3. Adapter：DB item → `BaseRecyclerViewAdapter` / `BasePagingAdapter`；VB item → `BaseVbRecyclerViewAdapter` / `BaseVbPagingAdapter`
+4. 列表分页请继承 `BaseSmartPagingFragment`（壳布局已无 DataBinding；原 SwipeRefresh 版已移除）
+5. 不带 Paging 的列表 `Fragment` 继承 `BaseRecyclerViewFragment`
+6. 请求侧 UI 由 Host 页（`BaseActivity` / `BaseVbActivity` 等）实现 **`RequestUi`**，经 `NetworkRequestUiBinder` 订阅 `NetworkRequestUiHost`；错误统一 `showError(AppError)`；业务导航用 LiveData/Flow
+7. 自定义点击等可扩展 `BaseViewHolder`（上界 `ViewBinding`）
+8. 普通`ViewModel`继承`BaseViewModel`；分页用`PagingViewModel` / `NetworkFlowPagingViewModel`
+9. Tab 侧滑：`BaseViewPagerFragment` / `BaseViewPagerActivity`（及 Styled / Indicator 变体，**2.2.1 起为 ViewBinding**；子类钉死壳 Binding 泛型）
+10. 自定义相机`CameraActivity`、视频`VideoPlayerActivity`、扫码`CaptureActivity`、WebView`WebViewActivity`
 
 #### 数据存储和网络请求相关
 1. 网络请求：新代码推荐 `BaseNetworkRepository`（`core` 包，`Flow<RequestResult<T>>`）。旧 Rx `RepositoryImpl` 仍保留；过渡层 `FlowRepositoryImpl` 已删除。Demo 见 `SampleCoreNetworkRepository`
 2. 网络请求封装`ApiRetrofit`，通过`Builder`模式创建，具体`Api`参考`ApiRetrofit.Builder`
-3. 如果本地存储数据的话可以使用`MMKVHelper`代替`SharedPreferences`，数据库的话，可以继承`BaseRoomDao`。**Rx 栈**用 `RoomRepositoryImpl`；**协程栈**用 `io.coderf.arklab.core.db.RoomDataRepository`（对齐网络层 `BaseNetworkRepository`，Room 原生 `*Suspend`，返回 `Flow<RequestResult>`，两套并行不桥接）。附件模版见 `AttachmentDao` / `AttachmentDatabase` / `AttachmentRepositoryImpl`：业务持有 `mobileId`，服务端用 `fileId`，不再用 `mainId`/`fieldName` 反查。DAO 加 `@RoomObservedEntity` 后 KSP 生成 `XxxDaoRawQueryBridge`。Maven：`core-base:1.7.2` + `core-db:1.6.2` + `room-processor:1.2.0`，详见 [core-db/README.md](core-db/README.md)、[UPGRADE.md §0.4.2](UPGRADE.md#042-附件模型简化base-171--db-162) / [§0.4.3](UPGRADE.md#043-附件小图优先缩略图base-172--ui-377)
+3. 如果本地存储数据的话可以使用`MMKVHelper`代替`SharedPreferences`，数据库的话，可以继承`BaseRoomDao`。**Rx 栈**用 `RoomRepositoryImpl`；**协程栈**用 `io.coderf.arklab.core.db.RoomDataRepository`（对齐网络层 `BaseNetworkRepository`，Room 原生 `*Suspend`，返回 `Flow<RequestResult>`，两套并行不桥接）。附件模版见 `AttachmentDao` / `AttachmentDatabase` / `AttachmentRepositoryImpl`：业务持有 `mobileId`，服务端用 `fileId`，不再用 `mainId`/`fieldName` 反查。DAO 加 `@RoomObservedEntity` 后 KSP 生成 `XxxDaoRawQueryBridge`。Maven：`core-base:2.2.0` + `core-db:2.0.1` + `room-processor:1.2.0`（附件模型演进见 [UPGRADE.md §0.4.2](UPGRADE.md#042-附件模型简化base-171--db-162) / [§0.4.3](UPGRADE.md#043-附件小图优先缩略图base-172--ui-377)；Room 用法见 [core-db/README.md](core-db/README.md)）
 4. 所有的`Retrofit`的网络请求代理接口都需要集成`BaseApiService`
 5. 网络请求分页`PagingSource`继承`PagingSource`，协程`flow`方式继承`FlowPagingSource`（均在 `core-network`）；数据库存储分页继承`RxRoomPagingSource`（`core-db`，查询参数用 `RoomPagingQuery`）
 6. `RetryService`：封装了网络请求拦截重试机制，可以在`Repository`中设置或者`ApiRetrofit`中配置，`ApiRetrofit`配置为默认的，`Repository`中为当前类覆盖默认的配置

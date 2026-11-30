@@ -10,12 +10,11 @@ import java.util.Objects;
 
 import dagger.hilt.android.AndroidEntryPoint;
 import io.coderf.arklab.common.api.ApiRetrofit;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.utils.download.UpdateManager;
 import io.coderf.arklab.common.utils.download.core.UpdateConfig;
 import io.coderf.arklab.common.utils.download.listener.DownloadListener;
 import io.coderf.arklab.common.utils.log.LogUtil;
-import io.coderf.arklab.demo.R;
 import io.coderf.arklab.demo.bean.UseCase;
 import io.coderf.arklab.demo.databinding.ActivityDownloadBinding;
 import io.coderf.arklab.demo.viewmodel.DownloadViewModel;
@@ -30,13 +29,9 @@ import io.coderf.arklab.demo.viewmodel.DownloadViewModel;
  * @updated 2026/11/12
  */
 @AndroidEntryPoint
-public class DownloadActivity extends BaseActivity<DownloadViewModel, ActivityDownloadBinding> {
-    private UseCase useCase;
+public class DownloadActivity extends BaseVbActivity<DownloadViewModel, ActivityDownloadBinding> {
 
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_download;
-    }
+    private UseCase useCase;
 
     @Override
     public String setTitleBar() {

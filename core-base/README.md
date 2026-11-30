@@ -1,13 +1,106 @@
 # core-base
 
-框架核心 UI / MVVM 基座：Activity / Fragment / ViewModel、历史 widget、helper，以及 **common 体系的资源与 DataBinding**（R 包名保持 `io.coderf.arklab.common`）。
+框架核心 UI / MVVM 基座：Activity / Fragment / ViewModel、历史 widget、helper，以及 **common 体系的资源与 Binding**（R 包名保持 `io.coderf.arklab.common`）。
 
-当前版本：**2.0.0**  
-Maven：`io.coderf.arklab.core:base:2.0.0`  
+当前版本：**2.2.1**  
+Maven：`io.coderf.arklab.core:base:2.2.1`  
 namespace：`io.coderf.arklab.common`
 
 > 注意：本模块 ≠ Demo case 的 Gradle `:base`。Maven 坐标是 `core:base`，对应工程模块是 **`:core-base`**。  
-> 业务工程升级见 [MIGRATION-2.0.0.md](../MIGRATION-2.0.0.md)、[UPGRADE.md](../UPGRADE.md)；协程下载见 [UPGRADE.md §0.2](../UPGRADE.md#02-协程下载真内核base-1100)；Loading 可取消见 [QuickStart.md](../QuickStart.md)。
+> 业务工程升级见 [UPGRADE.md](../UPGRADE.md)（**§0.0：2.2.0 ViewBinding 双轨**）、[MIGRATION-2.0.0.md](../MIGRATION-2.0.0.md)；协程下载见 [UPGRADE.md §0.2](../UPGRADE.md#02-协程下载真内核base-1100)；Loading 可取消见 [QuickStart.md](../QuickStart.md)。
+
+---
+
+## 2.2.1
+
+**ViewPager 族直接迁 ViewBinding**（壳布局无 `@{}` / `<variable>`，原泛型只挂着 `ViewDataBinding`）：
+
+| 类 | 变更 |
+|----|------|
+| `BaseViewPagerFragment` / `Activity` | 父类改为 `BaseVbFragment` / `BaseVbActivity`；`VB extends ViewBinding` |
+| `BaseStyledViewPagerFragment` / `Activity` | 同上 |
+| `BaseIndicatorViewPagerFragment` | 同上 |
+| 壳布局 | `base_*_tablayout_viewpager.xml` 去掉 `<layout>` |
+| `BaseSearchActivity` | 改为 `BaseVbActivity` + `BaseSearchActivityBinding`；`search_view` / `base_search_activity` 去 `<layout>` |
+| `BaseSearchTitleActivity` | 改为 `BaseVbActivity`；外壳 VB + 正文 Binding 泛型；原 `@{toolbarConfig.*}` 改为 `applySearchShellConfig` 命令式套用 |
+
+子类**钉死壳 Binding 泛型**即可（如 `BaseTablayoutViewpagerBinding`）；自定义壳换 Binding，控件 id 保持 `viewpager` / `tabLayout` / `ll_tab`（或 Indicator 的 `cl_tab`）。`getLayoutId()` 不再驱动 inflate（VB 由 Binding 决定布局）。`BaseViewPagerAdapter` 无 Binding，未改。
+
+不另提供 `BaseVbViewPager*` / `BaseVbSearch*` 平行类（直接迁更简单）。
+
+```gradle
+implementation 'io.coderf.arklab.core:base:2.2.1'
+```
+
+---
+
+## 2.2.0
+
+**兼容增补（非破坏）**：在保留既有 **DataBinding 轨** 的前提下，新增 **ViewBinding 轨** 与 Binding 无关的 **Host** 层。存量 `BaseActivity` / `BaseFragment` / 真 DataBinding 页**无需迁移**；空壳页（布局无 `<variable>` / `@{}`）可切到 `BaseVb*`，减少 `<layout>` 与 DataBinding 编译开销。
+
+| 项 | 说明 |
+|----|------|
+| Host | `io.coderf.arklab.common.base.host`：`BaseHostActivity` / `Fragment` / Adapter / SmartPaging；Auth、Loading、RequestUi、Policy、**ToolbarShell** |
+| DataBinding 轨 | `BaseActivity` / `BaseFragment` / `BaseStateful*` / `BaseRecyclerViewAdapter` / `BasePagingAdapter` — **契约不变**，布局仍须 `<layout>` |
+| ViewBinding 轨 | `io.coderf.arklab.common.base.viewbinding`：`BaseVbActivity` / `BaseVbFragment` / `BaseVbStateful*` / `BaseVbSmartPagingFragment` / `BaseVbRecyclerViewAdapter` / `BaseVbPagingAdapter` |
+| SmartPaging 壳 | `base_smart_paging.xml` **已去掉** `<layout>`；`BaseSmartPagingFragment<VM, T>` 不再带 Binding 泛型 |
+| ViewHolder | `BaseViewHolder` 上界为 `ViewBinding`（DataBinding 仍适用） |
+| Toolbar | `ActivityToolbarShell` 双轨共用；业务继续 `toolbarBind.getToolbarConfig()` |
+
+### 选轨建议
+
+| 场景 | 选用 |
+|------|------|
+| 布局有 `<variable>` / `@={}` / BindingAdapter | **DataBinding 轨**（`BaseActivity` 等），不要强迁 |
+| 仅找 id、代码里设值 | **ViewBinding 轨**（`BaseVb*`），布局去掉 `<layout>` |
+| 列表壳 / SmartPaging | 已与 Binding 解耦；item 可 DB 或 VB（对应 Adapter 轨） |
+
+### ViewBinding 页示例
+
+宿主模块需：
+
+```groovy
+buildFeatures {
+    dataBinding = true   // 仍依赖框架 DB 资源 / 存量页时保留
+    viewBinding = true   // BaseVb* 必需
+}
+```
+
+官方 ViewBinding **没有** `DataBindingUtil`。框架用 `ViewBindingUtil` 从子类**泛型实参**解析 `XxxBinding` 并反射 `inflate`（带缓存）。  
+不能写 `binding.getClass()`：inflate 时 `binding` 还是 null。
+
+```kotlin
+@AndroidEntryPoint
+class XxxActivity : BaseVbActivity<XxxViewModel, ActivityXxxBinding>() {
+    // 泛型已钉死 ActivityXxxBinding，无需 getBindingClass / inflateBinding
+    override fun setTitleBar() = "标题"
+
+    override fun initView(savedInstanceState: Bundle?) {
+        binding.tvTitle.text = "…"
+    }
+}
+```
+
+```java
+public class XxxAdapter extends BaseVbRecyclerViewAdapter<Item, ItemXxxBinding> {
+    @Override
+    public void onBindHolder(BaseViewHolder<ItemXxxBinding> holder, int pos) {
+        holder.getBinding().tvName.setText(mList.get(pos).getName());
+    }
+}
+```
+
+中间抽象层若仍保留 `VB extends ViewBinding` 未钉死，再 override `getBindingClass()`。Release 混淆需保留泛型签名（`core-base` consumer-rules 已含 `-keepattributes Signature`）。
+
+Demo：本仓库 `app` / `user` 已将空壳页迁到 `BaseVb*`，真 DataBinding 页（Verify / Media / Home / Setting 等）仍走原轨。
+
+### 发布与依赖
+
+```gradle
+implementation 'io.coderf.arklab.core:base:2.2.0'
+```
+
+仅升 `core-base` 即可使用双轨；**不必**同升 network / db（相对 2.0 请求契约无变）。Maven 宿主请显式钉住本坐标，勿只升 `common` 指望传递依赖一定最新。
 
 ---
 
@@ -148,9 +241,9 @@ Material3 控件落地补丁：官方已经能表达的圆角 / 描边不再包�
 
 ## 职责
 
-- `BaseActivity` / `BaseFragment` / `BaseViewModel` 等基类
-- Toolbar（`ActionToolbar` / `TitleBar`）、Loading、通用工具与大量历史 UI 组件
-- 统一资源、M3 色板（含 `values-night`）与 DataBinding（业务 `R` / Binding 仍指向本模块包名）
+- `BaseActivity` / `BaseFragment`（DataBinding）与 `BaseVb*`（ViewBinding）等页面基类；共享 Host
+- Toolbar（`ActionToolbar` / `TitleBar` / `ActivityToolbarShell`）、Loading、通用工具与大量历史 UI 组件
+- 统一资源、M3 色板（含 `values-night`）；DataBinding + ViewBinding 双开
 - 文件下载 / APK 更新：`DownloadClient`（协程，推荐）与 `DownloadManager`（Rx，存量）
 
 ---
@@ -158,18 +251,19 @@ Material3 控件落地补丁：官方已经能表达的圆角 / 描边不再包�
 ## 依赖
 
 - `api` → `:core-utils`、`:core-ui`、`:core-log`、`:core-autosize`
+- `api` → `gsyvideoplayer-java`（布局内 `ArkVideoPlayerView` 的 ViewBinding 生成需解析父类）
 
-业务侧通常通过 `:common` facade 间接依赖，无需单独拆 R。
+业务侧通常通过 `:common` facade 间接依赖，无需单独拆 R。  
 屏幕适配实现已下沉到 [`core-autosize`](../core-autosize/README.md)（包名 `io.coderf.arklab.core.autosize`）。
 
 ---
 
 ## 何时依赖
 
-需要基类 / 通用 UI / DataBinding 资源时（推荐经 `common`）：
+需要基类 / 通用 UI / Binding 资源时（推荐经 `common`，Maven 仍建议显式钉 base）：
 
 ```gradle
-implementation 'io.coderf.arklab.core:base:1.10.0'
+implementation 'io.coderf.arklab.core:base:2.2.0'
 // 或
 implementation project(':core-base')
 ```

@@ -356,7 +356,7 @@ public class CheckBoxAdapter<T extends PopupWindowBean> extends BaseRecyclerView
     }
 
     @Override
-    protected <HVDB extends ViewDataBinding> BaseViewHolder<HVDB> createHeaderViewHold(HVDB binding) {
+    protected <HVDB extends androidx.viewbinding.ViewBinding> BaseViewHolder<HVDB> createHeaderViewHold(HVDB binding) {
         return new HeaderViewHolder((AdapterCheckBoxItemBinding) binding, this);
     }
 

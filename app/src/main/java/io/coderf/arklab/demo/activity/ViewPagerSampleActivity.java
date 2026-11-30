@@ -1,11 +1,10 @@
 package io.coderf.arklab.demo.activity;
-
-
+import androidx.annotation.NonNull;
 import android.os.Build;
 import android.os.Bundle;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.demo.R;
 import io.coderf.arklab.demo.bean.UseCase;
@@ -20,12 +19,8 @@ import io.coderf.arklab.demo.databinding.ActivityViewPagerSampleBinding;
  * @updated 2026/9/1 22:51
  */
 @AndroidEntryPoint
-public class ViewPagerSampleActivity extends BaseActivity<EmptyViewModel, ActivityViewPagerSampleBinding> {
-    private UseCase useCase;
-    @Override
-    protected int getLayoutId() {
-        return R.layout.activity_view_pager_sample;
-    }
+public class ViewPagerSampleActivity extends BaseVbActivity<EmptyViewModel, ActivityViewPagerSampleBinding> {
+private UseCase useCase;
 
     @Override
     public String setTitleBar() {
