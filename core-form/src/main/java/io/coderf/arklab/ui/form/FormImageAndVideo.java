@@ -358,8 +358,11 @@ public class FormImageAndVideo extends FormMedia implements MediaAddAdapter.Medi
             mediaAddAdapter.notifyDataSetChanged();
             return;
         }
-        mediaAddAdapter.setList(AttachmentUtil.uriListToAttachmentList(mediaList));
+        List<AttachmentBean> attachmentList = AttachmentUtil.uriListToAttachmentList(mediaList);
+        mediaAddAdapter.setList(attachmentList);
         mediaAddAdapter.notifyDataSetChanged();
+        AttachmentUtil.enrichLiveInfoAsync(getContext(), attachmentList,
+                () -> mediaAddAdapter.notifyDataSetChanged());
     }
 
     @SuppressLint({"NotifyDataSetChanged", "SetTextI18n"})
@@ -369,6 +372,8 @@ public class FormImageAndVideo extends FormMedia implements MediaAddAdapter.Medi
         }
         mediaAddAdapter.setList(mediaList);
         mediaAddAdapter.notifyDataSetChanged();
+        AttachmentUtil.enrichLiveInfoAsync(getContext(), mediaList,
+                () -> mediaAddAdapter.notifyDataSetChanged());
         refreshCountLabel();
     }
 
@@ -448,6 +453,9 @@ public class FormImageAndVideo extends FormMedia implements MediaAddAdapter.Medi
 
                     mediaAddAdapter.getList().addAll(attachmentList);
                     mediaAddAdapter.notifyDataSetChanged();
+                    // 异步识别实况，供九宫格角标与大图预览使用
+                    AttachmentUtil.enrichLiveInfoAsync(getContext(), attachmentList,
+                            () -> mediaAddAdapter.notifyDataSetChanged());
                     if (requireUriPermission) {
                         AttachmentUtil.takeUriPermission(getContext(), mediaBean.getMediaList());
                     }

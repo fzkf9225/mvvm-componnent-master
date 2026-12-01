@@ -219,6 +219,10 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
      */
     protected boolean preferThumbnail = true;
     /**
+     * 九宫格是否显示实况角标，默认 false；大图预览 Live 角标不受此开关影响。
+     */
+    protected boolean showLiveBadge = false;
+    /**
      * 主要是适配器item的圆角
      */
     protected float radius;
@@ -383,6 +387,7 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
         labelTextStyle = typedArray.getInt(R.styleable.FormUI_labelTextStyle, LabelTextStyleEnum.NORMAL.value);
 
         preferThumbnail = typedArray.getBoolean(R.styleable.FormUI_preferThumbnail, true);
+        showLiveBadge = typedArray.getBoolean(R.styleable.FormUI_showLiveBadge, false);
         if (typedArray.hasValue(R.styleable.FormUI_placeholderImage)) {
             placeholderImage = typedArray.getDrawable(R.styleable.FormUI_placeholderImage);
         }
@@ -916,6 +921,18 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
         bindPreviewPhotoConfigure();
     }
 
+    public boolean isShowLiveBadge() {
+        return showLiveBadge;
+    }
+
+    /**
+     * 设置九宫格是否显示实况角标，并同步到当前媒体适配器。大图预览不受影响。
+     */
+    public void setShowLiveBadge(boolean showLiveBadge) {
+        this.showLiveBadge = showLiveBadge;
+        bindPreviewPhotoConfigure();
+    }
+
     /**
      * 子类把配置写到自己的媒体适配器上。
      */
@@ -925,6 +942,7 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
     protected void applyPreviewPhotoConfigure(@Nullable BaseMediaRecyclerViewAdapter<?, ?> adapter) {
         if (adapter != null) {
             adapter.setPreferThumbnail(preferThumbnail);
+            adapter.setShowLiveBadge(showLiveBadge);
             adapter.setOnPreviewPhotoConfigure(previewConfigureListener);
         }
     }

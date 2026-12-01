@@ -55,9 +55,13 @@ public class MediaShowAdapter extends BaseMediaRecyclerViewAdapter<AttachmentBea
         } else {
             holder.getBinding().mediaPlay.setVisibility(View.GONE);
         }
-        // 实况图显示 LIVE 角标，不走视频播放钮
-        LivePhotoInfo.applyBadge(holder.getBinding().tvLiveBadge.getRoot(),
-                AttachmentTypeEnum.VIDEO == attachmentTypeEnum ? null : item);
+        // 实况图显示 LIVE 角标（受 showLiveBadge 控制），不走视频播放钮
+        if (showLiveBadge) {
+            LivePhotoInfo.applyBadge(holder.getBinding().tvLiveBadge.getRoot(),
+                    AttachmentTypeEnum.VIDEO == attachmentTypeEnum ? null : item);
+        } else {
+            holder.getBinding().tvLiveBadge.getRoot().setVisibility(View.GONE);
+        }
         Glide.with(holder.getBinding().imageVideo.getContext())
                 .load(getDisplayPath(item))
                 .apply(new RequestOptions().placeholder(placeholderImage == null ? getPlaceholderDefaultImage() : placeholderImage)

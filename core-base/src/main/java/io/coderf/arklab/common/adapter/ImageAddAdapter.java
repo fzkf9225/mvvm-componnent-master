@@ -71,7 +71,11 @@ public class ImageAddAdapter extends BaseMediaRecyclerViewAdapter<AttachmentBean
             holder.getBinding().ivImageShow.setVisibility(View.VISIBLE);
             holder.getBinding().ivClearImg.setVisibility(View.VISIBLE);
             AttachmentBean item = mList.get(pos);
-            LivePhotoInfo.applyBadge(holder.getBinding().tvLiveBadge.getRoot(), item);
+            if (showLiveBadge) {
+                LivePhotoInfo.applyBadge(holder.getBinding().tvLiveBadge.getRoot(), item);
+            } else {
+                holder.getBinding().tvLiveBadge.getRoot().setVisibility(View.GONE);
+            }
             Glide.with(holder.getBinding().ivImageShow.getContext())
                     .load(getDisplayPath(item))
                     .apply(new RequestOptions().placeholder(placeholderImage == null ? getPlaceholderDefaultImage() : placeholderImage)

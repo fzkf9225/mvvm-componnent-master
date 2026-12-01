@@ -90,6 +90,10 @@ public abstract class BaseMediaRecyclerViewAdapter<T, VDB extends ViewDataBindin
      * 大图预览仍走 {@link AttachmentBean#getPath()}。
      */
     protected boolean preferThumbnail = true;
+    /**
+     * 九宫格是否显示实况角标，默认 false；大图预览内 Live 角标不受此开关影响。
+     */
+    protected boolean showLiveBadge = false;
 
     public BaseMediaRecyclerViewAdapter() {
         initArguments();
@@ -244,6 +248,19 @@ public abstract class BaseMediaRecyclerViewAdapter<T, VDB extends ViewDataBindin
      */
     public void setPreferThumbnail(boolean preferThumbnail) {
         this.preferThumbnail = preferThumbnail;
+    }
+
+    public boolean isShowLiveBadge() {
+        return showLiveBadge;
+    }
+
+    /**
+     * 设置九宫格是否显示实况角标。
+     *
+     * @param showLiveBadge true：实况图显示紧凑 LIVE 图标；false：不显示（默认）
+     */
+    public void setShowLiveBadge(boolean showLiveBadge) {
+        this.showLiveBadge = showLiveBadge;
     }
 
     /**

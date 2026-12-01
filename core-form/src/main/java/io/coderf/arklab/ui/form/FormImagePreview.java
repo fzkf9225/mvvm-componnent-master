@@ -22,6 +22,7 @@ import io.coderf.arklab.common.adapter.BaseMediaRecyclerViewAdapter;
 import io.coderf.arklab.common.adapter.ImageShowAdapter;
 import io.coderf.arklab.common.base.BaseRecyclerViewAdapter;
 import io.coderf.arklab.common.bean.AttachmentBean;
+import io.coderf.arklab.common.utils.common.AttachmentUtil;
 import io.coderf.arklab.core.utils.CollectionUtil;
 import io.coderf.arklab.core.utils.DensityUtil;
 import io.coderf.arklab.ui.R;
@@ -167,10 +168,13 @@ public class FormImagePreview extends FormMedia {
     @SuppressLint("NotifyDataSetChanged")
     public <T extends AttachmentBean> void setImages(List<T> images) {
         if (adapter instanceof ImageShowAdapter imageShowAdapter) {
-            imageShowAdapter.setList((List<AttachmentBean>) images);
+            List<AttachmentBean> list = (List<AttachmentBean>) images;
+            imageShowAdapter.setList(list);
             imageShowAdapter.notifyDataSetChanged();
             mediaRecyclerView.setVisibility((CollectionUtil.isEmpty(images)) ? View.GONE : View.VISIBLE);
             tvEmpty.setVisibility((CollectionUtil.isEmpty(images)) ? View.VISIBLE : View.GONE);
+            AttachmentUtil.enrichLiveInfoAsync(getContext(), list,
+                    imageShowAdapter::notifyDataSetChanged);
         }
     }
 

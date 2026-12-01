@@ -1,6 +1,7 @@
 package io.coderf.arklab.common.adapter;
 
 import android.graphics.Color;
+import android.view.View;
 import android.widget.Toast;
 
 import com.bumptech.glide.Glide;
@@ -39,7 +40,11 @@ public class ImageShowAdapter extends BaseMediaRecyclerViewAdapter<AttachmentBea
     @Override
     public void onBindHolder(BaseViewHolder<AdapterImageShowItemBinding> holder, int pos) {
         AttachmentBean item = mList.get(pos);
-        LivePhotoInfo.applyBadge(holder.getBinding().tvLiveBadge.getRoot(), item);
+        if (showLiveBadge) {
+            LivePhotoInfo.applyBadge(holder.getBinding().tvLiveBadge.getRoot(), item);
+        } else {
+            holder.getBinding().tvLiveBadge.getRoot().setVisibility(View.GONE);
+        }
         Glide.with(holder.getBinding().cornerImage.getContext())
                 .load(getDisplayPath(item))
                 .apply(new RequestOptions().placeholder(placeholderImage == null ? getPlaceholderDefaultImage() : placeholderImage)

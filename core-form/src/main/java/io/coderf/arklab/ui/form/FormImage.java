@@ -276,8 +276,11 @@ public class FormImage extends FormMedia implements ImageAddAdapter.ImageViewAdd
             imageAddAdapter.notifyDataSetChanged();
             return;
         }
-        imageAddAdapter.setList(AttachmentUtil.uriListToAttachmentList(images));
+        List<AttachmentBean> attachmentList = AttachmentUtil.uriListToAttachmentList(images);
+        imageAddAdapter.setList(attachmentList);
         imageAddAdapter.notifyDataSetChanged();
+        AttachmentUtil.enrichLiveInfoAsync(getContext(), attachmentList,
+                () -> imageAddAdapter.notifyDataSetChanged());
     }
 
     /**
@@ -345,6 +348,8 @@ public class FormImage extends FormMedia implements ImageAddAdapter.ImageViewAdd
         }
         imageAddAdapter.setList(images);
         imageAddAdapter.notifyDataSetChanged();
+        AttachmentUtil.enrichLiveInfoAsync(getContext(), images,
+                () -> imageAddAdapter.notifyDataSetChanged());
         refreshCountLabel();
     }
 
@@ -420,6 +425,9 @@ public class FormImage extends FormMedia implements ImageAddAdapter.ImageViewAdd
                     List<AttachmentBean> attachmentList = AttachmentUtil.uriListToAttachmentList(mediaBean.getMediaList());
                     imageAddAdapter.getList().addAll(attachmentList);
                     imageAddAdapter.notifyDataSetChanged();
+                    // 异步识别实况，供九宫格角标与大图预览使用
+                    AttachmentUtil.enrichLiveInfoAsync(getContext(), attachmentList,
+                            () -> imageAddAdapter.notifyDataSetChanged());
                     if (requireUriPermission) {
                         AttachmentUtil.takeUriPermission(getContext(), mediaBean.getMediaList());
                     }
@@ -439,7 +447,7 @@ public class FormImage extends FormMedia implements ImageAddAdapter.ImageViewAdd
                 List<AttachmentBean> attachmentList = AttachmentUtil.uriListToAttachmentList(mediaBean.getMediaList());
                 imageAddAdapter.getList().addAll(attachmentList);
                 imageAddAdapter.notifyDataSetChanged();
-                // 压缩后异步识别实况，刷新 LIVE 角标
+                // 压缩后异步识别实况，刷新 LIVE 角标 / 大图预览
                 AttachmentUtil.enrichLiveInfoAsync(getContext(), attachmentList,
                         () -> imageAddAdapter.notifyDataSetChanged());
                 if (requireUriPermission) {

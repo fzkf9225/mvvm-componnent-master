@@ -2,14 +2,17 @@ package io.coderf.arklab.common.utils.common;
 
 import android.text.TextUtils;
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.json.JSONObject;
 
+import io.coderf.arklab.common.R;
 import io.coderf.arklab.common.bean.AttachmentBean;
 import io.coderf.arklab.common.widget.gallery.bean.PreviewInfoBean;
+import io.coderf.arklab.core.utils.DensityUtil;
 
 /**
  * 实况图（Live / Motion Photo）扩展信息。
@@ -174,8 +177,9 @@ public final class LivePhotoInfo {
     }
 
     /**
-     * 列表角标显隐：{@code liveInfo} 有动感路径，或同目录存在 sidecar 视频时显示。
+     * 列表/九宫格角标显隐：{@code liveInfo} 有动感路径，或同目录存在 sidecar 视频时显示。
      * <p>内嵌 Motion Photo 需先 {@link MotionPhotoResolver#enrichAttachment} 才会写入 {@code liveInfo}。</p>
+     * <p>九宫格使用紧凑「仅图标」样式，不改动大图预览 {@code LivePhotoView} 的胶囊文案。</p>
      */
     public static void applyBadge(@Nullable View badgeView, @Nullable AttachmentBean bean) {
         if (badgeView == null) {
@@ -183,8 +187,13 @@ public final class LivePhotoInfo {
         }
         boolean show = from(bean).hasMotionVideo()
                 || (bean != null && MotionPhotoResolver.hasSidecarMotion(bean.getPath()));
-        ensureCapsuleBackground(badgeView);
-        badgeView.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) {
+            applyCompactListStyle(badgeView);
+            ensureCapsuleBackground(badgeView);
+            badgeView.setVisibility(View.VISIBLE);
+        } else {
+            badgeView.setVisibility(View.GONE);
+        }
     }
 
     /**
@@ -196,8 +205,36 @@ public final class LivePhotoInfo {
         }
         boolean show = from(bean).hasMotionVideo()
                 || (bean != null && MotionPhotoResolver.hasSidecarMotion(bean.getPath()));
-        ensureCapsuleBackground(badgeView);
-        badgeView.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) {
+            applyCompactListStyle(badgeView);
+            ensureCapsuleBackground(badgeView);
+            badgeView.setVisibility(View.VISIBLE);
+        } else {
+            badgeView.setVisibility(View.GONE);
+        }
+    }
+
+    /**
+     * 九宫格紧凑角标：隐藏「实况」文字，缩小 padding / 图标，避免占满格子。
+     * 仅作用于列表 include 的 badge 根布局；大图预览另有独立 inflate，不受影响。
+     */
+    private static void applyCompactListStyle(@NonNull View badgeView) {
+        View text = badgeView.findViewById(R.id.live_badge_text);
+        if (text != null) {
+            text.setVisibility(View.GONE);
+        }
+        int pad = DensityUtil.dp2px(badgeView.getContext(), 4f);
+        badgeView.setPadding(pad, pad, pad, pad);
+        View icon = badgeView.findViewById(R.id.live_badge_icon);
+        if (icon != null) {
+            ViewGroup.LayoutParams lp = icon.getLayoutParams();
+            if (lp != null) {
+                int size = DensityUtil.dp2px(badgeView.getContext(), 11f);
+                lp.width = size;
+                lp.height = size;
+                icon.setLayoutParams(lp);
+            }
+        }
     }
 
     /**

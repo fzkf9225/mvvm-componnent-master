@@ -84,8 +84,12 @@ public class MediaAddAdapter extends BaseMediaRecyclerViewAdapter<AttachmentBean
             } else {
                 holder.getBinding().ivPlayer.setVisibility(View.GONE);
             }
-            LivePhotoInfo.applyBadge(holder.getBinding().tvLiveBadge.getRoot(),
-                    AttachmentTypeEnum.VIDEO == attachmentTypeEnum ? null : item);
+            if (showLiveBadge) {
+                LivePhotoInfo.applyBadge(holder.getBinding().tvLiveBadge.getRoot(),
+                        AttachmentTypeEnum.VIDEO == attachmentTypeEnum ? null : item);
+            } else {
+                holder.getBinding().tvLiveBadge.getRoot().setVisibility(View.GONE);
+            }
             Glide.with(holder.getBinding().ivMediaShow.getContext())
                     .load(getDisplayPath(item))
                     .apply(new RequestOptions().placeholder(placeholderImage == null ? getPlaceholderDefaultImage() : placeholderImage)
