@@ -1,33 +1,34 @@
-package io.coderf.arklab.media.utils;
+package io.coderf.arklab.media.utils
 
-import android.annotation.SuppressLint;
-import android.content.Context;
-import android.database.Cursor;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Matrix;
-import android.graphics.Paint;
-import android.net.Uri;
-import android.provider.OpenableColumns;
-import android.text.TextUtils;
-
-import androidx.annotation.ColorInt;
-import androidx.annotation.Nullable;
-import androidx.exifinterface.media.ExifInterface;
-
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Random;
-
+import android.annotation.SuppressLint
+import android.content.Context
+import android.database.Cursor
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.text.TextUtils
+import androidx.annotation.ColorInt
+import androidx.annotation.Nullable
+import androidx.exifinterface.media.ExifInterface
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.Random
+import kotlin.text.Regex
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.round
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withRotation
 
 /**
  * MediaUtil 类。
@@ -35,95 +36,102 @@ import java.util.Random;
  * @author fz
  * @version 1.0
  * @since 1.0
- * @created 2021/4/12 10:35
+ * @updated 2026/12/1
  */
-public class MediaUtil {
-    private final String TAG = this.getClass().getSimpleName();
+object MediaUtil {
 
-    public static boolean isImageType(String mineType) {
-        if (TextUtils.isEmpty(mineType)) {
-            return false;
+    @JvmStatic
+    fun isImageType(mineType: String?): Boolean {
+        if (mineType.isNullOrEmpty()) {
+            return false
         }
-        return mineType.startsWith("image/") || mineType.startsWith("IMAGE/");
+        return mineType.startsWith("image/") || mineType.startsWith("IMAGE/")
     }
 
-    public static boolean isVideoType(String mineType) {
-        if (TextUtils.isEmpty(mineType)) {
-            return false;
+    @JvmStatic
+    fun isVideoType(mineType: String?): Boolean {
+        if (mineType.isNullOrEmpty()) {
+            return false
         }
-        return mineType.startsWith("video/") || mineType.startsWith("VIDEO/");
+        return mineType.startsWith("video/") || mineType.startsWith("VIDEO/")
     }
 
-    public static boolean isAudioType(String mineType) {
-        if (TextUtils.isEmpty(mineType)) {
-            return false;
+    @JvmStatic
+    fun isAudioType(mineType: String?): Boolean {
+        if (mineType.isNullOrEmpty()) {
+            return false
         }
-        return mineType.startsWith("audio/") || mineType.startsWith("AUDIO/");
+        return mineType.startsWith("audio/") || mineType.startsWith("AUDIO/")
     }
 
-    public static boolean isImage(Uri uri, Context context) {
+    @JvmStatic
+    fun isImage(uri: Uri, context: Context): Boolean {
         try {
-            String mimeType = context.getContentResolver().getType(uri);
-            return mimeType != null && (mimeType.startsWith("image/") || mimeType.startsWith("IMAGE/"));
-        } catch (Exception e) {
-            e.printStackTrace();
+            val mimeType = context.contentResolver.getType(uri)
+            return mimeType != null && (mimeType.startsWith("image/") || mimeType.startsWith("IMAGE/"))
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return false;
+        return false
     }
 
-    public static boolean isVideo(Uri uri, Context context) {
+    @JvmStatic
+    fun isVideo(uri: Uri, context: Context): Boolean {
         try {
-            String mimeType = context.getContentResolver().getType(uri);
-            return mimeType != null && (mimeType.startsWith("video/") || mimeType.startsWith("VIDEO/"));
-        } catch (Exception e) {
-            e.printStackTrace();
+            val mimeType = context.contentResolver.getType(uri)
+            return mimeType != null && (mimeType.startsWith("video/") || mimeType.startsWith("VIDEO/"))
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return false;
+        return false
     }
 
-    public static boolean isAudio(Uri uri, Context context) {
+    @JvmStatic
+    fun isAudio(uri: Uri, context: Context): Boolean {
         try {
-            String mimeType = context.getContentResolver().getType(uri);
-            return mimeType != null && (mimeType.startsWith("audio/") || mimeType.startsWith("AUDIO/"));
-        } catch (Exception e) {
-            e.printStackTrace();
+            val mimeType = context.contentResolver.getType(uri)
+            return mimeType != null && (mimeType.startsWith("audio/") || mimeType.startsWith("AUDIO/"))
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return false;
+        return false
     }
 
     /**
      * 查询 Uri 对应文件大小（字节）。失败返回 -1。
      */
-    public static long queryUriSize(@Nullable Context context, @Nullable Uri uri) {
+    @JvmStatic
+    fun queryUriSize(context: Context?, uri: Uri?): Long {
         if (context == null || uri == null) {
-            return -1;
+            return -1
         }
-        Cursor cursor = null;
+        var cursor: Cursor? = null
         try {
-            cursor = context.getContentResolver().query(uri, new String[]{OpenableColumns.SIZE}, null, null, null);
+            cursor =
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
             if (cursor != null && cursor.moveToFirst()) {
-                int index = cursor.getColumnIndex(OpenableColumns.SIZE);
+                var index = cursor.getColumnIndex(OpenableColumns.SIZE)
                 if (index >= 0) {
-                    return cursor.getLong(index);
+                    return cursor.getLong(index)
                 }
             }
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (e: Exception) {
+            e.printStackTrace()
         } finally {
-            if (cursor != null) {
-                cursor.close();
-            }
+            cursor?.close()
         }
-        return -1;
+        return -1
     }
 
     /**
      * 获取年月日时分秒字符串，用于文件名
      * @return yyyyMMddHHmmssSSS
      */
-    public static String getCurrentTime() {
-        @SuppressLint("SimpleDateFormat") SimpleDateFormat sdf = new SimpleDateFormat("yyyyMMddHHmmssSSS", Locale.US);
-        return sdf.format(new Date());
+    @JvmStatic
+    fun getCurrentTime(): String {
+        @SuppressLint("SimpleDateFormat")
+        val sdf = SimpleDateFormat("yyyyMMddHHmmssSSS", Locale.US)
+        return sdf.format(Date())
     }
 
     /**
@@ -131,17 +139,18 @@ public class MediaUtil {
      * @param filePath 图片路径
      * @return 经度
      */
-    public static String getPictureLongitude(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return null;
+    @JvmStatic
+    fun getPictureLongitude(filePath: String?): String? {
+        if (filePath.isNullOrEmpty()) {
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(filePath);
-            return formatLongitude(readLatLong(exif));
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(filePath)
+            return formatLongitude(readLatLong(exif))
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -149,17 +158,18 @@ public class MediaUtil {
      * @param inputStream 图片流
      * @return 经度
      */
-    public static String getPictureLongitude(InputStream inputStream) {
+    @JvmStatic
+    fun getPictureLongitude(inputStream: InputStream?): String? {
         if (inputStream == null) {
-            return null;
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(inputStream);
-            return formatLongitude(readLatLong(exif));
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(inputStream)
+            return formatLongitude(readLatLong(exif))
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -167,17 +177,18 @@ public class MediaUtil {
      * @param filePath 图片路径
      * @return 纬度
      */
-    public static String getPictureLatitude(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return null;
+    @JvmStatic
+    fun getPictureLatitude(filePath: String?): String? {
+        if (filePath.isNullOrEmpty()) {
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(filePath);
-            return formatLatitude(readLatLong(exif));
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(filePath)
+            return formatLatitude(readLatLong(exif))
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -185,37 +196,40 @@ public class MediaUtil {
      * @param inputStream 图片流
      * @return 纬度
      */
-    public static String getPictureLatitude(InputStream inputStream) {
+    @JvmStatic
+    fun getPictureLatitude(inputStream: InputStream?): String? {
         if (inputStream == null) {
-            return null;
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(inputStream);
-            return formatLatitude(readLatLong(exif));
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(inputStream)
+            return formatLatitude(readLatLong(exif))
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
-
 
     /**
      * 获取图片方向
      * @param filePath 图片路径
      * @return 图片方向
      */
-    public static Integer getPictureOrientation(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return null;
+    @JvmStatic
+    fun getPictureOrientation(filePath: String?): Int? {
+        if (filePath.isNullOrEmpty()) {
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(filePath);
-            return exif.getAttributeInt(ExifInterface.TAG_ORIENTATION,
-                    ExifInterface.ORIENTATION_NORMAL);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(filePath)
+            return exif.getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -223,18 +237,21 @@ public class MediaUtil {
      * @param inputStream 图片流
      * @return 图片方向
      */
-    public static Integer getPictureOrientation(InputStream inputStream) {
+    @JvmStatic
+    fun getPictureOrientation(inputStream: InputStream?): Int? {
         if (inputStream == null) {
-            return null;
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(inputStream);
-            return exif.getAttributeInt(ExifInterface.TAG_ORIENTATION,
-                    ExifInterface.ORIENTATION_NORMAL);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(inputStream)
+            return exif.getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -242,24 +259,22 @@ public class MediaUtil {
      * @param filePath 图片路径
      * @return 经纬度
      */
-    public static String[] getPictureLocation(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return null;
+    @JvmStatic
+    fun getPictureLocation(filePath: String?): Array<String?>? {
+        if (filePath.isNullOrEmpty()) {
+            return null
         }
         try {
-            String[] strings = new String[2];
-            ExifInterface exif = new ExifInterface(filePath);
-            double[] latLong = readLatLong(exif);
-            if (latLong == null) {
-                return null;
-            }
-            strings[0] = Double.toString(latLong[1]);
-            strings[1] = Double.toString(latLong[0]);
-            return strings;
-        } catch (Exception e) {
-            e.printStackTrace();
+            val strings = arrayOfNulls<String>(2)
+            val exif = ExifInterface(filePath)
+            val latLong = readLatLong(exif) ?: return null
+            strings[0] = latLong[1].toString()
+            strings[1] = latLong[0].toString()
+            return strings
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -267,24 +282,25 @@ public class MediaUtil {
      * @param inputStream 图片流
      * @return 经纬度
      */
-    public static String[] getPictureLocation(InputStream inputStream) {
+    @JvmStatic
+    fun getPictureLocation(inputStream: InputStream?): Array<String?>? {
         if (inputStream == null) {
-            return null;
+            return null
         }
         try {
-            String[] strings = new String[2];
-            ExifInterface exif = new ExifInterface(inputStream);
-            double[] latLong = readLatLong(exif);
+            val strings = arrayOfNulls<String>(2)
+            val exif = ExifInterface(inputStream)
+            val latLong = readLatLong(exif)
             if (latLong == null) {
-                return null;
+                return null
             }
-            strings[0] = Double.toString(latLong[1]);
-            strings[1] = Double.toString(latLong[0]);
-            return strings;
-        } catch (Exception e) {
-            e.printStackTrace();
+            strings[0] = latLong[1].toString()
+            strings[1] = latLong[0].toString()
+            return strings
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -292,17 +308,18 @@ public class MediaUtil {
      * @param filePath 图片路径
      * @return 海拔高度（米），如果不存在返回null
      */
-    public static Double getPictureAltitude(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return null;
+    @JvmStatic
+    fun getPictureAltitude(filePath: String?): Double? {
+        if (filePath.isNullOrEmpty()) {
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(filePath);
-            return readAltitude(exif);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(filePath)
+            return readAltitude(exif)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -310,17 +327,18 @@ public class MediaUtil {
      * @param inputStream 图片流
      * @return 海拔高度（米），如果不存在返回null
      */
-    public static Double getPictureAltitude(InputStream inputStream) {
+    @JvmStatic
+    fun getPictureAltitude(inputStream: InputStream?): Double? {
         if (inputStream == null) {
-            return null;
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(inputStream);
-            return readAltitude(exif);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(inputStream)
+            return readAltitude(exif)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -328,17 +346,18 @@ public class MediaUtil {
      * @param filePath 图片路径
      * @return 拍摄时间字符串，格式为原始EXIF格式
      */
-    public static String getPictureDateTime(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return null;
+    @JvmStatic
+    fun getPictureDateTime(filePath: String?): String? {
+        if (filePath.isNullOrEmpty()) {
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(filePath);
-            return exif.getAttribute(ExifInterface.TAG_DATETIME);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(filePath)
+            return exif.getAttribute(ExifInterface.TAG_DATETIME)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -346,17 +365,18 @@ public class MediaUtil {
      * @param inputStream 图片流
      * @return 拍摄时间字符串，格式为原始EXIF格式
      */
-    public static String getPictureDateTime(InputStream inputStream) {
+    @JvmStatic
+    fun getPictureDateTime(inputStream: InputStream?): String? {
         if (inputStream == null) {
-            return null;
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(inputStream);
-            return exif.getAttribute(ExifInterface.TAG_DATETIME);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(inputStream)
+            return exif.getAttribute(ExifInterface.TAG_DATETIME)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -364,17 +384,18 @@ public class MediaUtil {
      * @param filePath 图片路径
      * @return 原始拍摄时间
      */
-    public static String getPictureDateTimeOriginal(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return null;
+    @JvmStatic
+    fun getPictureDateTimeOriginal(filePath: String?): String? {
+        if (filePath.isNullOrEmpty()) {
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(filePath);
-            return exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(filePath)
+            return exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -382,17 +403,18 @@ public class MediaUtil {
      * @param inputStream 图片流
      * @return 原始拍摄时间
      */
-    public static String getPictureDateTimeOriginal(InputStream inputStream) {
+    @JvmStatic
+    fun getPictureDateTimeOriginal(inputStream: InputStream?): String? {
         if (inputStream == null) {
-            return null;
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(inputStream);
-            return exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(inputStream)
+            return exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -400,17 +422,18 @@ public class MediaUtil {
      * @param filePath 图片路径
      * @return 设备制造商（如"Samsung", "Apple"等）
      */
-    public static String getPictureMake(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return null;
+    @JvmStatic
+    fun getPictureMake(filePath: String?): String? {
+        if (filePath.isNullOrEmpty()) {
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(filePath);
-            return exif.getAttribute(ExifInterface.TAG_MAKE);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(filePath)
+            return exif.getAttribute(ExifInterface.TAG_MAKE)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -418,17 +441,18 @@ public class MediaUtil {
      * @param inputStream 图片流
      * @return 设备制造商（如"Samsung", "Apple"等）
      */
-    public static String getPictureMake(InputStream inputStream) {
+    @JvmStatic
+    fun getPictureMake(inputStream: InputStream?): String? {
         if (inputStream == null) {
-            return null;
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(inputStream);
-            return exif.getAttribute(ExifInterface.TAG_MAKE);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(inputStream)
+            return exif.getAttribute(ExifInterface.TAG_MAKE)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -436,17 +460,18 @@ public class MediaUtil {
      * @param filePath 图片路径
      * @return 设备型号
      */
-    public static String getPictureModel(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return null;
+    @JvmStatic
+    fun getPictureModel(filePath: String?): String? {
+        if (filePath.isNullOrEmpty()) {
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(filePath);
-            return exif.getAttribute(ExifInterface.TAG_MODEL);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(filePath)
+            return exif.getAttribute(ExifInterface.TAG_MODEL)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -454,17 +479,18 @@ public class MediaUtil {
      * @param inputStream 图片流
      * @return 设备型号
      */
-    public static String getPictureModel(InputStream inputStream) {
+    @JvmStatic
+    fun getPictureModel(inputStream: InputStream?): String? {
         if (inputStream == null) {
-            return null;
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(inputStream);
-            return exif.getAttribute(ExifInterface.TAG_MODEL);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(inputStream)
+            return exif.getAttribute(ExifInterface.TAG_MODEL)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -472,39 +498,40 @@ public class MediaUtil {
      * @param filePath 图片路径
      * @return 图片宽度，如果获取失败返回-1
      */
-    public static int getPictureWidth(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return -1;
+    @JvmStatic
+    fun getPictureWidth(filePath: String?): Int {
+        if (filePath.isNullOrEmpty()) {
+            return -1
         }
         try {
-            int width = new ExifInterface(filePath).getAttributeInt(ExifInterface.TAG_IMAGE_WIDTH, -1);
+            var width = ExifInterface(filePath).getAttributeInt(ExifInterface.TAG_IMAGE_WIDTH, -1)
             if (width > 0) {
-                return width;
+                return width
             }
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        int[] bounds = decodePictureBounds(filePath);
-        return bounds[0] > 0 ? bounds[0] : -1;
+        val bounds = decodePictureBounds(filePath)
+        return if (bounds[0] > 0) bounds[0] else -1
     }
-
 
     /**
      * 获取图片宽度
      * @param inputStream 图片流
      * @return 图片宽度，如果获取失败返回-1
      */
-    public static int getPictureWidth(InputStream inputStream) {
+    @JvmStatic
+    fun getPictureWidth(inputStream: InputStream?): Int {
         if (inputStream == null) {
-            return -1;
+            return -1
         }
         try {
-            ExifInterface exif = new ExifInterface(inputStream);
-            return exif.getAttributeInt(ExifInterface.TAG_IMAGE_WIDTH, -1);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(inputStream)
+            return exif.getAttributeInt(ExifInterface.TAG_IMAGE_WIDTH, -1)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return -1;
+        return -1
     }
 
     /**
@@ -512,20 +539,21 @@ public class MediaUtil {
      * @param filePath 图片路径
      * @return 图片高度，如果获取失败返回-1
      */
-    public static int getPictureHeight(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return -1;
+    @JvmStatic
+    fun getPictureHeight(filePath: String?): Int {
+        if (filePath.isNullOrEmpty()) {
+            return -1
         }
         try {
-            int height = new ExifInterface(filePath).getAttributeInt(ExifInterface.TAG_IMAGE_LENGTH, -1);
+            val height = ExifInterface(filePath).getAttributeInt(ExifInterface.TAG_IMAGE_LENGTH, -1)
             if (height > 0) {
-                return height;
+                return height
             }
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        int[] bounds = decodePictureBounds(filePath);
-        return bounds[1] > 0 ? bounds[1] : -1;
+        val bounds = decodePictureBounds(filePath)
+        return if (bounds[1] > 0) bounds[1] else -1
     }
 
     /**
@@ -533,17 +561,18 @@ public class MediaUtil {
      * @param inputStream 图片流
      * @return 图片高度，如果获取失败返回-1
      */
-    public static int getPictureHeight(InputStream inputStream) {
+    @JvmStatic
+    fun getPictureHeight(inputStream: InputStream?): Int {
         if (inputStream == null) {
-            return -1;
+            return -1
         }
         try {
-            ExifInterface exif = new ExifInterface(inputStream);
-            return exif.getAttributeInt(ExifInterface.TAG_IMAGE_LENGTH, -1);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(inputStream)
+            return exif.getAttributeInt(ExifInterface.TAG_IMAGE_LENGTH, -1)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return -1;
+        return -1
     }
 
     /**
@@ -551,17 +580,18 @@ public class MediaUtil {
      * @param filePath 图片路径
      * @return ISO值，如果不存在返回null
      */
-    public static String getPictureISO(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return null;
+    @JvmStatic
+    fun getPictureISO(filePath: String?): String? {
+        if (filePath.isNullOrEmpty()) {
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(filePath);
-            return readIso(exif);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(filePath)
+            return readIso(exif)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -569,17 +599,18 @@ public class MediaUtil {
      * @param inputStream 图片流
      * @return ISO值，如果不存在返回null
      */
-    public static String getPictureISO(InputStream inputStream) {
+    @JvmStatic
+    fun getPictureISO(inputStream: InputStream?): String? {
         if (inputStream == null) {
-            return null;
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(inputStream);
-            return readIso(exif);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(inputStream)
+            return readIso(exif)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -587,17 +618,18 @@ public class MediaUtil {
      * @param filePath 图片路径
      * @return 光圈值（如"f/2.2"）
      */
-    public static String getPictureAperture(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return null;
+    @JvmStatic
+    fun getPictureAperture(filePath: String?): String? {
+        if (filePath.isNullOrEmpty()) {
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(filePath);
-            return readAperture(exif);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(filePath)
+            return readAperture(exif)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -605,17 +637,18 @@ public class MediaUtil {
      * @param  inputStream 图片流
      * @return 光圈值（如"f/2.2"）
      */
-    public static String getPictureAperture(InputStream inputStream) {
+    @JvmStatic
+    fun getPictureAperture(inputStream: InputStream?): String? {
         if (inputStream == null) {
-            return null;
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(inputStream);
-            return readAperture(exif);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(inputStream)
+            return readAperture(exif)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -623,17 +656,18 @@ public class MediaUtil {
      * @param filePath 图片路径
      * @return 焦距（如"4.15"表示4.15mm）
      */
-    public static String getPictureFocalLength(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return null;
+    @JvmStatic
+    fun getPictureFocalLength(filePath: String?): String? {
+        if (filePath.isNullOrEmpty()) {
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(filePath);
-            return readFocalLength(exif);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(filePath)
+            return readFocalLength(exif)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -641,17 +675,18 @@ public class MediaUtil {
      * @param inputStream 图片流
      * @return 焦距（如"4.15"表示4.15mm）
      */
-    public static String getPictureFocalLength(InputStream inputStream) {
+    @JvmStatic
+    fun getPictureFocalLength(inputStream: InputStream?): String? {
         if (inputStream == null) {
-            return null;
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(inputStream);
-            return readFocalLength(exif);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(inputStream)
+            return readFocalLength(exif)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -659,17 +694,18 @@ public class MediaUtil {
      * @param filePath 图片路径
      * @return 曝光时间（如"1/33"表示1/33秒）
      */
-    public static String getPictureExposureTime(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return null;
+    @JvmStatic
+    fun getPictureExposureTime(filePath: String?): String? {
+        if (filePath.isNullOrEmpty()) {
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(filePath);
-            return readExposureTime(exif);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(filePath)
+            return readExposureTime(exif)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -677,17 +713,18 @@ public class MediaUtil {
      * @param inputStream 图片流
      * @return 曝光时间（如"1/33"表示1/33秒）
      */
-    public static String getPictureExposureTime(InputStream inputStream) {
+    @JvmStatic
+    fun getPictureExposureTime(inputStream: InputStream?): String? {
         if (inputStream == null) {
-            return null;
+            return null
         }
         try {
-            ExifInterface exif = new ExifInterface(inputStream);
-            return readExposureTime(exif);
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(inputStream)
+            return readExposureTime(exif)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return null;
+        return null
     }
 
     /**
@@ -695,17 +732,18 @@ public class MediaUtil {
      * @param filePath 图片路径
      * @return true表示包含GPS信息，false表示不包含
      */
-    public static boolean hasGpsInfo(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return false;
+    @JvmStatic
+    fun hasGpsInfo(filePath: String?): Boolean {
+        if (filePath.isNullOrEmpty()) {
+            return false
         }
         try {
-            ExifInterface exif = new ExifInterface(filePath);
-            return readLatLong(exif) != null;
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(filePath)
+            return readLatLong(exif) != null
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return false;
+        return false
     }
 
     /**
@@ -713,17 +751,18 @@ public class MediaUtil {
      * @param inputStream 图片流
      * @return true表示包含GPS信息，false表示不包含
      */
-    public static boolean hasGpsInfo(InputStream inputStream) {
+    @JvmStatic
+    fun hasGpsInfo(inputStream: InputStream?): Boolean {
         if (inputStream == null) {
-            return false;
+            return false
         }
         try {
-            ExifInterface exif = new ExifInterface(inputStream);
-            return readLatLong(exif) != null;
-        } catch (Exception e) {
-            e.printStackTrace();
+            val exif = ExifInterface(inputStream)
+            return readLatLong(exif) != null
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return false;
+        return false
     }
 
     /**
@@ -733,176 +772,183 @@ public class MediaUtil {
      * @param ref        参考方向（"N","S","E","W"）
      * @return 十进制坐标，失败时为 NaN
      */
-    public static double convertToDecimalCoordinate(String coordinate, String ref) {
-        if (TextUtils.isEmpty(coordinate) || TextUtils.isEmpty(ref)) {
-            return Double.NaN;
+    @JvmStatic
+    fun convertToDecimalCoordinate(coordinate: String?, ref: String?): Double {
+        if (coordinate.isNullOrEmpty() || ref.isNullOrEmpty()) {
+            return Double.NaN
         }
 
         try {
-            String[] parts = coordinate.split(",");
-            if (parts.length != 3) {
-                return Double.NaN;
+            val parts = coordinate.split(",")
+            if (parts.size != 3) {
+                return Double.NaN
             }
 
-            double degrees = parseRational(parts[0]);
-            double minutes = parseRational(parts[1]);
-            double seconds = parseRational(parts[2]);
+            val degrees = parseRational(parts[0])
+            val minutes = parseRational(parts[1])
+            val seconds = parseRational(parts[2])
 
-            double decimal = degrees + (minutes / 60.0) + (seconds / 3600.0);
+            var decimal = degrees + (minutes / 60.0) + (seconds / 3600.0)
 
-            if ("S".equalsIgnoreCase(ref) || "W".equalsIgnoreCase(ref)) {
-                decimal = -decimal;
+            if (ref.equals("S", ignoreCase = true) || ref.equals("W", ignoreCase = true)) {
+                decimal = -decimal
             }
 
-            return decimal;
-        } catch (Exception e) {
-            e.printStackTrace();
+            return decimal
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return Double.NaN;
+        return Double.NaN
     }
 
     /**
      * 解析分数格式的字符串（如"29/1"）
      */
-    private static double parseRational(String rational) {
+    private fun parseRational(rational: String?): Double {
+        if (rational.isNullOrEmpty()) {
+            return 0.0
+        }
         try {
-            String[] parts = rational.split("/");
-            if (parts.length == 2) {
-                double numerator = Double.parseDouble(parts[0]);
-                double denominator = Double.parseDouble(parts[1]);
-                return denominator != 0 ? numerator / denominator : 0;
+            val parts = rational.split("/")
+            if (parts.size == 2) {
+                var numerator = parts[0].toDouble()
+                var denominator = parts[1].toDouble()
+                return if (denominator != 0.0) numerator / denominator else 0.0
             }
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return 0;
+        return 0.0
     }
 
-    private static double[] readLatLong(ExifInterface exif) {
+    private fun readLatLong(exif: ExifInterface?): DoubleArray? {
         if (exif == null) {
-            return null;
+            return null
         }
-        double[] latLong = exif.getLatLong();
-        if (latLong == null || latLong.length < 2) {
-            return null;
+        val latLong = exif.getLatLong()
+        if (latLong == null || latLong.size < 2) {
+            return null
         }
-        return latLong;
+        return latLong
     }
 
-    private static String formatLongitude(double[] latLong) {
-        if (latLong == null || latLong.length < 2) {
-            return null;
+    private fun formatLongitude(latLong: DoubleArray?): String? {
+        if (latLong == null || latLong.size < 2) {
+            return null
         }
-        return Double.toString(latLong[1]);
+        return latLong[1].toString()
     }
 
-    private static String formatLatitude(double[] latLong) {
-        if (latLong == null || latLong.length < 2) {
-            return null;
+    private fun formatLatitude(latLong: DoubleArray?): String? {
+        if (latLong == null || latLong.size < 2) {
+            return null
         }
-        return Double.toString(latLong[0]);
+        return latLong[0].toString()
     }
 
-    private static Double readAltitude(ExifInterface exif) {
+    private fun readAltitude(exif: ExifInterface?): Double? {
         if (exif == null || TextUtils.isEmpty(exif.getAttribute(ExifInterface.TAG_GPS_ALTITUDE))) {
-            return null;
+            return null
         }
-        double altitude = exif.getAttributeDouble(ExifInterface.TAG_GPS_ALTITUDE, Double.NaN);
-        if (Double.isNaN(altitude)) {
-            return null;
+        var altitude = exif.getAttributeDouble(ExifInterface.TAG_GPS_ALTITUDE, Double.NaN)
+        if (java.lang.Double.isNaN(altitude)) {
+            return null
         }
         if (exif.getAttributeInt(ExifInterface.TAG_GPS_ALTITUDE_REF, 0) == 1) {
-            altitude = -altitude;
+            altitude = -altitude
         }
-        return altitude;
+        return altitude
     }
 
-    private static String readIso(ExifInterface exif) {
+    private fun readIso(exif: ExifInterface?): String? {
         if (exif == null) {
-            return null;
+            return null
         }
-        String iso = exif.getAttribute(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY);
+        var iso = exif.getAttribute(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY)
         if (TextUtils.isEmpty(iso)) {
-            iso = exif.getAttribute(ExifInterface.TAG_ISO_SPEED_RATINGS);
+            iso = exif.getAttribute(ExifInterface.TAG_ISO_SPEED_RATINGS)
         }
         if (TextUtils.isEmpty(iso)) {
-            iso = exif.getAttribute(ExifInterface.TAG_RW2_ISO);
+            iso = exif.getAttribute(ExifInterface.TAG_RW2_ISO)
         }
-        return iso;
+        return iso
     }
 
-    private static String readAperture(ExifInterface exif) {
+    private fun readAperture(exif: ExifInterface?): String? {
         if (exif == null) {
-            return null;
+            return null
         }
-        double fNumber = exif.getAttributeDouble(ExifInterface.TAG_F_NUMBER, Double.NaN);
-        if (Double.isNaN(fNumber) || fNumber <= 0d) {
-            return null;
+        val fNumber = exif.getAttributeDouble(ExifInterface.TAG_F_NUMBER, Double.NaN)
+        if (java.lang.Double.isNaN(fNumber) || fNumber <= 0.0) {
+            return null
         }
-        return "f/" + formatDecimal(fNumber);
+        return "f/" + formatDecimal(fNumber)
     }
 
-    private static String readFocalLength(ExifInterface exif) {
+    private fun readFocalLength(exif: ExifInterface?): String? {
         if (exif == null) {
-            return null;
+            return null
         }
-        double focalLength = exif.getAttributeDouble(ExifInterface.TAG_FOCAL_LENGTH, Double.NaN);
-        if (Double.isNaN(focalLength) || focalLength <= 0d) {
-            return null;
+        val focalLength = exif.getAttributeDouble(ExifInterface.TAG_FOCAL_LENGTH, Double.NaN)
+        if (java.lang.Double.isNaN(focalLength) || focalLength <= 0.0) {
+            return null
         }
-        return formatDecimal(focalLength);
+        return formatDecimal(focalLength)
     }
 
-    private static String readExposureTime(ExifInterface exif) {
+    private fun readExposureTime(exif: ExifInterface?): String? {
         if (exif == null) {
-            return null;
+            return null
         }
-        double seconds = exif.getAttributeDouble(ExifInterface.TAG_EXPOSURE_TIME, Double.NaN);
-        if (Double.isNaN(seconds) || seconds <= 0d) {
-            return exif.getAttribute(ExifInterface.TAG_EXPOSURE_TIME);
+        val seconds = exif.getAttributeDouble(ExifInterface.TAG_EXPOSURE_TIME, Double.NaN)
+        if (java.lang.Double.isNaN(seconds) || seconds <= 0.0) {
+            return exif.getAttribute(ExifInterface.TAG_EXPOSURE_TIME)
         }
-        if (seconds >= 1d) {
-            return formatDecimal(seconds);
+        if (seconds >= 1.0) {
+            return formatDecimal(seconds)
         }
-        int denominator = (int) Math.round(1d / seconds);
+        val denominator = round(1.0 / seconds).toInt()
         if (denominator <= 0) {
-            return exif.getAttribute(ExifInterface.TAG_EXPOSURE_TIME);
+            return exif.getAttribute(ExifInterface.TAG_EXPOSURE_TIME)
         }
-        return "1/" + denominator;
+        return "1/$denominator"
     }
 
-    private static String formatDecimal(double value) {
-        String formatted = String.format(Locale.US, "%.2f", value);
-        formatted = formatted.replaceAll("0+$", "").replaceAll("\\.$", "");
-        return formatted;
+    private fun formatDecimal(value: Double): String? {
+        var formatted = String.format(Locale.US, "%.2f", value)
+        formatted = formatted.replace(Regex("0+$"), "").replace(Regex("\\.$"), "")
+        return formatted
     }
 
-    private static int[] decodePictureBounds(String filePath) {
-        BitmapFactory.Options options = new BitmapFactory.Options();
-        options.inJustDecodeBounds = true;
-        BitmapFactory.decodeFile(filePath, options);
-        return new int[]{options.outWidth, options.outHeight};
+    private fun decodePictureBounds(filePath: String?): IntArray {
+        if (filePath.isNullOrEmpty()) {
+            return intArrayOf(0, 0)
+        }
+        val options = BitmapFactory.Options()
+        options.inJustDecodeBounds = true
+        BitmapFactory.decodeFile(filePath, options)
+        return intArrayOf(options.outWidth, options.outHeight)
     }
 
-    private static void fillExifMap(ExifInterface exif, Map<String, String> exifMap) {
-        double[] latLong = readLatLong(exif);
-        exifMap.put("GPS Latitude", latLong == null ? null : Double.toString(latLong[0]));
-        exifMap.put("GPS Longitude", latLong == null ? null : Double.toString(latLong[1]));
-        Double altitude = readAltitude(exif);
-        exifMap.put("GPS Altitude", altitude == null ? null : String.valueOf(altitude));
-        exifMap.put("DateTime", exif.getAttribute(ExifInterface.TAG_DATETIME));
-        exifMap.put("DateTime Original", exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL));
-        exifMap.put("Make", exif.getAttribute(ExifInterface.TAG_MAKE));
-        exifMap.put("Model", exif.getAttribute(ExifInterface.TAG_MODEL));
-        exifMap.put("Software", exif.getAttribute(ExifInterface.TAG_SOFTWARE));
-        exifMap.put("Width", String.valueOf(exif.getAttributeInt(ExifInterface.TAG_IMAGE_WIDTH, -1)));
-        exifMap.put("Height", String.valueOf(exif.getAttributeInt(ExifInterface.TAG_IMAGE_LENGTH, -1)));
-        exifMap.put("ISO", readIso(exif));
-        exifMap.put("Aperture", readAperture(exif));
-        exifMap.put("Focal Length", readFocalLength(exif));
-        exifMap.put("Exposure Time", readExposureTime(exif));
-        exifMap.put("Flash", exif.getAttribute(ExifInterface.TAG_FLASH));
-        exifMap.put("White Balance", exif.getAttribute(ExifInterface.TAG_WHITE_BALANCE));
+    private fun fillExifMap(exif: ExifInterface, exifMap: MutableMap<String, String?>) {
+        val latLong = readLatLong(exif)
+        exifMap["GPS Latitude"] = if (latLong == null) null else latLong[0].toString()
+        exifMap["GPS Longitude"] = if (latLong == null) null else latLong[1].toString()
+        val altitude = readAltitude(exif)
+        exifMap["GPS Altitude"] = altitude?.toString()
+        exifMap["DateTime"] = exif.getAttribute(ExifInterface.TAG_DATETIME)
+        exifMap["DateTime Original"] = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
+        exifMap["Make"] = exif.getAttribute(ExifInterface.TAG_MAKE)
+        exifMap["Model"] = exif.getAttribute(ExifInterface.TAG_MODEL)
+        exifMap["Software"] = exif.getAttribute(ExifInterface.TAG_SOFTWARE)
+        exifMap["Width"] = exif.getAttributeInt(ExifInterface.TAG_IMAGE_WIDTH, -1).toString()
+        exifMap["Height"] = exif.getAttributeInt(ExifInterface.TAG_IMAGE_LENGTH, -1).toString()
+        exifMap["ISO"] = readIso(exif)
+        exifMap["Aperture"] = readAperture(exif)
+        exifMap["Focal Length"] = readFocalLength(exif)
+        exifMap["Exposure Time"] = readExposureTime(exif)
+        exifMap["Flash"] = exif.getAttribute(ExifInterface.TAG_FLASH)
+        exifMap["White Balance"] = exif.getAttribute(ExifInterface.TAG_WHITE_BALANCE)
     }
 
     /**
@@ -910,24 +956,25 @@ public class MediaUtil {
      * @param filePath 图片路径
      * @return 包含所有EXIF信息的Map
      */
-    public static Map<String, String> getAllExifInfo(String filePath) {
-        Map<String, String> exifMap = new HashMap<>();
-        if (TextUtils.isEmpty(filePath)) {
-            return exifMap;
+    @JvmStatic
+    fun getAllExifInfo(filePath: String?): MutableMap<String, String?> {
+        val exifMap = hashMapOf<String, String?>()
+        if (filePath.isNullOrEmpty()) {
+            return exifMap
         }
         try {
-            fillExifMap(new ExifInterface(filePath), exifMap);
-            int[] bounds = decodePictureBounds(filePath);
+            fillExifMap(ExifInterface(filePath), exifMap)
+            val bounds = decodePictureBounds(filePath)
             if (bounds[0] > 0) {
-                exifMap.put("Width", String.valueOf(bounds[0]));
+                exifMap["Width"] = bounds[0].toString()
             }
             if (bounds[1] > 0) {
-                exifMap.put("Height", String.valueOf(bounds[1]));
+                exifMap["Height"] = bounds[1].toString()
             }
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return exifMap;
+        return exifMap
     }
 
     /**
@@ -935,17 +982,18 @@ public class MediaUtil {
      * @param inputStream 图片流。流会被读完，调用方不要再重复读取
      * @return 包含所有EXIF信息的Map
      */
-    public static Map<String, String> getAllExifInfo(InputStream inputStream) {
-        Map<String, String> exifMap = new HashMap<>();
+    @JvmStatic
+    fun getAllExifInfo(inputStream: InputStream?): MutableMap<String, String?> {
+        val exifMap = hashMapOf<String, String?>()
         if (inputStream == null) {
-            return exifMap;
+            return exifMap
         }
         try {
-            fillExifMap(new ExifInterface(inputStream), exifMap);
-        } catch (Exception e) {
-            e.printStackTrace();
+            fillExifMap(ExifInterface(inputStream), exifMap)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return exifMap;
+        return exifMap
     }
 
     /**
@@ -954,44 +1002,45 @@ public class MediaUtil {
      * @param destFilePath 目标文件路径
      * @return 是否复制成功
      */
-    public static boolean copyExifInfo(String sourceFilePath, String destFilePath) {
-        if (TextUtils.isEmpty(sourceFilePath) || TextUtils.isEmpty(destFilePath)) {
-            return false;
+    @JvmStatic
+    fun copyExifInfo(sourceFilePath: String?, destFilePath: String?): Boolean {
+        if (sourceFilePath.isNullOrEmpty() || destFilePath.isNullOrEmpty()) {
+            return false
         }
 
         try {
-            ExifInterface sourceExif = new ExifInterface(sourceFilePath);
-            ExifInterface destExif = new ExifInterface(destFilePath);
+            val sourceExif = ExifInterface(sourceFilePath)
+            val destExif = ExifInterface(destFilePath)
 
             // 复制所有常用标签
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_LATITUDE);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_LATITUDE_REF);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_LONGITUDE);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_LONGITUDE_REF);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_ALTITUDE);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_ALTITUDE_REF);
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_LATITUDE)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_LATITUDE_REF)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_LONGITUDE)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_LONGITUDE_REF)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_ALTITUDE)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_ALTITUDE_REF)
 
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_DATETIME);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_DATETIME_ORIGINAL);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_DATETIME_DIGITIZED);
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_DATETIME)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_DATETIME_ORIGINAL)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_DATETIME_DIGITIZED)
 
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_MAKE);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_MODEL);
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_MAKE)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_MODEL)
 
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_EXPOSURE_TIME);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_F_NUMBER);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_ISO_SPEED_RATINGS);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_RW2_ISO);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_FOCAL_LENGTH);
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_EXPOSURE_TIME)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_F_NUMBER)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_ISO_SPEED_RATINGS)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_RW2_ISO)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_FOCAL_LENGTH)
 
-            destExif.saveAttributes();
-            return true;
+            destExif.saveAttributes()
+            return true
 
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return false;
+        return false
     }
 
     /**
@@ -1000,57 +1049,61 @@ public class MediaUtil {
      * @param destFilePath 目标文件路径
      * @return 是否复制成功
      */
-    public static boolean copyExifInfo(InputStream sourceFileInputStream, String destFilePath) {
-        if (sourceFileInputStream == null || TextUtils.isEmpty(destFilePath)) {
-            return false;
+    @JvmStatic
+    fun copyExifInfo(sourceFileInputStream: InputStream?, destFilePath: String?): Boolean {
+        if (sourceFileInputStream == null || destFilePath.isNullOrEmpty()) {
+            return false
         }
 
         try {
-            ExifInterface sourceExif = new ExifInterface(sourceFileInputStream);
-            ExifInterface destExif = new ExifInterface(destFilePath);
+            val sourceExif = ExifInterface(sourceFileInputStream)
+            val destExif = ExifInterface(destFilePath)
 
             // 复制所有常用标签
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_LATITUDE);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_LATITUDE_REF);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_LONGITUDE);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_LONGITUDE_REF);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_ALTITUDE);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_ALTITUDE_REF);
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_LATITUDE)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_LATITUDE_REF)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_LONGITUDE)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_LONGITUDE_REF)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_ALTITUDE)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_GPS_ALTITUDE_REF)
 
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_DATETIME);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_DATETIME_ORIGINAL);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_DATETIME_DIGITIZED);
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_DATETIME)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_DATETIME_ORIGINAL)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_DATETIME_DIGITIZED)
 
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_MAKE);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_MODEL);
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_MAKE)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_MODEL)
 
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_EXPOSURE_TIME);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_F_NUMBER);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_ISO_SPEED_RATINGS);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_RW2_ISO);
-            copyExifTag(sourceExif, destExif, ExifInterface.TAG_FOCAL_LENGTH);
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_EXPOSURE_TIME)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_F_NUMBER)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_ISO_SPEED_RATINGS)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_RW2_ISO)
+            copyExifTag(sourceExif, destExif, ExifInterface.TAG_FOCAL_LENGTH)
 
-            destExif.saveAttributes();
-            return true;
+            destExif.saveAttributes()
+            return true
 
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return false;
+        return false
     }
 
     /**
      * 复制单个EXIF标签
      */
-    private static void copyExifTag(ExifInterface source, ExifInterface dest, String tag) {
+    private fun copyExifTag(source: ExifInterface, dest: ExifInterface, tag: String?): Unit {
+        if (tag.isNullOrEmpty()) {
+            return
+        }
         try {
-            String value = source.getAttribute(tag);
-            if (!TextUtils.isEmpty(value)) {
-                dest.setAttribute(tag, value);
+            val value = source.getAttribute(tag)
+            if (!value.isNullOrEmpty()) {
+                dest.setAttribute(tag, value)
             }
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 
@@ -1059,15 +1112,16 @@ public class MediaUtil {
      * @param filePath 文件路径
      * @return 文件大小（KB），如果文件不存在返回-1
      */
-    public static long getFileSizeInKB(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return -1;
+    @JvmStatic
+    fun getFileSizeInKB(filePath: String?): Long {
+        if (filePath.isNullOrEmpty()) {
+            return -1
         }
-        File file = new File(filePath);
+        val file = File(filePath)
         if (file.exists() && file.isFile()) {
-            return file.length() / 1024;
+            return file.length() / 1024
         }
-        return -1;
+        return -1
     }
 
     /**
@@ -1075,28 +1129,30 @@ public class MediaUtil {
      * @param filePath 文件路径
      * @return 格式化后的文件大小字符串（如"2.5 MB"）
      */
-    public static String getFormattedFileSize(String filePath) {
-        if (TextUtils.isEmpty(filePath)) {
-            return "Unknown";
+    @JvmStatic
+    fun getFormattedFileSize(filePath: String?): String? {
+        if (filePath.isNullOrEmpty()) {
+            return "Unknown"
         }
-        File file = new File(filePath);
+        val file = File(filePath)
         if (!file.isFile()) {
-            return "Unknown";
+            return "Unknown"
         }
-        long sizeInBytes = file.length();
-        if (sizeInBytes < 1024) {
-            return sizeInBytes + " B";
+        val sizeInBytes = file.length()
+        return if (sizeInBytes < 1024) {
+            "$sizeInBytes B"
         } else if (sizeInBytes < 1024 * 1024) {
-            return String.format(Locale.US, "%.1f KB", sizeInBytes / 1024.0);
+            String.format(Locale.US, "%.1f KB", sizeInBytes / 1024.0)
         } else if (sizeInBytes < 1024L * 1024 * 1024) {
-            return String.format(Locale.US, "%.1f MB", sizeInBytes / (1024.0 * 1024.0));
+            String.format(Locale.US, "%.1f MB", sizeInBytes / (1024.0 * 1024.0))
         } else {
-            return String.format(Locale.US, "%.1f GB", sizeInBytes / (1024.0 * 1024.0 * 1024.0));
+            String.format(Locale.US, "%.1f GB", sizeInBytes / (1024.0 * 1024.0 * 1024.0))
         }
     }
 
-    public static Bitmap createWatermark(Bitmap originalBitmap, String watermarkText) {
-        return createWatermark(originalBitmap, watermarkText, 100);
+    @JvmStatic
+    fun createWatermark(originalBitmap: Bitmap?, watermarkText: String?): Bitmap? {
+        return createWatermark(originalBitmap, watermarkText, 100)
     }
 
     /**
@@ -1107,8 +1163,9 @@ public class MediaUtil {
      * @param alpha          水印透明度，0-255
      * @return 添加水印后的图片
      */
-    public static Bitmap createWatermark(Bitmap originalBitmap, String watermarkText, int alpha) {
-        return createWatermark(originalBitmap, watermarkText, alpha, 32f, Color.rgb(169, 169, 169));
+    @JvmStatic
+    fun createWatermark(originalBitmap: Bitmap?, watermarkText: String?, alpha: Int): Bitmap? {
+        return createWatermark(originalBitmap, watermarkText, alpha, 32f, Color.rgb(169, 169, 169))
     }
 
     /**
@@ -1121,49 +1178,60 @@ public class MediaUtil {
      * @param textColor      水印文字颜色
      * @return 添加水印后的图片
      */
-    public static Bitmap createWatermark(Bitmap originalBitmap, String watermarkText, int alpha, float textSize, @ColorInt int textColor) {
-        if (originalBitmap == null || TextUtils.isEmpty(watermarkText)) {
-            return originalBitmap;
+    @JvmStatic
+    fun createWatermark(
+        originalBitmap: Bitmap?,
+        watermarkText: String?,
+        alpha: Int,
+        textSize: Float,
+        @ColorInt textColor: Int
+    ): Bitmap? {
+        val bitmap = originalBitmap ?: return null
+        val text = watermarkText?.takeIf { it.isNotEmpty() } ?: return bitmap
+        var watermarkAlpha = alpha
+        if (watermarkAlpha < 0) {
+            watermarkAlpha = 0
+        } else if (watermarkAlpha > 255) {
+            watermarkAlpha = 255
         }
-        if (alpha < 0) {
-            alpha = 0;
-        } else if (alpha > 255) {
-            alpha = 255;
+        var watermarkTextSize = textSize
+        if (watermarkTextSize <= 0) {
+            watermarkTextSize = 32f
         }
-        if (textSize <= 0) {
-            textSize = 32f;
-        }
-        int width = originalBitmap.getWidth();
-        int height = originalBitmap.getHeight();
+        val width = bitmap.width
+        val height = bitmap.height
         if (width <= 0 || height <= 0) {
-            return originalBitmap;
+            return bitmap
         }
-        Bitmap resultBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(resultBitmap);
-        Paint paint = new Paint();
-        paint.setColor(textColor);
-        paint.setTextSize(textSize);
-        paint.setAntiAlias(true);
-        canvas.drawBitmap(originalBitmap, 0, 0, paint);
+        val resultBitmap = createBitmap(width, height)
+        val canvas = Canvas(resultBitmap)
+        val paint = Paint()
+        paint.setColor(textColor)
+        paint.textSize = watermarkTextSize
+        paint.isAntiAlias = true
+        canvas.drawBitmap(bitmap, 0f, 0f, paint)
 
-        float textWidth = paint.measureText(watermarkText);
+        val textWidth = paint.measureText(text)
         if (textWidth <= 0f) {
-            return resultBitmap;
+            return resultBitmap
         }
-        canvas.save();
-        canvas.rotate(-30, width / 2f, height / 2f);
-        float range = (float) Math.hypot(width, height);
-        int stepY = Math.max(height / 10 + 80, 1);
-        int index = 0;
-        for (float positionY = -range; positionY <= range; positionY += stepY) {
-            float fromX = -range + (index++ % 2) * textWidth;
-            for (float positionX = fromX; positionX < range; positionX += textWidth * 2) {
-                paint.setAlpha(alpha);
-                canvas.drawText(watermarkText, positionX, positionY, paint);
+        canvas.withRotation(-30f, width / 2f, height / 2f) {
+            val range = hypot(width.toDouble(), height.toDouble()).toFloat()
+            val stepY = max(height / 10 + 80, 1).toFloat()
+            var index = 0
+            var positionY = -range
+            while (positionY <= range) {
+                var fromX = -range + (index++ % 2) * textWidth
+                var positionX = fromX
+                while (positionX < range) {
+                    paint.alpha = watermarkAlpha
+                    drawText(text, positionX, positionY, paint)
+                    positionX += textWidth * 2
+                }
+                positionY += stepY
             }
         }
-        canvas.restore();
-        return resultBitmap;
+        return resultBitmap
     }
 
     /**
@@ -1172,8 +1240,9 @@ public class MediaUtil {
      * @param absolutePath 照片绝对路径
      * @return 纠正方向后的图片；解码失败返回 null
      */
-    public static Bitmap orientation(String absolutePath) {
-        return orientation(absolutePath, 0);
+    @JvmStatic
+    fun orientation(absolutePath: String?): Bitmap? {
+        return orientation(absolutePath, 0)
     }
 
     /**
@@ -1183,74 +1252,74 @@ public class MediaUtil {
      * @param maxSide      最长边像素上限，小于等于 0 时不缩放
      * @return 纠正方向后的图片；解码失败返回 null。方向读取失败时返回未旋转的原图
      */
-    public static Bitmap orientation(String absolutePath, int maxSide) {
-        if (TextUtils.isEmpty(absolutePath)) {
-            return null;
+    @JvmStatic
+    fun orientation(absolutePath: String?, maxSide: Int): Bitmap? {
+        if (absolutePath.isNullOrEmpty()) {
+            return null
         }
-        BitmapFactory.Options bounds = new BitmapFactory.Options();
-        bounds.inJustDecodeBounds = true;
-        BitmapFactory.decodeFile(absolutePath, bounds);
+        val bounds = BitmapFactory.Options()
+        bounds.inJustDecodeBounds = true
+        BitmapFactory.decodeFile(absolutePath, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-            return null;
+            return null
         }
-        BitmapFactory.Options options = new BitmapFactory.Options();
-        options.inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, maxSide);
-        Bitmap bitmapOr = BitmapFactory.decodeFile(absolutePath, options);
-        if (bitmapOr == null) {
-            return null;
-        }
+        val options = BitmapFactory.Options()
+        options.inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, maxSide)
+        val bitmapOr = BitmapFactory.decodeFile(absolutePath, options) ?: return null
         try {
-            ExifInterface exif = new ExifInterface(absolutePath);
-            int orientation = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
-            Matrix matrix = new Matrix();
-            switch (orientation) {
-                case ExifInterface.ORIENTATION_FLIP_HORIZONTAL:
-                    matrix.postScale(-1, 1);
-                    break;
-                case ExifInterface.ORIENTATION_ROTATE_180:
-                    matrix.postRotate(180);
-                    break;
-                case ExifInterface.ORIENTATION_FLIP_VERTICAL:
-                    matrix.postScale(1, -1);
-                    break;
-                case ExifInterface.ORIENTATION_TRANSPOSE:
-                    matrix.postRotate(90);
-                    matrix.postScale(-1, 1);
-                    break;
-                case ExifInterface.ORIENTATION_ROTATE_90:
-                    matrix.postRotate(90);
-                    break;
-                case ExifInterface.ORIENTATION_TRANSVERSE:
-                    matrix.postRotate(270);
-                    matrix.postScale(-1, 1);
-                    break;
-                case ExifInterface.ORIENTATION_ROTATE_270:
-                    matrix.postRotate(270);
-                    break;
-                default:
-                    return bitmapOr;
+            val exif = ExifInterface(absolutePath)
+            val orientation = exif.getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+            val matrix = Matrix()
+            when (orientation) {
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+                ExifInterface.ORIENTATION_TRANSPOSE -> {
+                    matrix.postRotate(90f)
+                    matrix.postScale(-1f, 1f)
+                }
+
+                ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+                ExifInterface.ORIENTATION_TRANSVERSE -> {
+                    matrix.postRotate(270f)
+                    matrix.postScale(-1f, 1f)
+                }
+
+                ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+                else -> return bitmapOr
             }
-            Bitmap rotated = Bitmap.createBitmap(bitmapOr, 0, 0, bitmapOr.getWidth(), bitmapOr.getHeight(), matrix, true);
+            val rotated = Bitmap.createBitmap(
+                bitmapOr,
+                0,
+                0,
+                bitmapOr.getWidth(),
+                bitmapOr.getHeight(),
+                matrix,
+                true
+            )
             if (rotated != bitmapOr) {
-                bitmapOr.recycle();
+                bitmapOr.recycle()
             }
-            return rotated;
-        } catch (Exception e) {
-            e.printStackTrace();
-            return bitmapOr;
+            return rotated
+        } catch (e: Exception) {
+            e.printStackTrace()
+            return bitmapOr
         }
     }
 
-    private static int calculateInSampleSize(int width, int height, int maxSide) {
+    private fun calculateInSampleSize(width: Int, height: Int, maxSide: Int): Int {
         if (maxSide <= 0 || width <= 0 || height <= 0) {
-            return 1;
+            return 1
         }
-        int inSampleSize = 1;
-        int max = Math.max(width, height);
+        var inSampleSize = 1
+        val max = max(width, height)
         while (max / inSampleSize > maxSide) {
-            inSampleSize *= 2;
+            inSampleSize *= 2
         }
-        return Math.max(1, inSampleSize);
+        return max(1, inSampleSize)
     }
 
     /**
@@ -1260,29 +1329,32 @@ public class MediaUtil {
      * @param filePath 保存路径，已存在则覆盖
      * @return 是否写入成功
      */
-    public static boolean saveBitmap(Bitmap bmp, String filePath) {
-        if (bmp == null || TextUtils.isEmpty(filePath)) {
-            return false;
+    @JvmStatic
+    fun saveBitmap(bmp: Bitmap?, filePath: String?): Boolean {
+        if (bmp == null || filePath.isNullOrEmpty()) {
+            return false
         }
-        File dest = new File(filePath);
-        File parent = dest.getParentFile();
+        val dest = File(filePath)
+        val parent = dest.getParentFile()
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
-            return false;
+            return false
         }
-        String extension = "";
-        int dotIndex = filePath.lastIndexOf('.');
+        var extension = ""
+        val dotIndex = filePath.lastIndexOf('.')
         if (dotIndex >= 0) {
-            extension = filePath.substring(dotIndex);
+            extension = filePath.substring(dotIndex)
         }
-        try (FileOutputStream out = new FileOutputStream(dest)) {
-            if (!bmp.compress(compressFormatFromExtension(extension), 100, out)) {
-                return false;
+        try {
+            FileOutputStream(dest).use { out ->
+                if (!bmp.compress(compressFormatFromExtension(extension), 100, out)) {
+                    return false
+                }
+                out.flush()
             }
-            out.flush();
-            return true;
-        } catch (IOException e) {
-            e.printStackTrace();
-            return false;
+            return true
+        } catch (e: IOException) {
+            e.printStackTrace()
+            return false
         }
     }
 
@@ -1292,53 +1364,54 @@ public class MediaUtil {
      * @param extension 扩展名，如 .jpg、.png；不含点号时也可识别
      * @return 对应的压缩格式，默认 JPEG
      */
-    public static Bitmap.CompressFormat compressFormatFromExtension(String extension) {
-        if (TextUtils.isEmpty(extension)) {
-            return Bitmap.CompressFormat.JPEG;
+    @JvmStatic
+    fun compressFormatFromExtension(extension: String?): Bitmap.CompressFormat {
+        if (extension.isNullOrEmpty()) {
+            return Bitmap.CompressFormat.JPEG
         }
-        String normalized = extension.startsWith(".") ? extension.toLowerCase() : ("." + extension).toLowerCase();
-        if (".png".equals(normalized)) {
-            return Bitmap.CompressFormat.PNG;
+        val normalized =
+            if (extension.startsWith(".")) extension.lowercase(Locale.US) else ("." + extension).lowercase(
+                Locale.US
+            )
+        if (normalized == ".png") {
+            return Bitmap.CompressFormat.PNG
         }
-        if (".webp".equals(normalized)) {
-            return Bitmap.CompressFormat.WEBP;
+        if (normalized == ".webp") {
+            return Bitmap.CompressFormat.WEBP
         }
-        return Bitmap.CompressFormat.JPEG;
+        return Bitmap.CompressFormat.JPEG
     }
 
-
-    public static String getDefaultBasePath(Context mContext) {
-        String packageName = mContext.getPackageName();
-        String[] packageArr = packageName.split("\\.");
-        if (packageArr.length == 0) {
-            return "";
+    @JvmStatic
+    fun getDefaultBasePath(mContext: Context): String? {
+        val packageName = mContext.getPackageName()
+        val packageArr = packageName.split("\\.")
+        if (packageArr.size == 0) {
+            return ""
         }
-        if (packageArr.length == 1) {
-            return packageArr[0];
+        if (packageArr.size == 1) {
+            return packageArr[0]
         }
-        return packageArr[1];
+        return packageArr[1]
     }
 
-    public static String getLastPath(String path, String defaultPath) {
-        if (TextUtils.isEmpty(path)) {
-            return defaultPath;
+    @JvmStatic
+    fun getLastPath(path: String?, defaultPath: String?): String? {
+        if (path.isNullOrEmpty()) {
+            return defaultPath
         }
-        String[] pathArr = path.split(File.separator);
-        if (pathArr == null) {
-            return defaultPath;
+        val pathArr = path.split(File.separator)
+        if (pathArr.isEmpty()) {
+            return defaultPath
         }
-        if (pathArr.length == 0) {
-            return defaultPath;
+        if (pathArr.size == 1) {
+            return pathArr[0]
         }
-        if (pathArr.length == 1) {
-            return pathArr[0];
+        if (File.separator.equals(pathArr[pathArr.size - 1])) {
+            return if (TextUtils.isEmpty(pathArr[pathArr.size - 2])) defaultPath else pathArr[pathArr.size - 2]
         }
-        if (File.separator.equals(pathArr[pathArr.length - 1])) {
-            return TextUtils.isEmpty(pathArr[pathArr.length - 2]) ? defaultPath : pathArr[pathArr.length - 2];
-        }
-        return TextUtils.isEmpty(pathArr[pathArr.length - 1]) ? defaultPath : pathArr[pathArr.length - 1];
+        return if (TextUtils.isEmpty(pathArr[pathArr.size - 1])) defaultPath else pathArr[pathArr.size - 1]
     }
-
 
     /**
      * 获取basePath下不重复的文件名
@@ -1348,20 +1421,29 @@ public class MediaUtil {
      * @param extension 扩展名
      * @return 文件名，不带后缀名的
      */
-    public static String getNoRepeatFileName(String basePath, String prefix, String extension) {
-        File baseFile = new File(basePath);
-        if (!baseFile.exists()) {
-            boolean isCreated = baseFile.mkdirs();
+    @JvmStatic
+    fun getNoRepeatFileName(basePath: String?, prefix: String?, extension: String?): String? {
+        if (basePath.isNullOrEmpty()) {
+            return null
         }
-        String fileName = prefix + MediaUtil.dateFormat(new Date(), MediaUtil.DATE_TIME_FORMAT) + "_" + new Random().nextInt(1000);
-        File file = new File(baseFile, fileName + extension);
-        int index = 0;
+        val baseFile = File(basePath)
+        if (!baseFile.exists()) {
+            val isCreated = baseFile.mkdirs()
+        }
+        val namePrefix = prefix ?: ""
+        val nameExtension = extension ?: ""
+        val fileName = namePrefix + MediaUtil.dateFormat(
+            Date(),
+            MediaUtil.DATE_TIME_FORMAT
+        ) + "_" + Random().nextInt(1000)
+        var file = File(baseFile, fileName + nameExtension)
+        var index = 0
         //防止重名
         while (file.exists()) {
-            index += 1;
-            file = new File(baseFile, fileName + "_" + index + extension);
+            index += 1
+            file = File(baseFile, fileName + "_" + index + nameExtension)
         }
-        return index == 0 ? fileName : fileName + "_" + index;
+        return if (index == 0) fileName else fileName + "_" + index
     }
 
     /**
@@ -1369,37 +1451,47 @@ public class MediaUtil {
      *
      * @return 如果存储路径中有重复的则自动+1，如果没有则返回文件名
      */
-    public static String autoRenameFileName(String baseSavePath, String oldName) {
+    @JvmStatic
+    fun autoRenameFileName(baseSavePath: String?, oldName: String?): String? {
+        if (oldName.isNullOrEmpty() || baseSavePath.isNullOrEmpty()) {
+            return oldName
+        }
         try {
+            var resolvedName = oldName
             // 检查文件是否有后缀名
-            if (!oldName.contains(".")) {
-                oldName += "." + oldName.split("\\.")[oldName.split("\\.").length - 1];
+            if (!resolvedName.contains(".")) {
+                val split = resolvedName.split(".")
+                if (split.isEmpty()) {
+                    return oldName
+                }
+                resolvedName += "." + split[split.size - 1]
             }
 
             // 拼接完整的文件路径
-            String filePath = baseSavePath + File.separator + oldName;
+            val filePath = baseSavePath + File.separator + resolvedName
 
             // 判断文件是否存在
-            File file = new File(filePath);
+            val file = File(filePath)
             if (!file.exists()) {
-                return oldName;
+                return resolvedName
             }
 
             // 文件已存在，查找可用的文件名
-            int count = 1;
+            var count = 1
             while (true) {
-                String newFileName = oldName.split("\\.")[0] + count + "." + oldName.split("\\.")[oldName.split("\\.").length - 1];
-                String newFilePath = baseSavePath + File.separator + newFileName;
-                File newFile = new File(newFilePath);
+                val parts = resolvedName.split(".")
+                val newFileName = parts[0] + count + "." + parts[parts.size - 1]
+                val newFilePath = baseSavePath + File.separator + newFileName
+                val newFile = File(newFilePath)
                 if (!newFile.exists()) {
-                    return newFileName;
+                    return newFileName
                 }
-                count++;
+                count++
             }
-        } catch (Exception exception) {
-            exception.printStackTrace();
+        } catch (exception: Exception) {
+            exception.printStackTrace()
         }
-        return oldName;
+        return oldName
     }
 
     /**
@@ -1409,9 +1501,10 @@ public class MediaUtil {
      * @param format 格式化后日期格式
      * @return 格式化后的日期显示
      */
-    public static String dateFormat(Date date, String format) {
-        SimpleDateFormat formatter = new SimpleDateFormat(format, Locale.US);
-        return dateSimpleFormat(date, formatter);
+    @JvmStatic
+    fun dateFormat(date: Date?, format: String?): String? {
+        val formatter = SimpleDateFormat(format, Locale.US)
+        return dateSimpleFormat(date, formatter)
     }
 
     /**
@@ -1423,34 +1516,27 @@ public class MediaUtil {
      *               注： SimpleDateFormat为空时，采用默认的yyyy-MM-dd HH:mm:ss格式
      * @return yyyy-MM-dd HH:mm:ss
      */
-    public static String dateSimpleFormat(Date date, SimpleDateFormat format) {
-        if (format == null) {
-            synchronized (MediaUtil.class) {
-                format = defaultDateTimeFormat.get();
+    @JvmStatic
+    fun dateSimpleFormat(date: Date?, format: SimpleDateFormat?): String {
+        var formatter = format
+        if (formatter == null) {
+            synchronized(MediaUtil) {
+                formatter = defaultDateTimeFormat.get()
             }
         }
-        return (date == null ? "" : format.format(date));
+        val resolvedFormatter = formatter ?: return ""
+        return if (date == null) "" else resolvedFormatter.format(date)
     }
 
-
-    /**
-     * yyyy-MM-dd HH:mm:ss格式
-     */
-    public static final ThreadLocal<SimpleDateFormat> defaultDateTimeFormat = new ThreadLocal<>() {
-
-        @Override
-        protected SimpleDateFormat initialValue() {
-            return new SimpleDateFormat(DEFAULT_DATE_TIME_FORMAT, Locale.US);
+    @JvmField
+    val defaultDateTimeFormat: ThreadLocal<SimpleDateFormat> =
+        object : ThreadLocal<SimpleDateFormat>() {
+            override fun initialValue(): SimpleDateFormat {
+                return SimpleDateFormat(DEFAULT_DATE_TIME_FORMAT, Locale.US)
+            }
         }
-    };
 
-    /**
-     * yyyy-MM-dd HH:mm:ss字符串
-     */
-    public static final String DEFAULT_DATE_TIME_FORMAT = "yyyy-MM-dd HH:mm:ss";
+    const val DEFAULT_DATE_TIME_FORMAT: String = "yyyy-MM-dd HH:mm:ss"
 
-    /**
-     * yyyyMMddHHmmss字符串
-     */
-    public static final String DATE_TIME_FORMAT = "yyyyMMddHHmmss";
+    const val DATE_TIME_FORMAT: String = "yyyyMMddHHmmss"
 }

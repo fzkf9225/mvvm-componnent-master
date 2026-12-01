@@ -1,380 +1,385 @@
-package io.coderf.arklab.media.helper;
+package io.coderf.arklab.media.helper
 
-import android.content.Context;
-import android.content.Intent;
-import android.net.Uri;
-import android.provider.Settings;
-
-import androidx.activity.ComponentActivity;
-import androidx.activity.result.ActivityResultCallback;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.ActivityResultRegistry;
-import androidx.activity.result.PickVisualMediaRequest;
-import androidx.activity.result.contract.ActivityResultContract;
-import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.annotation.NonNull;
-import androidx.fragment.app.Fragment;
-import androidx.lifecycle.DefaultLifecycleObserver;
-import androidx.lifecycle.Lifecycle;
-import androidx.lifecycle.LifecycleOwner;
-
-import java.util.Map;
-import java.util.UUID;
-
-import io.coderf.arklab.media.MediaHelper;
-import io.coderf.arklab.media.R;
-import io.coderf.arklab.media.bean.SelectorOptions;
-import io.coderf.arklab.media.callback.CameraCallBack;
-import io.coderf.arklab.media.callback.MultiSelectorCallBack;
-import io.coderf.arklab.media.callback.SingleSelectorCallBack;
-import io.coderf.arklab.media.dialog.TipDialog;
-import io.coderf.arklab.media.enums.MediaTypeEnum;
-import io.coderf.arklab.media.utils.LogUtil;
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultCallback
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import io.coderf.arklab.media.MediaHelper
+import io.coderf.arklab.media.R
+import io.coderf.arklab.media.bean.SelectorOptions
+import io.coderf.arklab.media.callback.CameraCallBack
+import io.coderf.arklab.media.callback.MultiSelectorCallBack
+import io.coderf.arklab.media.callback.PickSingleSelectorCallBack
+import io.coderf.arklab.media.callback.SingleSelectorCallBack
+import io.coderf.arklab.media.dialog.TipDialog
+import io.coderf.arklab.media.enums.MediaTypeEnum
+import io.coderf.arklab.media.utils.LogUtil
 
 /**
- * 绑定 Lifecycle，注册权限 / 相机 / 相册等 {@link ActivityResultLauncher}。
- * ON_CREATE 注册，ON_DESTROY 注销并 {@link MediaHelper#release()}。
+ * 绑定 Lifecycle，注册权限 / 相机 / 相册等 [ActivityResultLauncher]。
+ * ON_CREATE 注册，ON_DESTROY 注销并 [MediaHelper.release]。
+ *
+ * Registry key 使用稳定命名空间（可选 [io.coderf.arklab.media.MediaBuilder.setActivityResultKeyPrefix]，
+ * 否则按 LifecycleOwner 自动分配序号），避免每次 UUID 导致配置变更/进程恢复后无法回放结果。
  *
  * @author fz
  * @version 1.0
  * @since 1.0
  * @created 2025/7/30 9:35
- * @updated 2026/10/28
+ * @updated 2026/12/1
  */
-public class MediaLifecycleObserver implements DefaultLifecycleObserver {
-    private final MediaHelper mediaHelper;
+class MediaLifecycleObserver(
+    private val mediaHelper: MediaHelper,
+) : DefaultLifecycleObserver {
 
-    /** 媒体读/相机等通用权限 */
-    private ActivityResultLauncher<String[]> permissionLauncher = null;
-    /** 拍照 EXIF 定位权限（与通用权限独立） */
-    private ActivityResultLauncher<String[]> captureExifPermissionLauncher = null;
+    /** 本 Helper 实例的 Activity Result key 前缀，ON_CREATE 时解析并固定 */
+    private var keyNamespace: String? = null
 
-    /** 系统相机拍照 */
-    private ActivityResultLauncher<MediaTypeEnum> cameraLauncher = null;
-    /** 系统相机录像 */
-    private ActivityResultLauncher<MediaTypeEnum> shootLauncher = null;
+    lateinit var permissionLauncher: ActivityResultLauncher<Array<String>>
+        private set
+    lateinit var captureExifPermissionLauncher: ActivityResultLauncher<Array<String>>
+        private set
 
-    /** 传统单选（GetContent） */
-    private ActivityResultLauncher<SelectorOptions> singleLauncher = null;
-    /** 传统多选（GetMultipleContents） */
-    private ActivityResultLauncher<SelectorOptions> multiLauncher = null;
+    lateinit var cameraLauncher: ActivityResultLauncher<MediaTypeEnum>
+        private set
+    lateinit var shootLauncher: ActivityResultLauncher<MediaTypeEnum>
+        private set
 
-    /** Photo Picker：多图 / 单图 */
-    private ActivityResultLauncher<PickVisualMediaRequest> pickMuLtiImageSelectorLauncher = null;
-    private ActivityResultLauncher<PickVisualMediaRequest> pickImageSelectorLauncher = null;
+    lateinit var singleLauncher: ActivityResultLauncher<SelectorOptions>
+        private set
+    lateinit var multiLauncher: ActivityResultLauncher<SelectorOptions>
+        private set
 
-    /** Photo Picker：多图+视频 / 单路图+视频 */
-    private ActivityResultLauncher<PickVisualMediaRequest> pickMuLtiMediaSelectorLauncher = null;
-    private ActivityResultLauncher<PickVisualMediaRequest> pickMediaSelectorLauncher = null;
+    lateinit var pickMuLtiImageSelectorLauncher: ActivityResultLauncher<PickVisualMediaRequest>
+        private set
+    lateinit var pickImageSelectorLauncher: ActivityResultLauncher<PickVisualMediaRequest>
+        private set
 
-    /** Photo Picker：多视频 / 单视频 */
-    private ActivityResultLauncher<PickVisualMediaRequest> pickMuLtiVideoSelectorLauncher = null;
-    private ActivityResultLauncher<PickVisualMediaRequest> pickVideoSelectorLauncher = null;
+    lateinit var pickMuLtiMediaSelectorLauncher: ActivityResultLauncher<PickVisualMediaRequest>
+        private set
+    lateinit var pickMediaSelectorLauncher: ActivityResultLauncher<PickVisualMediaRequest>
+        private set
 
-    /** 录像 Intent/输出 Uri 合约 */
-    private TakeVideoUri takeVideoUri;
-    /** 拍照 Intent/输出 Uri 合约 */
-    private TakeCameraUri takeCameraUri;
-    /** 拍照过程中采集姿态/GPS，供 EXIF 写入 */
-    private CaptureMetadataHelper captureMetadataHelper;
+    lateinit var pickMuLtiVideoSelectorLauncher: ActivityResultLauncher<PickVisualMediaRequest>
+        private set
+    lateinit var pickVideoSelectorLauncher: ActivityResultLauncher<PickVisualMediaRequest>
+        private set
 
-    /** Photo Picker 单选合约实例 */
-    private OpenPickMediaSelector pickMediaSelector;
-    private OpenPickMultipleMediaSelector pickMuLtiVideoSelector;
-    private OpenPickMultipleMediaSelector pickMuLtiImageSelector;
-    private OpenPickMultipleMediaSelector pickMuLtiImageAndViewSelector;
-    /** 传统多选 / 单选合约 */
-    private OpenMultiSelector multiSelector;
-    private OpenSingleSelector singleSelector;
+    private var takeVideoUri: TakeVideoUri? = null
+    private var takeCameraUri: TakeCameraUri? = null
+    private var captureMetadataHelper: CaptureMetadataHelper? = null
 
-    public MediaLifecycleObserver(MediaHelper mediaHelper) {
-        this.mediaHelper = mediaHelper;
+    private var pickMediaSelector: OpenPickMediaSelector? = null
+    private var pickMuLtiVideoSelector: OpenPickMultipleMediaSelector? = null
+    private var pickMuLtiImageSelector: OpenPickMultipleMediaSelector? = null
+    private var pickMuLtiImageAndViewSelector: OpenPickMultipleMediaSelector? = null
+    private var multiSelector: OpenMultiSelector? = null
+    private var singleSelector: OpenSingleSelector? = null
+
+    private val captureExifPermissionCallback =
+        ActivityResultCallback<Map<String, Boolean>> { result ->
+            for ((key, value) in result) {
+                LogUtil.logger(MediaHelper.TAG, "拍照EXIF定位权限 $key:$value")
+            }
+            mediaHelper.continueAfterCaptureExifPermissionResult(mediaHelper.hasCaptureExifLocationPermission())
+        }
+
+    private val permissionCallback = ActivityResultCallback<Map<String, Boolean>> { result ->
+        for ((key, value) in result) {
+            LogUtil.logger(MediaHelper.TAG, "$key:$value")
+        }
+        val continuation = mediaHelper.drainPendingPermissionContinuation()
+        val allGranted = result.isNotEmpty() && result.values.all { granted -> granted }
+        if (continuation != null) {
+            if (allGranted) {
+                continuation.run()
+            } else {
+                showPermissionDeniedTip()
+            }
+            return@ActivityResultCallback
+        }
+        if (!allGranted) {
+            showPermissionDeniedTip()
+        }
     }
 
-
-    /**
-     * Activity 已 STARTED/RESUMED 后才创建 MediaHelper（如底部 Tab 首次注入）时，
-     * 带 LifecycleOwner 的 register 会抛 IllegalStateException；改用无 Lifecycle 版本，
-     * 并在 {@link #onDestroy} 里手动 unregister（该类原本也会 unregister）。
-     */
-    @NonNull
-    private <I, O> ActivityResultLauncher<I> registerLauncher(
-            @NonNull ActivityResultRegistry registry,
-            @NonNull LifecycleOwner owner,
-            @NonNull String key,
-            @NonNull ActivityResultContract<I, O> contract,
-            @NonNull ActivityResultCallback<O> callback) {
-        if (owner.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
-            return registry.register(key, contract, callback);
-        }
-        return registry.register(key, owner, contract, callback);
+    private fun key(suffix: String): String {
+        val ns = keyNamespace
+            ?: error("Activity Result key namespace not initialized")
+        return "$ns/$suffix"
     }
 
-    @Override
-    public void onCreate(@NonNull LifecycleOwner owner) {
-        DefaultLifecycleObserver.super.onCreate(owner);
-        ActivityResultRegistry registry;
-        if (owner instanceof ComponentActivity) {
-            registry = ((ComponentActivity) owner).getActivityResultRegistry();
-        } else if (owner instanceof Fragment) {
-            registry = ((Fragment) owner).requireActivity().getActivityResultRegistry();
+    private fun <I, O> registerLauncher(
+        registry: ActivityResultRegistry,
+        owner: LifecycleOwner,
+        key: String,
+        contract: ActivityResultContract<I, O>,
+        callback: ActivityResultCallback<O>,
+    ): ActivityResultLauncher<I> {
+        return if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            LogUtil.w(
+                MediaHelper.TAG,
+                "registerLauncher($key) after STARTED; prefer MediaBuilder.bindLifeCycle before STARTED",
+            )
+            registry.register(key, contract, callback)
         } else {
-            throw new RuntimeException(mediaHelper.getMediaBuilder().getContext().getString(R.string.media_lifecycle_error));
+            registry.register(key, owner, contract, callback)
         }
-        //新选择器，兼容性不是很好,register中的key不能重复，如果重复则默认为同一个因此当你一个页面有多个实例的时候就会有问题
-        pickMediaSelector = new OpenPickMediaSelector();
+    }
 
-        //图片
-        if (mediaHelper.getMediaBuilder().getImageMaxSelectedCount() > 1) {
-            pickMuLtiImageSelector = new OpenPickMultipleMediaSelector(mediaHelper.getMediaBuilder().getImageMaxSelectedCount());
+    override fun onCreate(owner: LifecycleOwner) {
+        super.onCreate(owner)
+        if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            LogUtil.w(
+                MediaHelper.TAG,
+                "MediaHelper LifecycleObserver onCreate while already STARTED; Activity Result restore may be limited",
+            )
+        }
+        keyNamespace = ActivityResultKeyAllocator.obtainNamespace(
+            owner,
+            mediaHelper.getMediaBuilder().getActivityResultKeyPrefix(),
+        )
+        LogUtil.logger(MediaHelper.TAG, "Activity Result key namespace=$keyNamespace")
+
+        val registry = when (owner) {
+            is ComponentActivity -> owner.activityResultRegistry
+            is Fragment -> owner.requireActivity().activityResultRegistry
+            else -> {
+                val ctx = mediaHelper.getMediaBuilder().getContext()
+                throw RuntimeException(ctx.getString(R.string.media_lifecycle_error))
+            }
+        }
+
+        val openPickMediaSelector = OpenPickMediaSelector()
+        pickMediaSelector = openPickMediaSelector
+
+        val multiImageSelector = if (mediaHelper.getMediaBuilder().getImageMaxSelectedCount() > 1) {
+            OpenPickMultipleMediaSelector(mediaHelper.getMediaBuilder().getImageMaxSelectedCount())
         } else {
-            pickMuLtiImageSelector = new OpenPickMultipleMediaSelector(MediaHelper.DEFAULT_ALBUM_MAX_COUNT);
+            OpenPickMultipleMediaSelector(MediaHelper.DEFAULT_ALBUM_MAX_COUNT)
         }
-        pickMuLtiImageSelectorLauncher = registerLauncher(registry, owner, "pickMuLtiImageSelector" + UUID.randomUUID(),
-                pickMuLtiImageSelector, new MultiSelectorCallBack(mediaHelper, pickMuLtiImageSelector));
-        pickImageSelectorLauncher = registerLauncher(registry, owner, "pickImageSelector" + UUID.randomUUID(),
-                pickMediaSelector, new SingleSelectorCallBack(pickMediaSelector, mediaHelper));
+        pickMuLtiImageSelector = multiImageSelector
+        pickMuLtiImageSelectorLauncher = registerLauncher(
+            registry,
+            owner,
+            key("pickMuLtiImageSelector"),
+            multiImageSelector,
+            MultiSelectorCallBack(mediaHelper, multiImageSelector),
+        )
+        pickImageSelectorLauncher = registerLauncher(
+            registry,
+            owner,
+            key("pickImageSelector"),
+            openPickMediaSelector,
+            PickSingleSelectorCallBack(openPickMediaSelector, mediaHelper),
+        )
 
-        //图片和视频
-        if (mediaHelper.getMediaBuilder().getMediaMaxSelectedCount() > 1) {
-            pickMuLtiImageAndViewSelector = new OpenPickMultipleMediaSelector(mediaHelper.getMediaBuilder().getMediaMaxSelectedCount());
+        val multiMediaSelector = if (mediaHelper.getMediaBuilder().getMediaMaxSelectedCount() > 1) {
+            OpenPickMultipleMediaSelector(mediaHelper.getMediaBuilder().getMediaMaxSelectedCount())
         } else {
-            pickMuLtiImageAndViewSelector = new OpenPickMultipleMediaSelector(MediaHelper.DEFAULT_MEDIA_MAX_COUNT);
+            OpenPickMultipleMediaSelector(MediaHelper.DEFAULT_MEDIA_MAX_COUNT)
         }
-        pickMuLtiMediaSelectorLauncher = registerLauncher(registry, owner, "pickMuLtiMediaSelector" + UUID.randomUUID(),
-                pickMuLtiImageAndViewSelector, new MultiSelectorCallBack(mediaHelper, pickMuLtiImageAndViewSelector));
-        pickMediaSelectorLauncher = registerLauncher(registry, owner, "pickMediaSelector" + UUID.randomUUID(),
-                pickMediaSelector, new SingleSelectorCallBack(pickMediaSelector, mediaHelper));
-        //视频
-        if (mediaHelper.getMediaBuilder().getVideoMaxSelectedCount() > 1) {
-            pickMuLtiVideoSelector = new OpenPickMultipleMediaSelector(mediaHelper.getMediaBuilder().getVideoMaxSelectedCount());
+        pickMuLtiImageAndViewSelector = multiMediaSelector
+        pickMuLtiMediaSelectorLauncher = registerLauncher(
+            registry,
+            owner,
+            key("pickMuLtiMediaSelector"),
+            multiMediaSelector,
+            MultiSelectorCallBack(mediaHelper, multiMediaSelector),
+        )
+        pickMediaSelectorLauncher = registerLauncher(
+            registry,
+            owner,
+            key("pickMediaSelector"),
+            openPickMediaSelector,
+            PickSingleSelectorCallBack(openPickMediaSelector, mediaHelper),
+        )
+
+        val multiVideoSelector = if (mediaHelper.getMediaBuilder().getVideoMaxSelectedCount() > 1) {
+            OpenPickMultipleMediaSelector(mediaHelper.getMediaBuilder().getVideoMaxSelectedCount())
         } else {
-            pickMuLtiVideoSelector = new OpenPickMultipleMediaSelector(MediaHelper.DEFAULT_VIDEO_MAX_COUNT);
+            OpenPickMultipleMediaSelector(MediaHelper.DEFAULT_VIDEO_MAX_COUNT)
         }
-        pickMuLtiVideoSelectorLauncher = registerLauncher(registry, owner, "pickMuLtiVideoSelector" + UUID.randomUUID(),
-                pickMuLtiVideoSelector, new MultiSelectorCallBack(mediaHelper, pickMuLtiVideoSelector));
-        pickVideoSelectorLauncher = registerLauncher(registry, owner, "pickVideoSelector" + UUID.randomUUID(),
-                pickMediaSelector, new SingleSelectorCallBack(pickMediaSelector, mediaHelper));
+        pickMuLtiVideoSelector = multiVideoSelector
+        pickMuLtiVideoSelectorLauncher = registerLauncher(
+            registry,
+            owner,
+            key("pickMuLtiVideoSelector"),
+            multiVideoSelector,
+            MultiSelectorCallBack(mediaHelper, multiVideoSelector),
+        )
+        pickVideoSelectorLauncher = registerLauncher(
+            registry,
+            owner,
+            key("pickVideoSelector"),
+            openPickMediaSelector,
+            PickSingleSelectorCallBack(openPickMediaSelector, mediaHelper),
+        )
 
-        //传统选择器，单选
-        singleSelector = new OpenSingleSelector();
-        singleLauncher = registerLauncher(registry, owner, "singleSelector" + UUID.randomUUID(),
-                singleSelector, new SingleSelectorCallBack(singleSelector, mediaHelper));
-        //传统选择器，多选
-        multiSelector = new OpenMultiSelector();
-        multiLauncher = registerLauncher(registry, owner, "multiSelector" + UUID.randomUUID(),
-                multiSelector, new MultiSelectorCallBack(mediaHelper, multiSelector));
+        val openSingleSelector = OpenSingleSelector()
+        singleSelector = openSingleSelector
+        val singleSelectorCallback = SingleSelectorCallBack(openSingleSelector, mediaHelper)
+        singleLauncher = registerLauncher(
+            registry,
+            owner,
+            key("singleSelector"),
+            openSingleSelector,
+            ActivityResultCallback { uri -> singleSelectorCallback.onActivityResult(uri) },
+        )
 
-        //权限
-        permissionLauncher = registerLauncher(registry, owner, "permission" + UUID.randomUUID(),
-                new ActivityResultContracts.RequestMultiplePermissions(), permissionCallback);
-        captureExifPermissionLauncher = registerLauncher(registry, owner, "captureExifPermission" + UUID.randomUUID(),
-                new ActivityResultContracts.RequestMultiplePermissions(), captureExifPermissionCallback);
-        captureMetadataHelper = new CaptureMetadataHelper(mediaHelper.getMediaBuilder().getContext());
+        val openMultiSelector = OpenMultiSelector()
+        multiSelector = openMultiSelector
+        multiLauncher = registerLauncher(
+            registry,
+            owner,
+            key("multiSelector"),
+            openMultiSelector,
+            MultiSelectorCallBack(mediaHelper, openMultiSelector),
+        )
+
+        permissionLauncher = registerLauncher(
+            registry,
+            owner,
+            key("permission"),
+            ActivityResultContracts.RequestMultiplePermissions(),
+            permissionCallback,
+        )
+        captureExifPermissionLauncher = registerLauncher(
+            registry,
+            owner,
+            key("captureExifPermission"),
+            ActivityResultContracts.RequestMultiplePermissions(),
+            captureExifPermissionCallback,
+        )
+
+        captureMetadataHelper = CaptureMetadataHelper(mediaHelper.getMediaBuilder().getContext())
         if (mediaHelper.getMediaBuilder().isWriteCaptureExifMetadata()) {
-            captureMetadataHelper.start();
+            captureMetadataHelper?.start()
         }
-        //拍照
-        takeCameraUri = new TakeCameraUri(mediaHelper.getMediaBuilder());
-        cameraLauncher = registerLauncher(registry, owner, "camera" + UUID.randomUUID(), takeCameraUri,
-                new CameraCallBack(mediaHelper.getMediaBuilder(), takeCameraUri, captureMetadataHelper,
-                        mediaHelper));
-        //录像
-        takeVideoUri = new TakeVideoUri(mediaHelper.getMediaBuilder(), mediaHelper.getMediaBuilder().getMaxVideoTime());
-        shootLauncher = registerLauncher(registry, owner, "shoot" + UUID.randomUUID(), takeVideoUri,
-                new CameraCallBack(mediaHelper.getMediaBuilder(), takeVideoUri, mediaHelper));
+
+        val cameraUriContract = TakeCameraUri(mediaHelper.getMediaBuilder())
+        takeCameraUri = cameraUriContract
+        cameraLauncher = registerLauncher(
+            registry,
+            owner,
+            key("camera"),
+            cameraUriContract,
+            CameraCallBack(
+                mediaHelper.getMediaBuilder(),
+                cameraUriContract,
+                captureMetadataHelper,
+                mediaHelper,
+            ),
+        )
+
+        val videoUriContract = TakeVideoUri(
+            mediaHelper.getMediaBuilder(),
+            mediaHelper.getMediaBuilder().getMaxVideoTime(),
+        )
+        takeVideoUri = videoUriContract
+        shootLauncher = registerLauncher(
+            registry,
+            owner,
+            key("shoot"),
+            videoUriContract,
+            CameraCallBack(mediaHelper.getMediaBuilder(), videoUriContract, mediaHelper),
+        )
     }
 
-    /**
-     * 拍照 EXIF 定位权限回调（与通用权限回调独立）
-     */
-    ActivityResultCallback<Map<String, Boolean>> captureExifPermissionCallback = new ActivityResultCallback<>() {
-        @Override
-        public void onActivityResult(Map<String, Boolean> result) {
-            for (Map.Entry<String, Boolean> entry : result.entrySet()) {
-                LogUtil.logger(MediaHelper.TAG, "拍照EXIF定位权限 " + entry.getKey() + ":" + entry.getValue());
+    private fun showPermissionDeniedTip() {
+        val context: Context = mediaHelper.getMediaBuilder().getContext()
+        TipDialog(context)
+            .setMessage(context.getString(R.string.media_permission_denied_message))
+            .setNegativeText(context.getString(R.string.media_cancel))
+            .setPositiveText(context.getString(R.string.media_go_to_settings))
+            .setOnPositiveClickListener {
+                val intent = Intent()
+                intent.action = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+                val uri = Uri.fromParts(
+                    "package",
+                    mediaHelper.getMediaBuilder().getContext().packageName,
+                    null,
+                )
+                intent.data = uri
+                mediaHelper.getMediaBuilder().getContext().startActivity(intent)
             }
-            mediaHelper.continueAfterCaptureExifPermissionResult(mediaHelper.hasCaptureExifLocationPermission());
+            .builder()
+            .show()
+    }
+
+    override fun onDestroy(owner: LifecycleOwner) {
+        captureMetadataHelper?.stop()
+        captureMetadataHelper = null
+        mediaHelper.release()
+        super.onDestroy(owner)
+
+        if (::pickMuLtiImageSelectorLauncher.isInitialized) {
+            pickMuLtiImageSelectorLauncher.unregister()
         }
-    };
-
-    /**
-     * 权限回调
-     */
-    ActivityResultCallback<Map<String, Boolean>> permissionCallback = new ActivityResultCallback<>() {
-        @Override
-        public void onActivityResult(Map<String, Boolean> result) {
-            for (Map.Entry<String, Boolean> entry : result.entrySet()) {
-                LogUtil.logger(MediaHelper.TAG, entry.getKey() + ":" + entry.getValue());
-            }
-            Runnable continuation = mediaHelper.drainPendingPermissionContinuation();
-            // Android 14 可能只授予 READ_MEDIA_VISUAL_USER_SELECTED（部分授权），
-            // 不能要求 map 全 true；有任一授予则交给业务方法自行 hasXxxAccess 续传。
-            boolean anyGranted = result.containsValue(Boolean.TRUE);
-            if (continuation != null) {
-                if (anyGranted) {
-                    continuation.run();
-                } else {
-                    showPermissionDeniedTip();
-                }
-                return;
-            }
-            if (!anyGranted || result.containsValue(Boolean.FALSE)) {
-                // 无 continuation 的旧路径（如 openAudio 补全前）：部分拒绝也提示去设置
-                if (result.containsValue(Boolean.FALSE)) {
-                    showPermissionDeniedTip();
-                }
-            }
+        if (::pickMuLtiMediaSelectorLauncher.isInitialized) {
+            pickMuLtiMediaSelectorLauncher.unregister()
         }
-    };
-
-    private void showPermissionDeniedTip() {
-        Context context = mediaHelper.getMediaBuilder().getContext();
-        new TipDialog(context)
-                .setMessage(context.getString(R.string.media_permission_denied_message))
-                .setNegativeText(context.getString(R.string.media_cancel))
-                .setPositiveText(context.getString(R.string.media_go_to_settings))
-                .setOnPositiveClickListener(dialog -> {
-                    Intent intent = new Intent();
-                    intent.setAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                    Uri uri = Uri.fromParts("package",
-                            mediaHelper.getMediaBuilder().getContext().getPackageName(), null);
-                    intent.setData(uri);
-                    mediaHelper.getMediaBuilder().getContext().startActivity(intent);
-                })
-                .builder()
-                .show();
-    }
-
-    @Override
-    public void onDestroy(@NonNull LifecycleOwner owner) {
-        if (captureMetadataHelper != null) {
-            captureMetadataHelper.stop();
-            captureMetadataHelper = null;
+        if (::pickMediaSelectorLauncher.isInitialized) {
+            pickMediaSelectorLauncher.unregister()
         }
-        mediaHelper.release();
-        DefaultLifecycleObserver.super.onDestroy(owner);
-        //取消pick监听
-        if (pickMuLtiImageSelectorLauncher != null) {
-            pickMuLtiImageSelectorLauncher.unregister();
+        if (::pickImageSelectorLauncher.isInitialized) {
+            pickImageSelectorLauncher.unregister()
         }
-        if (pickMuLtiMediaSelectorLauncher != null) {
-            pickMuLtiMediaSelectorLauncher.unregister();
+        if (::pickMuLtiVideoSelectorLauncher.isInitialized) {
+            pickMuLtiVideoSelectorLauncher.unregister()
         }
-        if (pickMediaSelectorLauncher != null) {
-            pickMediaSelectorLauncher.unregister();
+        if (::pickVideoSelectorLauncher.isInitialized) {
+            pickVideoSelectorLauncher.unregister()
         }
-        if (pickImageSelectorLauncher != null) {
-            pickImageSelectorLauncher.unregister();
+        if (::cameraLauncher.isInitialized) {
+            cameraLauncher.unregister()
         }
-        if (pickMuLtiVideoSelectorLauncher != null) {
-            pickMuLtiVideoSelectorLauncher.unregister();
+        if (::shootLauncher.isInitialized) {
+            shootLauncher.unregister()
         }
-        if (pickVideoSelectorLauncher != null) {
-            pickVideoSelectorLauncher.unregister();
+        if (::permissionLauncher.isInitialized) {
+            permissionLauncher.unregister()
         }
-        //拍照录像、权限
-        if (cameraLauncher != null) {
-            cameraLauncher.unregister();
+        if (::captureExifPermissionLauncher.isInitialized) {
+            captureExifPermissionLauncher.unregister()
         }
-        if (shootLauncher != null) {
-            shootLauncher.unregister();
+        if (::singleLauncher.isInitialized) {
+            singleLauncher.unregister()
         }
-        if (permissionLauncher != null) {
-            permissionLauncher.unregister();
+        if (::multiLauncher.isInitialized) {
+            multiLauncher.unregister()
         }
-        if (captureExifPermissionLauncher != null) {
-            captureExifPermissionLauncher.unregister();
-        }
-        if (singleLauncher != null) {
-            singleLauncher.unregister();
-        }
-        if (multiLauncher != null) {
-            multiLauncher.unregister();
-        }
-        mediaHelper.getMediaBuilder().getLifecycleOwner().getLifecycle().removeObserver(this);
-        takeCameraUri = null;
-        takeVideoUri = null;
+
+        mediaHelper.getMediaBuilder().getLifecycleOwner()?.lifecycle?.removeObserver(this)
+        takeCameraUri = null
+        takeVideoUri = null
     }
 
-    public TakeCameraUri getTakeCameraUri() {
-        return takeCameraUri;
-    }
+    fun getTakeCameraUri(): TakeCameraUri? = takeCameraUri
 
-    public TakeVideoUri getTakeVideoUri() {
-        return takeVideoUri;
-    }
+    fun getTakeVideoUri(): TakeVideoUri? = takeVideoUri
 
-    public ActivityResultLauncher<SelectorOptions> getMultiLauncher() {
-        return multiLauncher;
-    }
+    fun getPickMuLtiImageAndViewSelector(): OpenPickMultipleMediaSelector? =
+        pickMuLtiImageAndViewSelector
 
-    public ActivityResultLauncher<SelectorOptions> getSingleLauncher() {
-        return singleLauncher;
-    }
+    fun getPickMuLtiImageSelector(): OpenPickMultipleMediaSelector? = pickMuLtiImageSelector
 
-    public ActivityResultLauncher<String[]> getPermissionLauncher() {
-        return permissionLauncher;
-    }
+    fun getPickMuLtiVideoSelector(): OpenPickMultipleMediaSelector? = pickMuLtiVideoSelector
 
-    public ActivityResultLauncher<String[]> getCaptureExifPermissionLauncher() {
-        return captureExifPermissionLauncher;
-    }
+    fun getPickMediaSelector(): OpenPickMediaSelector? = pickMediaSelector
 
-    public ActivityResultLauncher<MediaTypeEnum> getCameraLauncher() {
-        return cameraLauncher;
-    }
+    fun getMultiSelector(): OpenMultiSelector? = multiSelector
 
-    public ActivityResultLauncher<MediaTypeEnum> getShootLauncher() {
-        return shootLauncher;
-    }
-
-    public ActivityResultLauncher<PickVisualMediaRequest> getPickMuLtiImageSelectorLauncher() {
-        return pickMuLtiImageSelectorLauncher;
-    }
-
-    public ActivityResultLauncher<PickVisualMediaRequest> getPickImageSelectorLauncher() {
-        return pickImageSelectorLauncher;
-    }
-
-    public ActivityResultLauncher<PickVisualMediaRequest> getPickMuLtiVideoSelectorLauncher() {
-        return pickMuLtiVideoSelectorLauncher;
-    }
-
-    public ActivityResultLauncher<PickVisualMediaRequest> getPickVideoSelectorLauncher() {
-        return pickVideoSelectorLauncher;
-    }
-
-    public ActivityResultLauncher<PickVisualMediaRequest> getPickMuLtiMediaSelectorLauncher() {
-        return pickMuLtiMediaSelectorLauncher;
-    }
-
-    public ActivityResultLauncher<PickVisualMediaRequest> getPickMediaSelectorLauncher() {
-        return pickMediaSelectorLauncher;
-    }
-
-    public OpenPickMultipleMediaSelector getPickMuLtiImageAndViewSelector() {
-        return pickMuLtiImageAndViewSelector;
-    }
-
-    public OpenPickMultipleMediaSelector getPickMuLtiImageSelector() {
-        return pickMuLtiImageSelector;
-    }
-
-    public OpenPickMultipleMediaSelector getPickMuLtiVideoSelector() {
-        return pickMuLtiVideoSelector;
-    }
-
-    public OpenPickMediaSelector getPickMediaSelector() {
-        return pickMediaSelector;
-    }
-
-    public OpenMultiSelector getMultiSelector() {
-        return multiSelector;
-    }
-
-    public OpenSingleSelector getSingleSelector() {
-        return singleSelector;
-    }
+    fun getSingleSelector(): OpenSingleSelector? = singleSelector
 }
-

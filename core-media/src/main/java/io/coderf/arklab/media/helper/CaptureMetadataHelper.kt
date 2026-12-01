@@ -1,15 +1,13 @@
-package io.coderf.arklab.media.helper;
+package io.coderf.arklab.media.helper
 
-import android.Manifest;
-import android.content.Context;
-import android.content.pm.PackageManager;
-import android.location.Location;
-import android.location.LocationManager;
-import android.os.Build;
-
-import androidx.core.content.ContextCompat;
-
-import io.coderf.arklab.media.utils.ExifUtil;
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
+import android.os.Build
+import androidx.core.content.ContextCompat
+import io.coderf.arklab.media.utils.ExifUtil
 
 /**
  * 拍照瞬间采集设备姿态与位置（尽力而为，无权限或无传感器时不填充对应字段）。
@@ -17,80 +15,74 @@ import io.coderf.arklab.media.utils.ExifUtil;
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @updated 2026/12/1
  */
-public class CaptureMetadataHelper {
+class CaptureMetadataHelper(context: Context?) {
 
-    private final Context appContext;
-    private final DeviceOrientationHelper orientationHelper;
+    private val appContext: Context? = context?.applicationContext
+    private val orientationHelper: DeviceOrientationHelper = DeviceOrientationHelper(appContext)
 
-    public CaptureMetadataHelper(Context context) {
-        this.appContext = context.getApplicationContext();
-        this.orientationHelper = new DeviceOrientationHelper(appContext);
+    fun start() {
+        orientationHelper.start()
     }
 
-    public void start() {
-        orientationHelper.start();
-    }
-
-    public void stop() {
-        orientationHelper.stop();
+    fun stop() {
+        orientationHelper.stop()
     }
 
     /**
      * 在系统相机写完图片后调用，采集当前快照。
      */
-    public ExifUtil.CaptureMetadata snapshot() {
-        ExifUtil.CaptureMetadata metadata = new ExifUtil.CaptureMetadata();
-        DeviceOrientationHelper.OrientationData orientation = orientationHelper.getCurrentOrientation();
+    fun snapshot(): ExifUtil.CaptureMetadata {
+        val metadata = ExifUtil.CaptureMetadata()
+        val orientation = orientationHelper.getCurrentOrientation()
         if (orientation != null) {
-            metadata.pitch = orientation.pitch;
-            metadata.yaw = orientation.yaw;
-            metadata.roll = orientation.roll;
-            metadata.hasOrientation = true;
+            metadata.pitch = orientation.pitch
+            metadata.yaw = orientation.yaw
+            metadata.roll = orientation.roll
+            metadata.hasOrientation = true
         }
-        Location location = getLastKnownLocation();
+        val location = getLastKnownLocation()
         if (location != null) {
-            metadata.latitude = location.getLatitude();
-            metadata.longitude = location.getLongitude();
+            metadata.latitude = location.latitude
+            metadata.longitude = location.longitude
             if (location.hasAltitude()) {
-                metadata.height = location.getAltitude();
+                metadata.height = location.altitude
             }
-            metadata.hasLocation = true;
+            metadata.hasLocation = true
         }
-        return metadata;
+        return metadata
     }
 
-    private Location getLastKnownLocation() {
-        if (!hasLocationPermission()) {
-            return null;
+    private fun getLastKnownLocation(): Location? {
+        val context = appContext ?: return null
+        if (!hasLocationPermission(context)) {
+            return null
         }
         try {
-            LocationManager locationManager =
-                    (LocationManager) appContext.getSystemService(Context.LOCATION_SERVICE);
-            if (locationManager == null) {
-                return null;
-            }
-            Location best = null;
+            val locationManager =
+                context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+                    ?: return null
+            var best: Location? = null
             if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                best = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+                best = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
             }
             if (best == null && locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                best = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+                best = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
             }
             if (best == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                best = locationManager.getLastKnownLocation(LocationManager.FUSED_PROVIDER);
+                best = locationManager.getLastKnownLocation(LocationManager.FUSED_PROVIDER)
             }
-            return best;
-        } catch (SecurityException ignored) {
-            return null;
+            return best
+        } catch (_: SecurityException) {
+            return null
         }
     }
 
-    private boolean hasLocationPermission() {
-        return ContextCompat.checkSelfPermission(appContext, Manifest.permission.ACCESS_FINE_LOCATION)
-                == PackageManager.PERMISSION_GRANTED
-                || ContextCompat.checkSelfPermission(appContext, Manifest.permission.ACCESS_COARSE_LOCATION)
-                == PackageManager.PERMISSION_GRANTED;
+    private fun hasLocationPermission(context: Context): Boolean {
+        return ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
     }
 }

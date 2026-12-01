@@ -1,82 +1,67 @@
-package io.coderf.arklab.media.helper;
+package io.coderf.arklab.media.helper
 
-import android.app.Activity;
-import android.content.Context;
-import android.content.Intent;
-import android.net.Uri;
-
-import androidx.activity.result.contract.ActivityResultContract;
-import androidx.annotation.CallSuper;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-
-import java.util.ArrayList;
-import java.util.List;
-
-import io.coderf.arklab.media.bean.SelectorOptions;
-import io.coderf.arklab.media.enums.MediaTypeEnum;
-
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.result.contract.ActivityResultContract
+import io.coderf.arklab.media.bean.SelectorOptions
+import io.coderf.arklab.media.enums.MediaTypeEnum
 
 /**
- * OpenMultiSelector 类。
+ * 传统多选（GetMultipleContents / OPEN_DOCUMENT）合约。
  *
  * @author fz
  * @version 1.0
  * @since 1.0
  * @created 2025/8/7 9:13
+ * @updated 2026/12/1
  */
-public class OpenMultiSelector extends ActivityResultContract<SelectorOptions, List<Uri>> {
-    private SelectorOptions selectorOptions;
+class OpenMultiSelector : ActivityResultContract<SelectorOptions, List<Uri>>() {
 
-    public SelectorOptions getSelectorOptions() {
-        return selectorOptions;
+    private var selectorOptions: SelectorOptions? = null
+
+    fun getSelectorOptions(): SelectorOptions? = selectorOptions
+
+    fun getMediaType(): MediaTypeEnum? = selectorOptions?.mediaTypeEnum
+
+    override fun createIntent(context: Context, input: SelectorOptions): Intent {
+        selectorOptions = input
+        val types = input.type ?: emptyArray()
+        return Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .putExtra(Intent.EXTRA_MIME_TYPES, types)
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            .setType("*/*")
     }
 
-    public MediaTypeEnum getMediaType() {
-        return selectorOptions.getMediaTypeEnum();
-    }
+    override fun getSynchronousResult(
+        context: Context,
+        input: SelectorOptions,
+    ): SynchronousResult<List<Uri>>? = null
 
-    @NonNull
-    @CallSuper
-    @Override
-    public Intent createIntent(@NonNull Context context, SelectorOptions input) {
-        this.selectorOptions = input;
-        return new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .putExtra(Intent.EXTRA_MIME_TYPES, input.getType())
-                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                .setType("*/*");
-    }
-
-    @Nullable
-    @Override
-    public final ActivityResultContract.SynchronousResult<List<Uri>> getSynchronousResult(
-            @NonNull Context context,
-            SelectorOptions input
-    ) {
-        return null;
-    }
-
-    @Override
-    public final List<Uri> parseResult(int resultCode, @Nullable Intent intent) {
+    override fun parseResult(resultCode: Int, intent: Intent?): List<Uri> {
         if (resultCode == Activity.RESULT_OK && intent != null) {
-            return getClipDataUris(intent);
+            return getClipDataUris(intent)
         }
-        return new ArrayList<>();
+        return ArrayList()
     }
 
-    private List<Uri> getClipDataUris(Intent intent) {
-        List<Uri> uris = new ArrayList<>();
-        if (intent.getClipData() != null) {
-            for (int i = 0; i < intent.getClipData().getItemCount(); i++) {
-                Uri uri = intent.getClipData().getItemAt(i).getUri();
+    private fun getClipDataUris(intent: Intent): List<Uri> {
+        val uris = ArrayList<Uri>()
+        val clipData = intent.clipData
+        if (clipData != null) {
+            for (i in 0 until clipData.itemCount) {
+                val uri = clipData.getItemAt(i).uri
                 if (uri != null) {
-                    uris.add(uri);
+                    uris.add(uri)
                 }
             }
-        } else if (intent.getData() != null) {
-            uris.add(intent.getData());
+        } else {
+            val data = intent.data
+            if (data != null) {
+                uris.add(data)
+            }
         }
-        return uris;
+        return uris
     }
 }
-

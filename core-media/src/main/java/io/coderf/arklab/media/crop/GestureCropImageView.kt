@@ -1,20 +1,20 @@
-package io.coderf.arklab.media.crop;
+package io.coderf.arklab.media.crop
 
-import android.annotation.SuppressLint;
-import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.Matrix;
-import android.graphics.RectF;
-import android.util.AttributeSet;
-import android.view.GestureDetector;
-import android.view.HapticFeedbackConstants;
-import android.view.MotionEvent;
-import android.view.ScaleGestureDetector;
-import android.view.ViewConfiguration;
-
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import com.google.android.material.imageview.ShapeableImageView;
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.graphics.RectF
+import android.graphics.drawable.BitmapDrawable
+import android.util.AttributeSet
+import android.view.GestureDetector
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.ViewConfiguration
+import com.google.android.material.imageview.ShapeableImageView
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * 支持双指缩放、单指拖动的裁剪预览 ShapeableImageView。
@@ -25,440 +25,295 @@ import com.google.android.material.imageview.ShapeableImageView;
  * @version 1.0
  * @since 1.0
  * @created 2026/7/31 15:51
+ * @updated 2026/12/1
  */
-public class GestureCropImageView extends ShapeableImageView {
+open class GestureCropImageView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0,
+) : ShapeableImageView(context, attrs, defStyleAttr) {
 
-    /**
-     * 图片变换矩阵
-     */
-    private final Matrix imageMatrixInternal = new Matrix();
+    private val imageMatrixInternal = Matrix()
+    private val matrixValues = FloatArray(9)
+    private lateinit var scaleGestureDetector: ScaleGestureDetector
+    private lateinit var gestureDetector: GestureDetector
+    private var cropOverlayView: CropOverlayView? = null
+    private var lastX: Float = 0f
+    private var lastY: Float = 0f
+    private var isDragging: Boolean = false
+    private var downX: Float = 0f
+    private var downY: Float = 0f
+    private var movedBeforeLongPress: Boolean = false
+    private var touchSlop: Int = 0
+    private var minScale: Float = 1f
+    private var maxScale: Float = 5f
+    private var baseScale: Float = 1f
+    private var hasFittedOnce: Boolean = false
 
-    /**
-     * 源图矩阵值缓存
-     */
-    private final float[] matrixValues = new float[9];
-
-    /**
-     * 双指缩放检测
-     */
-    private ScaleGestureDetector scaleGestureDetector;
-
-    /**
-     * 长按检测（用于激活裁剪框边缘缩放）
-     */
-    private GestureDetector gestureDetector;
-
-    /**
-     * 关联的裁剪遮罩
-     */
-    @Nullable
-    private CropOverlayView cropOverlayView;
-
-    /**
-     * 上一次触摸 X
-     */
-    private float lastX;
-
-    /**
-     * 上一次触摸 Y
-     */
-    private float lastY;
-
-    /**
-     * 是否正在拖动图片
-     */
-    private boolean isDragging;
-
-    /**
-     * DOWN 时的坐标，用于长按后切换模式
-     */
-    private float downX;
-
-    /**
-     * DOWN 时的坐标
-     */
-    private float downY;
-
-    /**
-     * 手指按下后是否发生过明显移动（移动则取消长按缩放意图）
-     */
-    private boolean movedBeforeLongPress;
-
-    /**
-     * 系统触摸滑动阈值
-     */
-    private int touchSlop;
-
-    /**
-     * 最小缩放倍数
-     */
-    private float minScale = 1f;
-
-    /**
-     * 最大缩放倍数
-     */
-    private float maxScale = 5f;
-
-    /**
-     * 初始适配缩放值
-     */
-    private float baseScale = 1f;
-
-    /**
-     * 是否已完成首次居中适配，避免重复 reset 造成偏移
-     */
-    private boolean hasFittedOnce;
-
-    /**
-     * 构造
-     *
-     * @param context 上下文
-     */
-    public GestureCropImageView(Context context) {
-        super(context);
-        init(context);
+    init {
+        initGestures(context)
     }
 
-    /**
-     * 构造
-     *
-     * @param context 上下文
-     * @param attrs   属性
-     */
-    public GestureCropImageView(Context context, @Nullable AttributeSet attrs) {
-        super(context, attrs);
-        init(context);
+    private fun initGestures(context: Context) {
+        scaleType = ScaleType.MATRIX
+        isClickable = true
+        touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+        scaleGestureDetector = ScaleGestureDetector(context, ScaleListener())
+        gestureDetector = GestureDetector(
+            context,
+            object : GestureDetector.SimpleOnGestureListener() {
+                override fun onLongPress(e: MotionEvent) {
+                    tryEnterCropResize(e.x, e.y)
+                }
+            },
+        )
     }
 
-    /**
-     * 构造
-     *
-     * @param context      上下文
-     * @param attrs        属性
-     * @param defStyleAttr 默认样式
-     */
-    public GestureCropImageView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
-        super(context, attrs, defStyleAttr);
-        init(context);
+    fun setCropOverlayView(cropOverlayView: CropOverlayView?) {
+        this.cropOverlayView = cropOverlayView
+        hasFittedOnce = false
     }
 
-    /**
-     * 初始化手势
-     *
-     * @param context 上下文
-     */
-    private void init(Context context) {
-        setScaleType(ScaleType.MATRIX);
-        setClickable(true);
-        touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
-        scaleGestureDetector = new ScaleGestureDetector(context, new ScaleListener());
-        gestureDetector = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
-            @Override
-            public void onLongPress(@NonNull MotionEvent e) {
-                tryEnterCropResize(e.getX(), e.getY());
-            }
-        });
+    override fun setImageBitmap(bm: Bitmap?) {
+        super.setImageBitmap(bm)
+        hasFittedOnce = false
+        scheduleFitWhenReady()
     }
 
-    /**
-     * 绑定裁剪遮罩
-     *
-     * @param cropOverlayView 遮罩层
-     */
-    public void setCropOverlayView(@Nullable CropOverlayView cropOverlayView) {
-        this.cropOverlayView = cropOverlayView;
-        hasFittedOnce = false;
-    }
-
-    /**
-     * 设置源 Bitmap，布局就绪后居中适配
-     *
-     * @param bm 源图
-     */
-    @Override
-    public void setImageBitmap(Bitmap bm) {
-        super.setImageBitmap(bm);
-        hasFittedOnce = false;
-        scheduleFitWhenReady();
-    }
-
-    /**
-     * 布局与裁剪框都就绪后再做一次居中适配
-     */
-    public void scheduleFitWhenReady() {
-        post(() -> {
+    fun scheduleFitWhenReady() {
+        post {
             if (resetToFitCrop()) {
-                return;
+                return@post
             }
-            // 裁剪框可能尚未量完，再等一帧
-            post(this::resetToFitCrop);
-        });
+            post { resetToFitCrop() }
+        }
     }
 
-    /**
-     * 将图片按原比例适配预览区域：宽或高其一贴边，另一侧按比例显示（不双向拉满）。
-     *
-     * @return true 适配成功
-     */
-    public boolean resetToFitCrop() {
-        Bitmap bitmap = getBitmapSafe();
-        if (bitmap == null || cropOverlayView == null) {
-            return false;
+    fun resetToFitCrop(): Boolean {
+        val bitmap = getBitmapSafe() ?: return false
+        val overlay = cropOverlayView ?: return false
+        if (!overlay.isCropRectReady() || width == 0 || height == 0) {
+            return false
         }
-        if (!cropOverlayView.isCropRectReady() || getWidth() == 0 || getHeight() == 0) {
-            return false;
+        if (width != overlay.width || height != overlay.height) {
+            return false
         }
-        // 两边宽高需一致，避免坐标系偏差
-        if (getWidth() != cropOverlayView.getWidth() || getHeight() != cropOverlayView.getHeight()) {
-            return false;
-        }
-        RectF crop = cropOverlayView.getCropRect();
-        float fitX = getWidth() / (float) bitmap.getWidth();
-        float fitY = getHeight() / (float) bitmap.getHeight();
-        // 取较小值：保持原比例，宽或高任意一边充满即可
-        float fitScale = Math.min(fitX, fitY);
-        float coverCropX = crop.width() / (float) bitmap.getWidth();
-        float coverCropY = crop.height() / (float) bitmap.getHeight();
-        float coverCrop = Math.max(coverCropX, coverCropY);
-        // 默认按原比例 fit；仅当裁剪框超出当前显示图时才放大到刚好覆盖裁剪框
-        baseScale = Math.max(fitScale, coverCrop);
-        minScale = coverCrop;
-        maxScale = baseScale * 5f;
-        imageMatrixInternal.reset();
-        imageMatrixInternal.postScale(baseScale, baseScale);
-        float scaledW = bitmap.getWidth() * baseScale;
-        float scaledH = bitmap.getHeight() * baseScale;
-        float dx = getWidth() / 2f - scaledW / 2f;
-        float dy = getHeight() / 2f - scaledH / 2f;
-        imageMatrixInternal.postTranslate(dx, dy);
-        boundTranslation();
-        setImageMatrix(imageMatrixInternal);
-        hasFittedOnce = true;
-        return true;
+        val crop = overlay.getCropRect()
+        val fitX = width / bitmap.width.toFloat()
+        val fitY = height / bitmap.height.toFloat()
+        val fitScale = min(fitX, fitY)
+        val coverCropX = crop.width() / bitmap.width.toFloat()
+        val coverCropY = crop.height() / bitmap.height.toFloat()
+        val coverCrop = max(coverCropX, coverCropY)
+        baseScale = max(fitScale, coverCrop)
+        minScale = coverCrop
+        maxScale = baseScale * 5f
+        imageMatrixInternal.reset()
+        imageMatrixInternal.postScale(baseScale, baseScale)
+        val scaledW = bitmap.width * baseScale
+        val scaledH = bitmap.height * baseScale
+        val dx = width / 2f - scaledW / 2f
+        val dy = height / 2f - scaledH / 2f
+        imageMatrixInternal.postTranslate(dx, dy)
+        boundTranslation()
+        imageMatrix = imageMatrixInternal
+        hasFittedOnce = true
+        return true
     }
 
-    /**
-     * 裁剪框变化后，保证图片仍覆盖裁剪区域
-     */
-    public void ensureImageCoversCrop() {
+    fun ensureImageCoversCrop() {
         if (!hasFittedOnce) {
-            return;
+            return
         }
-        Bitmap bitmap = getBitmapSafe();
-        if (bitmap == null || cropOverlayView == null || !cropOverlayView.isCropRectReady()) {
-            return;
+        val bitmap = getBitmapSafe() ?: return
+        val overlay = cropOverlayView ?: return
+        if (!overlay.isCropRectReady()) {
+            return
         }
-        RectF crop = cropOverlayView.getCropRect();
-        float needScaleX = crop.width() / (float) bitmap.getWidth();
-        float needScaleY = crop.height() / (float) bitmap.getHeight();
-        float needScale = Math.max(needScaleX, needScaleY);
-        minScale = needScale;
-        maxScale = Math.max(needScale * 5f, maxScale);
-        float current = getCurrentScale();
+        val crop = overlay.getCropRect()
+        val needScaleX = crop.width() / bitmap.width.toFloat()
+        val needScaleY = crop.height() / bitmap.height.toFloat()
+        val needScale = max(needScaleX, needScaleY)
+        minScale = needScale
+        maxScale = max(needScale * 5f, maxScale)
+        val current = getCurrentScale()
         if (current < needScale && current > 0f) {
-            float factor = needScale / current;
-            imageMatrixInternal.postScale(factor, factor, crop.centerX(), crop.centerY());
+            val factor = needScale / current
+            imageMatrixInternal.postScale(factor, factor, crop.centerX(), crop.centerY())
         }
-        boundTranslation();
-        setImageMatrix(imageMatrixInternal);
+        boundTranslation()
+        imageMatrix = imageMatrixInternal
     }
 
-    /**
-     * 获取当前图片矩阵副本
-     *
-     * @return Matrix
-     */
-    @NonNull
-    public Matrix getCurrentImageMatrix() {
-        return new Matrix(imageMatrixInternal);
-    }
+    fun getCurrentImageMatrix(): Matrix = Matrix(imageMatrixInternal)
 
-    /**
-     * 长按边缘时尝试进入裁剪框缩放
-     *
-     * @param x 触摸 X
-     * @param y 触摸 Y
-     */
-    private void tryEnterCropResize(float x, float y) {
-        if (movedBeforeLongPress || cropOverlayView == null || !cropOverlayView.isCropFrameScalable()) {
-            return;
+    private fun tryEnterCropResize(x: Float, y: Float) {
+        if (movedBeforeLongPress) {
+            return
         }
-        int mode = cropOverlayView.hitEdgeMode(x, y);
+        val overlay = cropOverlayView ?: return
+        if (!overlay.isCropFrameScalable()) {
+            return
+        }
+        val mode = overlay.hitEdgeMode(x, y)
         if (mode == CropOverlayView.TOUCH_NONE) {
-            return;
+            return
         }
-        if (cropOverlayView.beginResize(mode)) {
-            isDragging = false;
-            lastX = x;
-            lastY = y;
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        if (overlay.beginResize(mode)) {
+            isDragging = false
+            lastX = x
+            lastY = y
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         }
     }
 
-    /**
-     * 安全获取 Drawable Bitmap
-     *
-     * @return Bitmap 或 null
-     */
-    @Nullable
-    private Bitmap getBitmapSafe() {
-        if (getDrawable() == null) {
-            return null;
+    private fun getBitmapSafe(): Bitmap? {
+        val drawable = drawable ?: return null
+        if (drawable is BitmapDrawable) {
+            return drawable.bitmap
         }
-        if (getDrawable() instanceof android.graphics.drawable.BitmapDrawable) {
-            return ((android.graphics.drawable.BitmapDrawable) getDrawable()).getBitmap();
-        }
-        return null;
+        return null
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    @Override
-    public boolean onTouchEvent(MotionEvent event) {
-        // 遮罩在上层且不消费事件时，事件会落到本控件；统一处理图片手势与长按缩放
-        gestureDetector.onTouchEvent(event);
-        boolean resizing = cropOverlayView != null && cropOverlayView.isResizing();
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        gestureDetector.onTouchEvent(event)
+        val overlay = cropOverlayView
+        val resizing = overlay?.isResizing() == true
         if (!resizing) {
-            scaleGestureDetector.onTouchEvent(event);
+            scaleGestureDetector.onTouchEvent(event)
         }
 
-        switch (event.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                downX = event.getX();
-                downY = event.getY();
-                lastX = downX;
-                lastY = downY;
-                movedBeforeLongPress = false;
-                isDragging = true;
-                break;
-            case MotionEvent.ACTION_POINTER_DOWN:
-                // 双指开始时若在缩放裁剪框，先退出
-                if (cropOverlayView != null && cropOverlayView.isResizing()) {
-                    cropOverlayView.endResize();
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                lastX = downX
+                lastY = downY
+                movedBeforeLongPress = false
+                isDragging = true
+            }
+
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (overlay?.isResizing() == true) {
+                    overlay.endResize()
                 }
-                isDragging = false;
-                break;
-            case MotionEvent.ACTION_MOVE:
-                float x = event.getX();
-                float y = event.getY();
+                isDragging = false
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                val x = event.x
+                val y = event.y
                 if (!movedBeforeLongPress) {
-                    float slopX = x - downX;
-                    float slopY = y - downY;
+                    val slopX = x - downX
+                    val slopY = y - downY
                     if (slopX * slopX + slopY * slopY > touchSlop * touchSlop) {
-                        movedBeforeLongPress = true;
+                        movedBeforeLongPress = true
                     }
                 }
-                if (cropOverlayView != null && cropOverlayView.isResizing()) {
-                    float dx = x - lastX;
-                    float dy = y - lastY;
-                    cropOverlayView.applyResizeDelta(dx, dy);
-                    ensureImageCoversCrop();
-                    lastX = x;
-                    lastY = y;
-                } else if (isDragging && !scaleGestureDetector.isInProgress() && event.getPointerCount() == 1) {
-                    float dx = x - lastX;
-                    float dy = y - lastY;
-                    imageMatrixInternal.postTranslate(dx, dy);
-                    boundTranslation();
-                    setImageMatrix(imageMatrixInternal);
-                    lastX = x;
-                    lastY = y;
+                if (overlay?.isResizing() == true) {
+                    val dx = x - lastX
+                    val dy = y - lastY
+                    overlay.applyResizeDelta(dx, dy)
+                    ensureImageCoversCrop()
+                    lastX = x
+                    lastY = y
+                } else if (isDragging && !scaleGestureDetector.isInProgress && event.pointerCount == 1) {
+                    val dx = x - lastX
+                    val dy = y - lastY
+                    imageMatrixInternal.postTranslate(dx, dy)
+                    boundTranslation()
+                    imageMatrix = imageMatrixInternal
+                    lastX = x
+                    lastY = y
                 }
-                break;
-            case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL:
-                if (cropOverlayView != null && cropOverlayView.isResizing()) {
-                    cropOverlayView.endResize();
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (overlay?.isResizing() == true) {
+                    overlay.endResize()
                 }
-                isDragging = false;
-                movedBeforeLongPress = false;
-                break;
-            default:
-                break;
+                isDragging = false
+                movedBeforeLongPress = false
+            }
         }
-        return true;
+        return true
     }
 
-    /**
-     * 限制平移，保证图片始终覆盖裁剪框
-     */
-    private void boundTranslation() {
-        Bitmap bitmap = getBitmapSafe();
-        if (bitmap == null || cropOverlayView == null || !cropOverlayView.isCropRectReady()) {
-            return;
+    private fun boundTranslation() {
+        val bitmap = getBitmapSafe() ?: return
+        val overlay = cropOverlayView ?: return
+        if (!overlay.isCropRectReady()) {
+            return
         }
-        RectF crop = cropOverlayView.getCropRect();
-        RectF imageRect = new RectF(0, 0, bitmap.getWidth(), bitmap.getHeight());
-        imageMatrixInternal.mapRect(imageRect);
+        val crop = overlay.getCropRect()
+        val imageRect = RectF(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat())
+        imageMatrixInternal.mapRect(imageRect)
 
-        float dx = 0f;
-        float dy = 0f;
+        var dx = 0f
+        var dy = 0f
         if (imageRect.width() + 0.5f >= crop.width()) {
             if (imageRect.left > crop.left) {
-                dx = crop.left - imageRect.left;
+                dx = crop.left - imageRect.left
             } else if (imageRect.right < crop.right) {
-                dx = crop.right - imageRect.right;
+                dx = crop.right - imageRect.right
             }
         } else {
-            dx = crop.centerX() - imageRect.centerX();
+            dx = crop.centerX() - imageRect.centerX()
         }
         if (imageRect.height() + 0.5f >= crop.height()) {
             if (imageRect.top > crop.top) {
-                dy = crop.top - imageRect.top;
+                dy = crop.top - imageRect.top
             } else if (imageRect.bottom < crop.bottom) {
-                dy = crop.bottom - imageRect.bottom;
+                dy = crop.bottom - imageRect.bottom
             }
         } else {
-            dy = crop.centerY() - imageRect.centerY();
+            dy = crop.centerY() - imageRect.centerY()
         }
         if (dx != 0f || dy != 0f) {
-            imageMatrixInternal.postTranslate(dx, dy);
+            imageMatrixInternal.postTranslate(dx, dy)
         }
     }
 
-    /**
-     * 获取当前缩放值（MSCALE_X）
-     *
-     * @return 缩放值
-     */
-    private float getCurrentScale() {
-        imageMatrixInternal.getValues(matrixValues);
-        return matrixValues[Matrix.MSCALE_X];
+    private fun getCurrentScale(): Float {
+        imageMatrixInternal.getValues(matrixValues)
+        return matrixValues[Matrix.MSCALE_X]
     }
 
-    /**
-     * 双指缩放监听
-     */
-    private class ScaleListener extends ScaleGestureDetector.SimpleOnScaleGestureListener {
-        @Override
-        public boolean onScale(@NonNull ScaleGestureDetector detector) {
-            if (cropOverlayView != null && cropOverlayView.isResizing()) {
-                return false;
+    private inner class ScaleListener : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScale(detector: ScaleGestureDetector): Boolean {
+            val overlay = cropOverlayView
+            if (overlay?.isResizing() == true) {
+                return false
             }
-            float scaleFactor = detector.getScaleFactor();
-            float current = getCurrentScale();
+            var scaleFactor = detector.scaleFactor
+            val current = getCurrentScale()
             if (current <= 0f) {
-                return false;
+                return false
             }
-            float target = current * scaleFactor;
+            val target = current * scaleFactor
             if (target < minScale) {
-                scaleFactor = minScale / current;
+                scaleFactor = minScale / current
             } else if (target > maxScale) {
-                scaleFactor = maxScale / current;
+                scaleFactor = maxScale / current
             }
-            imageMatrixInternal.postScale(scaleFactor, scaleFactor, detector.getFocusX(), detector.getFocusY());
-            boundTranslation();
-            setImageMatrix(imageMatrixInternal);
-            return true;
+            imageMatrixInternal.postScale(
+                scaleFactor,
+                scaleFactor,
+                detector.focusX,
+                detector.focusY,
+            )
+            boundTranslation()
+            imageMatrix = imageMatrixInternal
+            return true
         }
     }
 
-    @Override
-    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        super.onSizeChanged(w, h, oldw, oldh);
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
         if (w > 0 && h > 0 && (w != oldw || h != oldh)) {
-            hasFittedOnce = false;
-            scheduleFitWhenReady();
+            hasFittedOnce = false
+            scheduleFitWhenReady()
         }
     }
 }
-

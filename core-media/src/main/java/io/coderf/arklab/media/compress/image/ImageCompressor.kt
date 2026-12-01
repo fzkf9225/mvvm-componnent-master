@@ -496,7 +496,7 @@ class ImageCompressor(
      */
     private fun buildOutputFile(format: ImageOutputFormat): File {
         /** 输出目录 */
-        val dir = mediaBuilder.imageOutPutPath
+        val dir = mediaBuilder.getImageOutPutPath()
         /** 不含扩展名的基础文件名 */
         val base = MediaUtil.getNoRepeatFileName(dir, "IMG_", format.fileExtension)
         return File(dir, base + format.fileExtension)

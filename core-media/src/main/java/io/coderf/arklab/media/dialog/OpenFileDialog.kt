@@ -1,13 +1,9 @@
-package io.coderf.arklab.media.dialog;
+package io.coderf.arklab.media.dialog
 
-import android.content.Context;
-import android.text.TextUtils;
-
-import androidx.annotation.NonNull;
-
-import io.coderf.arklab.media.R;
-import io.coderf.arklab.media.databinding.ChooseFileDialogBinding;
-
+import android.content.Context
+import android.text.TextUtils
+import io.coderf.arklab.media.R
+import io.coderf.arklab.media.databinding.ChooseFileDialogBinding
 
 /**
  * 选择照片和拍照弹框
@@ -16,85 +12,80 @@ import io.coderf.arklab.media.databinding.ChooseFileDialogBinding;
  * @version 1.1
  * @since 1.0
  * @created 2018/3/29
- * @updated 2026/9/23
+ * @updated 2026/12/1
  */
-public class OpenFileDialog extends MediaBaseDialog {
-    private OnOpenFileClickListener openFileClickListener;
-    private String buttonMessage;
-    /**
-     * 只显示文件
-     */
-    public final static int FILE = 1;
-    /**
-     * 只显示音频
-     */
-    public final static int AUDIO = 2;
+class OpenFileDialog : MediaBaseDialog {
 
-    private int chooseType = FILE;
+    private var openFileClickListener: OnOpenFileClickListener? = null
+    private var buttonMessage: String? = null
 
-    public OpenFileDialog(@NonNull Context context) {
-        super(context, R.style.media_action_sheet_dialog_style);
+    private var chooseType: Int = FILE
+
+    constructor(context: Context) : super(context, R.style.media_action_sheet_dialog_style)
+
+    constructor(context: Context, themeResId: Int) : super(context, themeResId)
+
+    fun setButtonMessage(buttonMessage: String?): OpenFileDialog {
+        this.buttonMessage = buttonMessage
+        return this
     }
 
-    public OpenFileDialog(@NonNull Context context, int themeResId) {
-        super(context, themeResId);
+    fun setChooseType(chooseType: Int): OpenFileDialog {
+        this.chooseType = chooseType
+        return this
     }
 
-    public OpenFileDialog setButtonMessage(String buttonMessage) {
-        this.buttonMessage = buttonMessage;
-        return this;
+    fun builder(): OpenFileDialog {
+        initView()
+        return this
     }
 
-    public OpenFileDialog setChooseType(int chooseType) {
-        this.chooseType = chooseType;
-        return this;
-    }
+    private var binding: ChooseFileDialogBinding? = null
 
-    public OpenFileDialog builder() {
-        initView();
-        return this;
-    }
+    fun getBinding(): ChooseFileDialogBinding? = binding
 
-    private ChooseFileDialogBinding binding;
-
-    public ChooseFileDialogBinding getBinding() {
-        return binding;
-    }
-
-    private void initView() {
-        binding = inflateWithHostAdapt(
-                () -> ChooseFileDialogBinding.inflate(layoutInflater, null, false));
+    private fun initView() {
+        val viewBinding = inflateWithHostAdapt {
+            ChooseFileDialogBinding.inflate(layoutInflater, null, false)
+        }
+        binding = viewBinding
         if (chooseType == AUDIO) {
-            if (!TextUtils.isEmpty(buttonMessage)) {
-                binding.chooseFile.setText(buttonMessage);
+            viewBinding.chooseFile.text = if (!TextUtils.isEmpty(buttonMessage)) {
+                buttonMessage
             } else {
-                binding.chooseFile.setText(getContext().getResources().getString(R.string.media_audio));
+                context.resources.getString(R.string.media_audio)
             }
         } else if (chooseType == FILE) {
-            if (!TextUtils.isEmpty(buttonMessage)) {
-                binding.chooseFile.setText(buttonMessage);
+            viewBinding.chooseFile.text = if (!TextUtils.isEmpty(buttonMessage)) {
+                buttonMessage
             } else {
-                binding.chooseFile.setText(getContext().getResources().getString(R.string.media_file));
+                context.resources.getString(R.string.media_file)
             }
         }
-        binding.chooseFile.setOnClickListener(v -> dismissAfterUserAction(() -> {
-            if (openFileClickListener != null) {
-                openFileClickListener.fileClick(chooseType);
-            }
-        }));
-        binding.chooseFileCancel.setOnClickListener(v -> dismiss());
-        setContentView(binding.getRoot());
-        applyBottomWindowLayout();
+        viewBinding.chooseFile.setOnClickListener {
+            dismissAfterUserAction(Runnable {
+                openFileClickListener?.fileClick(chooseType)
+            })
+        }
+        viewBinding.chooseFileCancel.setOnClickListener { dismiss() }
+        setContentView(viewBinding.root)
+        applyBottomWindowLayout()
     }
 
-
-    public OpenFileDialog setOnOpenFileClickListener(OnOpenFileClickListener onOpenFileClickListener) {
-        this.openFileClickListener = onOpenFileClickListener;
-        return this;
+    fun setOnOpenFileClickListener(onOpenFileClickListener: OnOpenFileClickListener?): OpenFileDialog {
+        openFileClickListener = onOpenFileClickListener
+        return this
     }
 
-    public interface OnOpenFileClickListener {
-        void fileClick(int chooseType);
+    interface OnOpenFileClickListener {
+        fun fileClick(chooseType: Int)
     }
 
+    companion object {
+        /** 只显示文件 */
+        const val FILE = 1
+
+        /** 只显示音频 */
+        const val AUDIO = 2
+    }
 }

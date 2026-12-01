@@ -1,6 +1,6 @@
-package io.coderf.arklab.media.listener;
+package io.coderf.arklab.media.listener
 
-import android.app.Dialog;
+import android.app.Dialog
 
 /**
  * 监听事件
@@ -9,8 +9,8 @@ import android.app.Dialog;
  * @version 1.0
  * @since 1.0
  * @created 2024/10/31
+ * @updated 2026/12/1
  */
-
-public interface OnDialogInterfaceClickListener {
-    void onDialogClick(Dialog dialog);
+fun interface OnDialogInterfaceClickListener {
+    fun onDialogClick(dialog: Dialog?)
 }

@@ -1,99 +1,91 @@
-package io.coderf.arklab.media.helper;
+package io.coderf.arklab.media.helper
 
-import android.content.ContentValues;
-import android.content.Context;
-import android.content.Intent;
-import android.net.Uri;
-import android.os.Build;
-import android.os.Environment;
-import android.provider.MediaStore;
-import android.text.TextUtils;
-
-import androidx.activity.result.contract.ActivityResultContract;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-
-import java.io.File;
-
-import io.coderf.arklab.media.MediaBuilder;
-import io.coderf.arklab.media.MediaHelper;
-import io.coderf.arklab.media.enums.MediaTypeEnum;
-import io.coderf.arklab.media.utils.LogUtil;
-import io.coderf.arklab.media.utils.MediaUtil;
-
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.text.TextUtils
+import androidx.activity.result.contract.ActivityResultContract
+import io.coderf.arklab.media.MediaBuilder
+import io.coderf.arklab.media.MediaHelper
+import io.coderf.arklab.media.enums.MediaTypeEnum
+import io.coderf.arklab.media.utils.LogUtil
+import io.coderf.arklab.media.utils.MediaUtil
+import java.io.File
 
 /**
- * TakeCameraUri 类。
+ * 系统相机拍照 ActivityResult 合约。
  *
  * @author fz
  * @version 1.0
  * @since 1.0
  * @created 2023/4/25 17:23
+ * @updated 2026/12/1
  */
-public class TakeCameraUri extends ActivityResultContract<MediaTypeEnum, Uri> {
-    /**
-     * 拍照返回的uri
-     */
-    private Uri uri;
-    private final MediaBuilder mediaBuilder;
+class TakeCameraUri(
+    private val mediaBuilder: MediaBuilder,
+) : ActivityResultContract<MediaTypeEnum, Uri>() {
 
-    private MediaTypeEnum mediaTypeEnum;
+    private var uri: Uri? = null
+    private var mediaTypeEnum: MediaTypeEnum? = null
 
-    public TakeCameraUri(MediaBuilder mediaBuilder) {
-        this.mediaBuilder = mediaBuilder;
-    }
+    fun getMediaType(): MediaTypeEnum? = mediaTypeEnum
 
-    public MediaTypeEnum getMediaType() {
-        return mediaTypeEnum;
-    }
-
-    @NonNull
-    @Override
-    public Intent createIntent(@NonNull Context context, MediaTypeEnum input) {
-        this.mediaTypeEnum = input;
-        String mimeType = mediaBuilder.getCaptureImageMimeType();
-        String fileName = mediaBuilder.buildCaptureImageFileName();
+    override fun createIntent(context: Context, input: MediaTypeEnum): Intent {
+        mediaTypeEnum = input
+        val mimeType = mediaBuilder.getCaptureImageMimeType()
+        val fileName = mediaBuilder.buildCaptureImageFileName()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            //如果保存到公共目录
             if (mediaBuilder.isSavePublicPath()) {
-                ContentValues values = new ContentValues();
-                values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
-                values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
-                //如果没有设置子目录的话，则默认取包名
+                val values = ContentValues()
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
                 if (TextUtils.isEmpty(mediaBuilder.getImageSubPath())) {
-                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + File.separator + MediaUtil.getDefaultBasePath(context) + File.separator + "image");
+                    values.put(
+                        MediaStore.MediaColumns.RELATIVE_PATH,
+                        Environment.DIRECTORY_PICTURES + File.separator +
+                                MediaUtil.getDefaultBasePath(context) + File.separator + "image",
+                    )
                 } else {
-                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + File.separator +
-                            mediaBuilder.getImageSubPath());
+                    values.put(
+                        MediaStore.MediaColumns.RELATIVE_PATH,
+                        Environment.DIRECTORY_PICTURES + File.separator + mediaBuilder.getImageSubPath(),
+                    )
                 }
-                uri = context.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                uri = context.contentResolver.insert(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    values
+                )
             } else {
-                File file = new File(mediaBuilder.getImageOutPutPath()+File.separator + fileName);
-                if(file.getParentFile() != null && !file.getParentFile().exists()){
-                    boolean isCreated = file.getParentFile().mkdirs();
+                val file = File(mediaBuilder.getImageOutPutPath() + File.separator + fileName)
+                val parent = file.parentFile
+                if (parent != null && !parent.exists()) {
+                    parent.mkdirs()
                 }
-                uri = mediaBuilder.fileProviderUri(file);
+                uri = mediaBuilder.fileProviderUri(file)
             }
         } else {
-            File file = new File(mediaBuilder.getImageOutPutPath()+File.separator + fileName);
-            if(file.getParentFile() != null && !file.getParentFile().exists()){
-                boolean isCreated = file.getParentFile().mkdirs();
+            val file = File(mediaBuilder.getImageOutPutPath() + File.separator + fileName)
+            val parent = file.parentFile
+            if (parent != null && !parent.exists()) {
+                parent.mkdirs()
             }
-            uri = mediaBuilder.fileProviderUri(file);
+            uri = mediaBuilder.fileProviderUri(file)
         }
-        return new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, uri);
+        val outputUri = uri
+        return Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+            if (outputUri != null) {
+                putExtra(MediaStore.EXTRA_OUTPUT, outputUri)
+            }
+        }
     }
 
-    /**
-     * 下面注释代码是正常的，但是由于视频录像的时候返回的resultCode有问题，这里虽然没有问题，但是担心兼容性不好，索性就不判断了
-     */
-    @Override
-    public Uri parseResult(int resultCode, @Nullable Intent intent) {
-        LogUtil.logger(MediaHelper.TAG, "拍照回调resultCode：" + resultCode);
-//        if (resultCode == Activity.RESULT_OK) {
-//            return uri;
-//        }
-        return uri;
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri {
+        LogUtil.logger(MediaHelper.TAG, "拍照回调resultCode：$resultCode")
+        val outputUri = uri
+        return outputUri ?: Uri.EMPTY
     }
-
 }

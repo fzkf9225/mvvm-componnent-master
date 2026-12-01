@@ -327,7 +327,7 @@ class VideoCompressor(
                         mainHandler.postDelayed(this, PROGRESS_POLL_MS)
                     }
                 }
-                mainHandler.post(progressPollRunnable!!)
+                progressPollRunnable?.let { mainHandler.post(it) }
             }
         }
     }

@@ -62,13 +62,13 @@ class CompressScheduler(
 
     /** 图片压缩实现 */
     private val imageCompressor = ImageCompressor(
-        mediaHelper.mediaBuilder.context,
+        mediaHelper.mediaBuilder.getContext(),
         mediaHelper.mediaBuilder,
     )
 
     /** 视频压缩实现（Media3 Transformer） */
     private val videoCompressor = VideoCompressor(
-        mediaHelper.mediaBuilder.context,
+        mediaHelper.mediaBuilder.getContext(),
         mediaHelper.mediaBuilder,
     )
 
@@ -135,9 +135,9 @@ class CompressScheduler(
      * @param resId Loading 文案字符串资源
      */
     private fun showLoading(resId: Int) {
-        if (mediaHelper.mediaBuilder.isShowLoading) {
+        if (mediaHelper.mediaBuilder.isShowLoading()) {
             mediaHelper.uiController.showLoading(
-                mediaHelper.mediaBuilder.context.getString(resId),
+                mediaHelper.mediaBuilder.getContext().getString(resId),
             )
         }
     }
@@ -149,7 +149,7 @@ class CompressScheduler(
      */
     override fun handleMessage(msg: Message) {
         super.handleMessage(msg)
-        if (mediaHelper.isReleased) {
+        if (mediaHelper.isReleased()) {
             return
         }
         try {
@@ -194,7 +194,7 @@ class CompressScheduler(
             Mode.VIDEO -> compressVideo(uri, index)
             Mode.MIXED -> {
                 when (
-                    MediaTypeEnum.getMediaType(mediaHelper.mediaBuilder.context, uri)
+                    MediaTypeEnum.getMediaType(mediaHelper.mediaBuilder.getContext(), uri)
                 ) {
                     MediaTypeEnum.IMAGE -> compressImage(uri, index)
                     MediaTypeEnum.VIDEO -> compressVideo(uri, index)
@@ -214,9 +214,9 @@ class CompressScheduler(
     private fun compressImage(uri: Uri, index: Int) {
         /** 本批次总数，用于 Loading 进度文案 */
         val total = srcUriList.size
-        if (mediaHelper.mediaBuilder.isShowLoading) {
+        if (mediaHelper.mediaBuilder.isShowLoading()) {
             mediaHelper.uiController.refreshLoading(
-                mediaHelper.mediaBuilder.context.getString(
+                mediaHelper.mediaBuilder.getContext().getString(
                     R.string.media_compressing_progress,
                     index + 1,
                     total,
@@ -226,11 +226,11 @@ class CompressScheduler(
         /** 本条实际使用的图片参数 */
         val options = imageOptions ?: mediaHelper.mediaBuilder.resolvedImageCompressOptions()
         imageCompressor.compress(uri, options) { item ->
-            if (mediaHelper.isReleased) return@compress
+            if (mediaHelper.isReleased()) return@compress
             if (item.errorMessage != null && !item.skipped) {
                 failToast(
                     item.errorMessage.takeIf { !TextUtils.isEmpty(it) }
-                        ?: mediaHelper.mediaBuilder.context.getString(R.string.media_image_compress_error),
+                        ?: mediaHelper.mediaBuilder.getContext().getString(R.string.media_image_compress_error),
                 )
                 return@compress
             }
@@ -253,10 +253,10 @@ class CompressScheduler(
             sourceUri = uri,
             options = options,
             onProgress = { percent ->
-                if (mediaHelper.isReleased) return@compress
-                if (!mediaHelper.mediaBuilder.isShowLoading) return@compress
+                if (mediaHelper.isReleased()) return@compress
+                if (!mediaHelper.mediaBuilder.isShowLoading()) return@compress
                 mediaHelper.uiController.refreshLoading(
-                    mediaHelper.mediaBuilder.context.getString(
+                    mediaHelper.mediaBuilder.getContext().getString(
                         R.string.media_compressing_progress_percent,
                         index + 1,
                         total,
@@ -265,11 +265,11 @@ class CompressScheduler(
                 )
             },
             onComplete = { item ->
-                if (mediaHelper.isReleased) return@compress
+                if (mediaHelper.isReleased()) return@compress
                 if (item.errorMessage != null && !item.skipped) {
                     failToast(
                         item.errorMessage.takeIf { !TextUtils.isEmpty(it) }
-                            ?: mediaHelper.mediaBuilder.context.getString(R.string.media_video_compress_error),
+                            ?: mediaHelper.mediaBuilder.getContext().getString(R.string.media_video_compress_error),
                     )
                     return@compress
                 }
@@ -287,9 +287,9 @@ class CompressScheduler(
             Mode.MIXED -> R.string.media_processing_complete
         }
         mediaHelper.uiController.showToast(
-            mediaHelper.mediaBuilder.context.getString(toastRes),
+            mediaHelper.mediaBuilder.getContext().getString(toastRes),
         )
-        if (mediaHelper.mediaBuilder.isShowLoading) {
+        if (mediaHelper.mediaBuilder.isShowLoading()) {
             mediaHelper.uiController.hideLoading()
         }
         /** 结果 MediaBean 的媒体类型 */
@@ -308,7 +308,7 @@ class CompressScheduler(
      */
     private fun failToast(message: String) {
         mediaHelper.uiController.showToast(message)
-        if (mediaHelper.mediaBuilder.isShowLoading) {
+        if (mediaHelper.mediaBuilder.isShowLoading()) {
             mediaHelper.uiController.hideLoading()
         }
     }
@@ -318,7 +318,7 @@ class CompressScheduler(
      * @see failToast
      */
     private fun failToast(resId: Int) {
-        failToast(mediaHelper.mediaBuilder.context.getString(resId))
+        failToast(mediaHelper.mediaBuilder.getContext().getString(resId))
     }
 
     /**
@@ -332,7 +332,7 @@ class CompressScheduler(
         val sourceUri = srcUriList[sourceIndex]
         /** 是否成功写入了可写元数据 */
         val copied = ExifUtil.copyCaptureMetadataIfPresent(
-            mediaHelper.mediaBuilder.context,
+            mediaHelper.mediaBuilder.getContext(),
             sourceUri,
             outputUri,
         )

@@ -2,12 +2,12 @@
 
 可选媒体能力库：选图 / 拍照 / 录像 / 压缩 / 水印 / 裁剪等（`MediaHelper` / `MediaBuilder` …）。
 
-| 项 | 值 |
-|----|-----|
-| 当前版本 | **4.0.0** |
-| Maven | `io.coderf.arklab.media:media:4.0.0` |
-| namespace | `io.coderf.arklab.media` |
-| Gradle 模块 | `:core-media`（原 `:commonmedia`） |
+| 项 | 值                                    |
+|----|--------------------------------------|
+| 当前版本 | **4.1.0**                            |
+| Maven | `io.coderf.arklab.media:media:4.1.0` |
+| namespace | `io.coderf.arklab.media`             |
+| Gradle 模块 | `:core-media`（原 `:commonmedia`）      |
 
 > **模块重命名**：工程模块由 `commonmedia` 改为 `core-media`；**包名与 Maven 坐标不变**（`io.coderf.arklab.media:media`）。依赖请写 `project(':core-media')` 或上述 Maven 坐标。
 
@@ -122,6 +122,9 @@ mediaGateway.compressVideos(uris, GatewayVideoCompressOptions.LowFast) { out -> 
 ---
 
 ## 版本变更
+### 4.1.0 — 2026-12-01
+
+- 全面Kotlin化，并收拢`MediaLifecycleObserver`等类行为
 
 ### 4.0.0 — 2026-11-26
 

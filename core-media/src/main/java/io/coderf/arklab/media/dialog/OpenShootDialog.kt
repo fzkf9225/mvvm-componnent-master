@@ -1,14 +1,10 @@
-package io.coderf.arklab.media.dialog;
+package io.coderf.arklab.media.dialog
 
-import android.content.Context;
-import android.view.View;
-import android.widget.Toast;
-
-import androidx.annotation.NonNull;
-
-import io.coderf.arklab.media.R;
-import io.coderf.arklab.media.databinding.ShootDialogBinding;
-
+import android.content.Context
+import android.view.View
+import android.widget.Toast
+import io.coderf.arklab.media.R
+import io.coderf.arklab.media.databinding.ShootDialogBinding
 
 /**
  * 相册——拍摄dialog
@@ -17,108 +13,105 @@ import io.coderf.arklab.media.databinding.ShootDialogBinding;
  * @version 1.1
  * @since 1.0
  * @created 2024/10/31
- * @updated 2026/9/23
+ * @updated 2026/12/1
  */
+class OpenShootDialog : MediaBaseDialog, View.OnClickListener {
 
-public class OpenShootDialog extends MediaBaseDialog implements View.OnClickListener {
-    private OnOpenVideoClickListener onOpenVideoClickListener;
-    /**
-     * 只显示拍照
-     */
-    public final static int CAMERA = 1;
-    /**
-     * 只显示相册
-     */
-    public final static int ALBUM = 2;
-    /**
-     * 相册和拍照都显示
-     */
-    public final static int CAMERA_ALBUM = 3;
+    private var onOpenVideoClickListener: OnOpenVideoClickListener? = null
 
-    private int mediaType = CAMERA_ALBUM;
+    private var mediaType: Int = CAMERA_ALBUM
 
-    public OpenShootDialog(@NonNull Context context) {
-        super(context, R.style.media_action_sheet_dialog_style);
+    constructor(context: Context) : super(context, R.style.media_action_sheet_dialog_style)
+
+    constructor(context: Context, themeResId: Int) : super(context, themeResId)
+
+    fun setMediaType(mediaType: Int): OpenShootDialog {
+        this.mediaType = mediaType
+        return this
     }
 
-    public OpenShootDialog(@NonNull Context context, int themeResId) {
-        super(context, themeResId);
+    fun builder(): OpenShootDialog {
+        initView()
+        return this
     }
 
-    public OpenShootDialog setMediaType(int mediaType) {
-        this.mediaType = mediaType;
-        return this;
-    }
+    private var binding: ShootDialogBinding? = null
 
-    public OpenShootDialog builder() {
-        initView();
-        return this;
-    }
+    fun getBinding(): ShootDialogBinding? = binding
 
-    private ShootDialogBinding binding;
-
-    public ShootDialogBinding getBinding() {
-        return binding;
-    }
-
-    /**
-     * 初始化控件
-     */
-    private void initView() {
-        binding = inflateWithHostAdapt(
-                () -> ShootDialogBinding.inflate(layoutInflater, null, false));
-        if (mediaType == CAMERA) {
-            binding.choosePhoto.setVisibility(View.GONE);
-            binding.vLine.setVisibility(View.GONE);
-        } else if (mediaType == ALBUM) {
-            binding.buttonShoot.setVisibility(View.GONE);
-            binding.vLine.setVisibility(View.GONE);
+    private fun initView() {
+        val viewBinding = inflateWithHostAdapt {
+            ShootDialogBinding.inflate(layoutInflater, null, false)
         }
-        binding.buttonCancel.setOnClickListener(v -> dismiss());
-        binding.choosePhoto.setOnClickListener(this);
-        binding.buttonShoot.setOnClickListener(this);
-        setContentView(binding.getRoot());
-        applyBottomWindowLayout();
+        binding = viewBinding
+        when (mediaType) {
+            CAMERA -> {
+                viewBinding.choosePhoto.visibility = View.GONE
+                viewBinding.vLine.visibility = View.GONE
+            }
+            ALBUM -> {
+                viewBinding.buttonShoot.visibility = View.GONE
+                viewBinding.vLine.visibility = View.GONE
+            }
+        }
+        viewBinding.buttonCancel.setOnClickListener { dismiss() }
+        viewBinding.choosePhoto.setOnClickListener(this)
+        viewBinding.buttonShoot.setOnClickListener(this)
+        setContentView(viewBinding.root)
+        applyBottomWindowLayout()
     }
 
-    @Override
-    public void onClick(View v) {
-        int id = v.getId();
-        if (id == R.id.choosePhoto) {
-            if (mediaType == CAMERA) {
-                Toast.makeText(getContext(), getContext().getString(R.string.media_album_not_supported), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            dismissAfterUserAction(() -> {
-                if (onOpenVideoClickListener != null) {
-                    onOpenVideoClickListener.shootClick(ALBUM);
+    override fun onClick(v: View) {
+        when (v.id) {
+            R.id.choosePhoto -> {
+                if (mediaType == CAMERA) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.media_album_not_supported),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return
                 }
-            });
-        } else if (id == R.id.button_shoot) {
-            if (mediaType == ALBUM) {
-                Toast.makeText(getContext(), getContext().getString(R.string.media_video_shoot_not_supported), Toast.LENGTH_SHORT).show();
-                return;
+                dismissAfterUserAction(Runnable {
+                    onOpenVideoClickListener?.shootClick(ALBUM)
+                })
             }
-            dismissAfterUserAction(() -> {
-                if (onOpenVideoClickListener != null) {
-                    onOpenVideoClickListener.shootClick(CAMERA);
+            R.id.button_shoot -> {
+                if (mediaType == ALBUM) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.media_video_shoot_not_supported),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return
                 }
-            });
+                dismissAfterUserAction(Runnable {
+                    onOpenVideoClickListener?.shootClick(CAMERA)
+                })
+            }
         }
     }
 
     /**
      * 菜单点击
-     * @param onOpenVideoClickListener 点击事件
-     * @return this
      */
-    public OpenShootDialog setOnOpenVideoClickListener(OnOpenVideoClickListener onOpenVideoClickListener) {
-        this.onOpenVideoClickListener = onOpenVideoClickListener;
-        return this;
+    fun setOnOpenVideoClickListener(onOpenVideoClickListener: OnOpenVideoClickListener?): OpenShootDialog {
+        this.onOpenVideoClickListener = onOpenVideoClickListener
+        return this
     }
 
-    public interface OnOpenVideoClickListener {
-        void shootClick(int mediaType);
+    interface OnOpenVideoClickListener {
+        fun shootClick(mediaType: Int)
     }
 
+    companion object {
+        /** 只显示拍照 */
+        const val CAMERA = 1
+
+        /** 只显示相册 */
+        const val ALBUM = 2
+
+        /** 相册和拍照都显示 */
+        const val CAMERA_ALBUM = 3
+    }
 }

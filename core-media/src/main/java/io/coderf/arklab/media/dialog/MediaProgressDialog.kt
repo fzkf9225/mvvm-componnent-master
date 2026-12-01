@@ -1,12 +1,10 @@
-package io.coderf.arklab.media.dialog;
+package io.coderf.arklab.media.dialog
 
-import android.content.Context;
-import android.widget.LinearLayout;
-
-import androidx.annotation.NonNull;
-
-import io.coderf.arklab.media.R;
-import io.coderf.arklab.media.databinding.MediaLoadingDialogBinding;
+import android.content.Context
+import android.content.DialogInterface.OnCancelListener
+import android.widget.LinearLayout
+import io.coderf.arklab.media.R
+import io.coderf.arklab.media.databinding.MediaLoadingDialogBinding
 
 /**
  * 自定义加载dialog
@@ -15,77 +13,76 @@ import io.coderf.arklab.media.databinding.MediaLoadingDialogBinding;
  * @version 1.1
  * @since 1.0
  * @created 2024/12/20
- * @updated 2026/9/23
+ * @updated 2026/12/1
  */
-public class MediaProgressDialog extends MediaBaseDialog {
-    private MediaLoadingDialogBinding loadingDialogBinding;
-    private boolean isCanCancel = false;
-    private OnCancelListener onCancelListener;
-    /**
-     * 加载提示文字
-     */
-    private String message;
+class MediaProgressDialog : MediaBaseDialog {
 
-    public MediaProgressDialog(@NonNull Context context) {
-        super(context, R.style.media_loading_dialog);
-        message = context.getString(R.string.media_loading_please_wait);
+    private var loadingDialogBinding: MediaLoadingDialogBinding? = null
+    private var isCanCancel = false
+    private var onCancelListener: OnCancelListener? = null
+
+    /** 加载提示文字 */
+    private var message: String? = null
+
+    constructor(context: Context) : super(context, R.style.media_loading_dialog) {
+        message = context.getString(R.string.media_loading_please_wait)
     }
 
-    /**
-     * 创建加载框（每次使用当前 Context，避免单例持有已销毁 Activity）。
-     */
-    public static MediaProgressDialog getInstance(Context context) {
-        return new MediaProgressDialog(context);
+    constructor(context: Context, theme: Int) : super(context, theme)
+
+    fun setCanCancel(isCanCancel: Boolean): MediaProgressDialog {
+        this.isCanCancel = isCanCancel
+        return this
     }
 
-    public void refreshMessage(String message) {
-        this.message = message;
-        loadingDialogBinding.setMessage(message);
+    fun refreshCanCancel(isCanCancel: Boolean) {
+        this.isCanCancel = isCanCancel
+        setCancelable(isCanCancel)
     }
 
-    public MediaProgressDialog(@NonNull Context context, int theme) {
-        super(context, theme);
+    fun setCanCelListener(onCancelListener: OnCancelListener?): MediaProgressDialog {
+        this.onCancelListener = onCancelListener
+        return this
     }
 
-    public MediaProgressDialog setCanCancel(boolean isCanCancel) {
-        this.isCanCancel = isCanCancel;
-        return this;
+    fun builder(): MediaProgressDialog {
+        createLoadingDialog()
+        return this
     }
 
-    public void refreshCanCancel(boolean isCanCancel) {
-        this.isCanCancel = isCanCancel;
-        setCancelable(isCanCancel);
-    }
-
-    public MediaProgressDialog setCanCelListener(OnCancelListener onCancelListener) {
-        this.onCancelListener = onCancelListener;
-        return this;
-    }
-
-    public MediaProgressDialog builder() {
-        createLoadingDialog();
-        return this;
-    }
-
-    private void createLoadingDialog() {
-        loadingDialogBinding = inflateWithHostAdapt(
-                () -> MediaLoadingDialogBinding.inflate(layoutInflater, null, false));
-        loadingDialogBinding.setMessage(message);
-        setCanceledOnTouchOutside(false);
-        setCancelable(isCanCancel);
-        setOnCancelListener(onCancelListener);
-        setContentView(loadingDialogBinding.getRoot(), new LinearLayout.LayoutParams(
+    private fun createLoadingDialog() {
+        val viewBinding = inflateWithHostAdapt {
+            MediaLoadingDialogBinding.inflate(layoutInflater, null, false)
+        }
+        loadingDialogBinding = viewBinding
+        viewBinding.setMessage(message)
+        setCanceledOnTouchOutside(false)
+        setCancelable(isCanCancel)
+        setOnCancelListener(onCancelListener)
+        setContentView(
+            viewBinding.root,
+            LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
     }
 
-    public MediaProgressDialog setMessage(String message) {
-        this.message = message;
-        return this;
+    fun setMessage(message: String?): MediaProgressDialog {
+        this.message = message
+        return this
     }
 
-    @Override
-    public void dismiss() {
-        super.dismiss();
+    fun refreshMessage(message: String?) {
+        this.message = message
+        loadingDialogBinding?.setMessage(message)
+    }
+
+    companion object {
+        /**
+         * 创建加载框（每次使用当前 Context，避免单例持有已销毁 Activity）。
+         */
+        @JvmStatic
+        fun getInstance(context: Context): MediaProgressDialog = MediaProgressDialog(context)
     }
 }

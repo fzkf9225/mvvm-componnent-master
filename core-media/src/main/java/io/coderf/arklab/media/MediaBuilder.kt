@@ -1,30 +1,31 @@
-package io.coderf.arklab.media;
+package io.coderf.arklab.media
 
-import android.content.Context;
-import android.graphics.Color;
-import android.net.Uri;
-import android.os.Environment;
-import android.text.SpannableString;
-import android.text.TextUtils;
+import kotlin.jvm.JvmField
 
-import androidx.annotation.ColorInt;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.core.content.FileProvider;
-import androidx.lifecycle.LifecycleOwner;
+import android.content.Context
+import android.graphics.Color
+import android.net.Uri
+import android.os.Environment
+import android.text.SpannableString
+import android.text.TextUtils
 
-import org.jetbrains.annotations.NotNull;
+import androidx.annotation.ColorInt
+import androidx.annotation.NonNull
+import androidx.annotation.Nullable
+import androidx.core.content.FileProvider
+import androidx.lifecycle.LifecycleOwner
 
-import java.io.File;
+import java.io.File
+import io.coderf.arklab.media.R
 
-import io.coderf.arklab.media.enums.MediaPickerTypeEnum;
-import io.coderf.arklab.media.utils.MediaUtil;
-import io.coderf.arklab.media.compress.image.ImageCompressOptions;
-import io.coderf.arklab.media.compress.image.ImageOutputFormat;
-import io.coderf.arklab.media.compress.video.VideoCompressOptions;
-import io.coderf.arklab.media.compress.video.VideoExportPreset;
-import io.coderf.arklab.media.listener.MediaListener;
-import io.coderf.arklab.media.listener.OnDialogInterfaceClickListener;
+import io.coderf.arklab.media.enums.MediaPickerTypeEnum
+import io.coderf.arklab.media.utils.MediaUtil
+import io.coderf.arklab.media.compress.image.ImageCompressOptions
+import io.coderf.arklab.media.compress.image.ImageOutputFormat
+import io.coderf.arklab.media.compress.video.VideoCompressOptions
+import io.coderf.arklab.media.compress.video.VideoExportPreset
+import io.coderf.arklab.media.listener.MediaListener
+import io.coderf.arklab.media.listener.OnDialogInterfaceClickListener
 
 /**
  * mediaUtil配置类
@@ -33,291 +34,339 @@ import io.coderf.arklab.media.listener.OnDialogInterfaceClickListener;
  * @version 1.0
  * @since 1.0
  * @created 2021/2/7 9:10
+ * @updated 2026/12/1
  */
-public class MediaBuilder {
-    /**
-     * 系统相机拍照默认 MIME 类型
-     */
-    public static final String DEFAULT_CAPTURE_IMAGE_MIME_TYPE = "image/jpeg";
-    /**
-     * 系统相机拍照默认文件扩展名（含点号）
-     */
-    public static final String DEFAULT_CAPTURE_IMAGE_EXTENSION = ".jpg";
-    /**
-     * 系统相机录像默认 MIME 类型
-     */
-    public static final String DEFAULT_CAPTURE_VIDEO_MIME_TYPE = "video/mp4";
-    /**
-     * 系统相机录像默认文件扩展名（含点号）
-     */
-    public static final String DEFAULT_CAPTURE_VIDEO_EXTENSION = ".mp4";
-    /**
-     * FileProvider authority 默认后缀，完整值为 {@code packageName + FILE_PROVIDER_SUFFIX}
-     */
-    public static final String FILE_PROVIDER_SUFFIX = ".FileProvider";
-    /** 图片默认长边上限（px） */
-    public static final int DEFAULT_IMAGE_MAX_LONG_SIDE = 1920;
-    /** 图片默认目标体积（kb） */
-    public static final int DEFAULT_IMAGE_TARGET_SIZE_KB = 200;
-    /** 图片默认跳过压缩阈值（kb） */
-    public static final int DEFAULT_IMAGE_SKIP_UNDER_KB = 200;
+class MediaBuilder {
+    companion object {
+        const val DEFAULT_CAPTURE_IMAGE_MIME_TYPE: String = "image/jpeg"
+        const val DEFAULT_CAPTURE_IMAGE_EXTENSION: String = ".jpg"
+        const val DEFAULT_CAPTURE_VIDEO_MIME_TYPE: String = "video/mp4"
+        const val DEFAULT_CAPTURE_VIDEO_EXTENSION: String = ".mp4"
+        const val FILE_PROVIDER_SUFFIX: String = ".FileProvider"
+        const val DEFAULT_IMAGE_MAX_LONG_SIDE: Int = 1920
+        const val DEFAULT_IMAGE_TARGET_SIZE_KB: Int = 200
+        const val DEFAULT_IMAGE_SKIP_UNDER_KB: Int = 200
+    }
+
 
     /**
      * 设置视频拍摄时长，单位：秒
      */
-    public int maxVideoTime = 30;
+    @JvmField
+    var maxVideoTime: Int = 30
+
     /**
      * 视频导出档位（4.0）
      */
-    private VideoExportPreset videoPreset = VideoExportPreset.MEDIUM;
+    private var videoPreset: VideoExportPreset = VideoExportPreset.MEDIUM
+
     /**
      * 视频压缩完整 Options；preset / timeout / skip 仍可被分项 setter 覆盖
      */
-    @Nullable
-    private VideoCompressOptions videoCompressOptions;
+    private var videoCompressOptions: VideoCompressOptions? = null
+
     /**
      * lifecycle绑定
      */
-    private LifecycleOwner lifecycleOwner;
+    private var lifecycleOwner: LifecycleOwner? = null
+
+    /**
+     * Activity Result registry key 前缀。
+     * 同一 LifecycleOwner 上存在多个 MediaHelper（如页面注入 + 多个 Form）时，
+     * 请设置互不相同的稳定前缀，避免 key 冲突并利于进程恢复。
+     */
+    private var activityResultKeyPrefix: String? = null
+
     /**
      * 最大相册选择数量
      */
-    public int imageMaxSelectedCount = MediaHelper.DEFAULT_ALBUM_MAX_COUNT;
+    @JvmField
+    var imageMaxSelectedCount: Int = MediaHelper.DEFAULT_ALBUM_MAX_COUNT
+
     /**
      * 最大视频选择数量
      */
-    public int videoMaxSelectedCount = MediaHelper.DEFAULT_VIDEO_MAX_COUNT;
+    @JvmField
+    var videoMaxSelectedCount: Int = MediaHelper.DEFAULT_VIDEO_MAX_COUNT
+
     /**
      * 最大音频选择数量
      */
-    public int audioMaxSelectedCount = MediaHelper.DEFAULT_AUDIO_MAX_COUNT;
+    @JvmField
+    var audioMaxSelectedCount: Int = MediaHelper.DEFAULT_AUDIO_MAX_COUNT
+
     /**
      * 最大文件选择数量
      */
-    public int fileMaxSelectedCount = MediaHelper.DEFAULT_FILE_MAX_COUNT;
+    @JvmField
+    var fileMaxSelectedCount: Int = MediaHelper.DEFAULT_FILE_MAX_COUNT
+
     /**
      * 最大文图片和视频选择数量，同时选择图片和视频
      */
-    public int mediaMaxSelectedCount = MediaHelper.DEFAULT_MEDIA_MAX_COUNT;
+    @JvmField
+    var mediaMaxSelectedCount: Int = MediaHelper.DEFAULT_MEDIA_MAX_COUNT
+
     /** 图片目标体积 kb */
-    private int imageTargetSizeKb = DEFAULT_IMAGE_TARGET_SIZE_KB;
+    private var imageTargetSizeKb: Int = DEFAULT_IMAGE_TARGET_SIZE_KB
+
     /** 图片小于该 kb 跳过压缩 */
-    private int imageSkipUnderKb = DEFAULT_IMAGE_SKIP_UNDER_KB;
+    private var imageSkipUnderKb: Int = DEFAULT_IMAGE_SKIP_UNDER_KB
+
     /** 图片长边上限 px；0 表示不强行限制 */
-    private int imageMaxLongSide = DEFAULT_IMAGE_MAX_LONG_SIDE;
+    private var imageMaxLongSide: Int = DEFAULT_IMAGE_MAX_LONG_SIDE
+
     /**
      * 完整图片 Options；非 null 时优先。
      */
-    @Nullable
-    private ImageCompressOptions imageCompressOptions;
+    private var imageCompressOptions: ImageCompressOptions? = null
+
     /**
      * 视频小于该大小则跳过压缩，单位 kb。默认 0 表示不跳过（保持现有「始终压缩」行为）
      */
-    private int videoSkipCompressUnderKb = 0;
+    private var videoSkipCompressUnderKb: Int = 0
+
     /**
      * 单次视频压缩超时时间，单位毫秒。
      * 默认 120秒 表示启用超时；大于 0 时超时后回调失败。
      */
-    private long videoCompressTimeoutMs = 120_000L;
+    private var videoCompressTimeoutMs: Long = 120_000L
+
     /**
      * FileProvider authority；为空时使用 {@code packageName + .FileProvider}
      */
-    @Nullable
-    private String fileProviderAuthority;
+    private var fileProviderAuthority: String? = null
 
-    private Context mContext;
+    private lateinit var mContext: Context
+
     /**
      * 水印文字
      */
-    private String waterMark;
+    private var waterMark: String? = null
+
     /**
      * 水印文字大小，单位 px，默认 32
      */
-    private float waterMarkTextSize = 32f;
+    private var waterMarkTextSize: Float = 32f
+
     /**
      * 水印文字颜色，默认浅灰色
      */
-    private @ColorInt int waterMarkTextColor = Color.rgb(169, 169, 169);
+    private var waterMarkTextColor: Int = Color.rgb(169, 169, 169)
+
     /**
      * 文件格式，默认所有，只在file类型选择时才有效
      */
-    private String[] fileType;
+    private var fileType: Array<String>? = null
+
     /**
      * 图片格式，默认所有，只在image类型选择时才有效
      */
-    private String[] imageType;
+    private var imageType: Array<String>? = null
+
     /**
      * 图片格式和视频，默认所有，只在image/video两种类型选择时才有效
      */
-    private String[] mediaType;
+    private var mediaType: Array<String>? = null
+
     /**
      * 音频格式，默认所有，只在音频类型选择时才有效
      */
-    private String[] audioType;
+    private var audioType: Array<String>? = null
+
     /**
      * 视频格式，默认所有，只在video类型选择时才有效
      */
-    private String[] videoType;
+    private var videoType: Array<String>? = null
+
     /**
      * 是否将拍摄的图片和视频保存到公共目录，默认false
      */
-    private boolean savePublicPath = true;
+    private var savePublicPath: Boolean = true
+
     /**
      * 是否显示加载dialog
      */
-    private boolean showLoading = true;
+    private var showLoading: Boolean = true
+
     /**
      * 图片子目录
      */
-    private String imageSubPath;
+    private var imageSubPath: String? = null
+
     /**
      * 视频子目录
      */
-    private String videoSubPath;
+    private var videoSubPath: String? = null
+
     /**
      * 图片选择数量监听
      */
-    private MediaListener imageSelectedListener;
+    private var imageSelectedListener: MediaListener? = null
+
     /**
      * 视频选择数量监听
      */
-    private MediaListener videoSelectedListener;
+    private var videoSelectedListener: MediaListener? = null
+
     /**
      * 图片+视频选择数量监听
      */
-    private MediaListener imageAndVideoSelectedListener;
+    private var imageAndVideoSelectedListener: MediaListener? = null
+
     /**
      * 多媒体音频选择数量监听
      */
-    private MediaListener audioSelectedListener;
+    private var audioSelectedListener: MediaListener? = null
+
     /**
      * 文件选择数量监听
      */
-    private MediaListener fileSelectedListener;
+    private var fileSelectedListener: MediaListener? = null
+
     /**
      * 是否展示请求权限前的dialog
      */
-    private boolean isShowPermissionDialog = true;
+    private var isShowPermissionDialog: Boolean = true
+
     /**
      * 请求权限前的dialog确认按钮文字颜色
      */
-    private String permissionPositiveText;
+    private var permissionPositiveText: String? = null
+
     /**
      * 请求权限前的dialog取消按钮文字
      */
-    private String permissionNegativeText;
+    private var permissionNegativeText: String? = null
+
     /**
      * 请求权限前的dialog提示文字，优先级高于permissionMessage
      */
-    private SpannableString permissionSpannableContent;
+    private var permissionSpannableContent: SpannableString? = null
+
     /**
      * 请求权限前的dialog提示文字
      */
-    private String permissionMessage;
+    private var permissionMessage: String? = null
+
     /**
      * 请求权限前的dialog确认按钮点击事件
      */
-    private OnDialogInterfaceClickListener onPermissionPositiveClickListener;
+    private var onPermissionPositiveClickListener: OnDialogInterfaceClickListener? = null
+
     /**
      * 请求权限前的dialog取消按钮点击事件
      */
-    private OnDialogInterfaceClickListener onPermissionNegativeClickListener;
+    private var onPermissionNegativeClickListener: OnDialogInterfaceClickListener? = null
+
     /**
      * 请求权限前的dialog确认按钮文字颜色；未通过 setter 设置时跟随布局/主题语义色
      */
-    private @ColorInt int permissionPositiveTextColor;
-    private boolean hasPermissionPositiveTextColor;
+    private var permissionPositiveTextColor: Int = 0
+    private var hasPermissionPositiveTextColor: Boolean = false
+
     /**
      * 请求权限前的dialog取消按钮文字颜色；未通过 setter 设置时跟随布局/主题语义色
      */
-    private @ColorInt int permissionNegativeTextColor;
-    private boolean hasPermissionNegativeTextColor;
+    private var permissionNegativeTextColor: Int = 0
+    private var hasPermissionNegativeTextColor: Boolean = false
+
     /**
      * 选择器类型，默认为DEFAULT，枚举MediaPickerTypeEnum
      */
-    private MediaPickerTypeEnum chooseType = MediaPickerTypeEnum.DEFAULT;
+    private var chooseType: MediaPickerTypeEnum = MediaPickerTypeEnum.DEFAULT
+
     /**
      * 系统相机拍照完成后是否写入姿态/GPS 等到 EXIF（失败则跳过，不影响回调）
      */
-    private boolean writeCaptureExifMetadata = false;
+    private var writeCaptureExifMetadata: Boolean = false
+
     /**
      * 开启拍照 EXIF 时，是否在打开相机前申请定位权限（用于写入经纬度/海拔）
      */
-    private boolean requestCaptureExifLocationPermission = true;
+    private var requestCaptureExifLocationPermission: Boolean = true
+
     /**
      * 拍照 EXIF 定位权限：是否展示授权前说明弹窗（与 {@link #isShowPermissionDialog} 独立）
      */
-    private boolean showCaptureExifPermissionDialog = true;
-    private String captureExifPermissionPositiveText;
-    private String captureExifPermissionNegativeText;
-    private SpannableString captureExifPermissionSpannableContent;
-    private String captureExifPermissionMessage;
-    private String captureExifPermissionDeniedMessage;
+    private var showCaptureExifPermissionDialog: Boolean = true
+    private var captureExifPermissionPositiveText: String? = null
+    private var captureExifPermissionNegativeText: String? = null
+    private var captureExifPermissionSpannableContent: SpannableString? = null
+    private var captureExifPermissionMessage: String? = null
+    private var captureExifPermissionDeniedMessage: String? = null
+
     /**
      * 系统相机拍照输出 MIME 类型，默认 {@link #DEFAULT_CAPTURE_IMAGE_MIME_TYPE}
      */
-    private String captureImageMimeType = DEFAULT_CAPTURE_IMAGE_MIME_TYPE;
+    private var captureImageMimeType: String = DEFAULT_CAPTURE_IMAGE_MIME_TYPE
+
     /**
      * 系统相机拍照输出文件扩展名（含点号），默认 {@link #DEFAULT_CAPTURE_IMAGE_EXTENSION}
      */
-    private String captureImageExtension = DEFAULT_CAPTURE_IMAGE_EXTENSION;
+    private var captureImageExtension: String = DEFAULT_CAPTURE_IMAGE_EXTENSION
+
     /**
      * 系统相机录像输出 MIME 类型，默认 {@link #DEFAULT_CAPTURE_VIDEO_MIME_TYPE}
      */
-    private String captureVideoMimeType = DEFAULT_CAPTURE_VIDEO_MIME_TYPE;
+    private var captureVideoMimeType: String = DEFAULT_CAPTURE_VIDEO_MIME_TYPE
+
     /**
      * 系统相机录像输出文件扩展名（含点号），默认 {@link #DEFAULT_CAPTURE_VIDEO_EXTENSION}
      */
-    private String captureVideoExtension = DEFAULT_CAPTURE_VIDEO_EXTENSION;
-    private boolean showCaptureExifPermissionDeniedTip = true;
-    private OnDialogInterfaceClickListener onCaptureExifPermissionPositiveClickListener;
-    private OnDialogInterfaceClickListener onCaptureExifPermissionNegativeClickListener;
-    private @ColorInt int captureExifPermissionPositiveTextColor;
-    private boolean hasCaptureExifPermissionPositiveTextColor;
-    private @ColorInt int captureExifPermissionNegativeTextColor;
-    private boolean hasCaptureExifPermissionNegativeTextColor;
+    private var captureVideoExtension: String = DEFAULT_CAPTURE_VIDEO_EXTENSION
+    private var showCaptureExifPermissionDeniedTip: Boolean = true
+    private var onCaptureExifPermissionPositiveClickListener: OnDialogInterfaceClickListener? = null
+    private var onCaptureExifPermissionNegativeClickListener: OnDialogInterfaceClickListener? = null
+    private var captureExifPermissionPositiveTextColor: Int = 0
+    private var hasCaptureExifPermissionPositiveTextColor: Boolean = false
+    private var captureExifPermissionNegativeTextColor: Int = 0
+    private var hasCaptureExifPermissionNegativeTextColor: Boolean = false
 
-    public MediaBuilder(@NotNull Context context) {
-        this.mContext = context;
-        initDefaultStrings(context);
+    constructor(context: Context) {
+        this.mContext = context
+        initDefaultStrings(context)
     }
 
     /**
      * 从字符串资源加载 dialog 默认文案，跟随系统语言（values / values-zh）。
      */
-    private void initDefaultStrings(@NonNull Context context) {
-        permissionPositiveText = context.getString(R.string.media_go_to_authorization);
-        permissionNegativeText = context.getString(R.string.media_cancel);
-        permissionMessage = context.getString(R.string.media_permission_message);
-        captureExifPermissionPositiveText = context.getString(R.string.media_go_to_authorization);
-        captureExifPermissionNegativeText = context.getString(R.string.media_capture_exif_permission_negative_text);
-        captureExifPermissionMessage = context.getString(R.string.media_capture_exif_permission_message);
-        captureExifPermissionDeniedMessage = context.getString(R.string.media_capture_exif_permission_denied_message);
+    private fun initDefaultStrings(context: Context) {
+        permissionPositiveText = context.getString(R.string.media_go_to_authorization)
+        permissionNegativeText = context.getString(R.string.media_cancel)
+        permissionMessage = context.getString(R.string.media_permission_message)
+        captureExifPermissionPositiveText = context.getString(R.string.media_go_to_authorization)
+        captureExifPermissionNegativeText =
+            context.getString(R.string.media_capture_exif_permission_negative_text)
+        captureExifPermissionMessage =
+            context.getString(R.string.media_capture_exif_permission_message)
+        captureExifPermissionDeniedMessage =
+            context.getString(R.string.media_capture_exif_permission_denied_message)
     }
 
-    public int getAudioMaxSelectedCount() {
-        return audioMaxSelectedCount;
+    fun getAudioMaxSelectedCount(): Int {
+        return audioMaxSelectedCount
     }
 
-    public MediaBuilder setAudioMaxSelectedCount(int audioMaxSelectedCount) {
-        this.audioMaxSelectedCount = audioMaxSelectedCount;
-        return this;
+    fun setAudioMaxSelectedCount(audioMaxSelectedCount: Int): MediaBuilder {
+        this.audioMaxSelectedCount = audioMaxSelectedCount
+        return this
     }
 
-    public Context getContext() {
-        return mContext;
+    fun getContext(): Context {
+        return mContext
     }
 
-    public void setContext(Context mContext) {
-        this.mContext = mContext;
+    fun setContext(mContext: Context) {
+        this.mContext = mContext
     }
 
     /**
      * 是否展示请求权限前的dialog
      * @return true展示，默认展示
      */
-    public boolean isShowPermissionDialog() {
-        return isShowPermissionDialog;
+    fun isShowPermissionDialog(): Boolean {
+        return isShowPermissionDialog
     }
 
     /**
@@ -325,17 +374,17 @@ public class MediaBuilder {
      * @param showPermissionDialog true展示，默认展示
      * @return MediaBuilder
      */
-    public MediaBuilder setShowPermissionDialog(boolean showPermissionDialog) {
-        isShowPermissionDialog = showPermissionDialog;
-        return this;
+    fun setShowPermissionDialog(showPermissionDialog: Boolean): MediaBuilder {
+        isShowPermissionDialog = showPermissionDialog
+        return this
     }
 
     /**
      * 获取请求权限前的dialog取消按钮文字内容
      * @return 确认按钮文字内容
      */
-    public String getPermissionNegativeText() {
-        return permissionNegativeText;
+    fun getPermissionNegativeText(): String? {
+        return permissionNegativeText
     }
 
     /**
@@ -343,17 +392,17 @@ public class MediaBuilder {
      * @param permissionNegativeText 确认按钮文字内容
      * @return MediaBuilder
      */
-    public MediaBuilder setPermissionNegativeText(String permissionNegativeText) {
-        this.permissionNegativeText = permissionNegativeText;
-        return this;
+    fun setPermissionNegativeText(permissionNegativeText: String?): MediaBuilder {
+        this.permissionNegativeText = permissionNegativeText
+        return this
     }
 
     /**
      * 获取请求权限前的dialog确认按钮文字内容
      * @return 确认按钮文字内容
      */
-    public String getPermissionPositiveText() {
-        return permissionPositiveText;
+    fun getPermissionPositiveText(): String? {
+        return permissionPositiveText
     }
 
     /**
@@ -361,17 +410,17 @@ public class MediaBuilder {
      * @param permissionPositiveText 确认按钮文字内容
      * @return MediaBuilder
      */
-    public MediaBuilder setPermissionPositiveText(String permissionPositiveText) {
-        this.permissionPositiveText = permissionPositiveText;
-        return this;
+    fun setPermissionPositiveText(permissionPositiveText: String?): MediaBuilder {
+        this.permissionPositiveText = permissionPositiveText
+        return this
     }
 
     /**
      * 获取请求权限前的dialog提示内容，优先级高于permissionMessage
      * @return 确认按钮文字颜色
      */
-    public SpannableString getPermissionSpannableContent() {
-        return permissionSpannableContent;
+    fun getPermissionSpannableContent(): SpannableString? {
+        return permissionSpannableContent
     }
 
     /**
@@ -379,17 +428,17 @@ public class MediaBuilder {
      * @param permissionSpannableContent 确认按钮文字颜色
      * @return MediaBuilder
      */
-    public MediaBuilder setPermissionSpannableContent(SpannableString permissionSpannableContent) {
-        this.permissionSpannableContent = permissionSpannableContent;
-        return this;
+    fun setPermissionSpannableContent(permissionSpannableContent: SpannableString?): MediaBuilder {
+        this.permissionSpannableContent = permissionSpannableContent
+        return this
     }
 
     /**
      * 获取请求权限前的dialog提示文字，优先级低于permissionSpannableContent
      * @return 确认按钮文字颜色
      */
-    public String getPermissionMessage() {
-        return permissionMessage;
+    fun getPermissionMessage(): String? {
+        return permissionMessage
     }
 
     /**
@@ -397,17 +446,17 @@ public class MediaBuilder {
      * @param permissionMessage 确认按钮文字颜色
      * @return MediaBuilder
      */
-    public MediaBuilder setPermissionMessage(String permissionMessage) {
-        this.permissionMessage = permissionMessage;
-        return this;
+    fun setPermissionMessage(permissionMessage: String?): MediaBuilder {
+        this.permissionMessage = permissionMessage
+        return this
     }
 
     /**
      * 获取请求权限前的dialog确认按钮点击事件
      * @return 确认按钮点击事件
      */
-    public OnDialogInterfaceClickListener getOnPermissionPositiveClickListener() {
-        return onPermissionPositiveClickListener;
+    fun getOnPermissionPositiveClickListener(): OnDialogInterfaceClickListener? {
+        return onPermissionPositiveClickListener
     }
 
     /**
@@ -415,17 +464,17 @@ public class MediaBuilder {
      * @param onPermissionPositiveClickListener 点击事件
      * @return this
      */
-    public MediaBuilder setOnPermissionPositiveClickListener(OnDialogInterfaceClickListener onPermissionPositiveClickListener) {
-        this.onPermissionPositiveClickListener = onPermissionPositiveClickListener;
-        return this;
+    fun setOnPermissionPositiveClickListener(onPermissionPositiveClickListener: OnDialogInterfaceClickListener): MediaBuilder {
+        this.onPermissionPositiveClickListener = onPermissionPositiveClickListener
+        return this
     }
 
     /**
      * 获取请求权限前的dialog取消按钮点击事件
      * @return 取消按钮点击事件
      */
-    public OnDialogInterfaceClickListener getOnPermissionNegativeClickListener() {
-        return onPermissionNegativeClickListener;
+    fun getOnPermissionNegativeClickListener(): OnDialogInterfaceClickListener? {
+        return onPermissionNegativeClickListener
     }
 
     /**
@@ -433,48 +482,48 @@ public class MediaBuilder {
      * @param onPermissionNegativeClickListener 点击事件
      * @return this
      */
-    public MediaBuilder setOnPermissionNegativeClickListener(OnDialogInterfaceClickListener onPermissionNegativeClickListener) {
-        this.onPermissionNegativeClickListener = onPermissionNegativeClickListener;
-        return this;
+    fun setOnPermissionNegativeClickListener(onPermissionNegativeClickListener: OnDialogInterfaceClickListener): MediaBuilder {
+        this.onPermissionNegativeClickListener = onPermissionNegativeClickListener
+        return this
     }
 
     /**
      * 是否自定义了权限确认按钮文字颜色（未设置则走主题语义色）
      */
-    public boolean hasPermissionPositiveTextColor() {
-        return hasPermissionPositiveTextColor;
+    fun hasPermissionPositiveTextColor(): Boolean {
+        return hasPermissionPositiveTextColor
     }
 
     /**
      * 获取请求权限前的dialog确认按钮文字颜色
      * @return 确认按钮文字颜色
      */
-    public @ColorInt int getPermissionPositiveTextColor() {
-        return permissionPositiveTextColor;
+    fun getPermissionPositiveTextColor(): Int {
+        return permissionPositiveTextColor
     }
 
     /**
      * 设置请求权限前的dialog确认按钮文字颜色
      */
-    public MediaBuilder setPermissionPositiveTextColor(@ColorInt int permissionPositiveTextColor) {
-        this.permissionPositiveTextColor = permissionPositiveTextColor;
-        this.hasPermissionPositiveTextColor = true;
-        return this;
+    fun setPermissionPositiveTextColor(permissionPositiveTextColor: Int): MediaBuilder {
+        this.permissionPositiveTextColor = permissionPositiveTextColor
+        this.hasPermissionPositiveTextColor = true
+        return this
     }
 
     /**
      * 是否自定义了权限取消按钮文字颜色（未设置则走主题语义色）
      */
-    public boolean hasPermissionNegativeTextColor() {
-        return hasPermissionNegativeTextColor;
+    fun hasPermissionNegativeTextColor(): Boolean {
+        return hasPermissionNegativeTextColor
     }
 
     /**
      * 获取请求权限前的dialog取消按钮文字颜色
      * @return 取消按钮文字颜色
      */
-    public @ColorInt int getPermissionNegativeTextColor() {
-        return permissionNegativeTextColor;
+    fun getPermissionNegativeTextColor(): Int {
+        return permissionNegativeTextColor
     }
 
     /**
@@ -482,18 +531,18 @@ public class MediaBuilder {
      * @param permissionNegativeTextColor 取消按钮文字颜色
      * @return this
      */
-    public MediaBuilder setPermissionNegativeTextColor(@ColorInt int permissionNegativeTextColor) {
-        this.permissionNegativeTextColor = permissionNegativeTextColor;
-        this.hasPermissionNegativeTextColor = true;
-        return this;
+    fun setPermissionNegativeTextColor(permissionNegativeTextColor: Int): MediaBuilder {
+        this.permissionNegativeTextColor = permissionNegativeTextColor
+        this.hasPermissionNegativeTextColor = true
+        return this
     }
 
     /**
      * 最大可选文件数量
      * @return 最大可选文件数量
      */
-    public int getFileMaxSelectedCount() {
-        return fileMaxSelectedCount;
+    fun getFileMaxSelectedCount(): Int {
+        return fileMaxSelectedCount
     }
 
     /**
@@ -501,17 +550,17 @@ public class MediaBuilder {
      * @param fileMaxSelectedCount 最大可选文件数量
      * @return this
      */
-    public MediaBuilder setFileMaxSelectedCount(int fileMaxSelectedCount) {
-        this.fileMaxSelectedCount = fileMaxSelectedCount;
-        return this;
+    fun setFileMaxSelectedCount(fileMaxSelectedCount: Int): MediaBuilder {
+        this.fileMaxSelectedCount = fileMaxSelectedCount
+        return this
     }
 
     /**
      * 最大可选图片、视频数量
      * @return 最大可选图片、视频数量
      */
-    public int getMediaMaxSelectedCount() {
-        return mediaMaxSelectedCount;
+    fun getMediaMaxSelectedCount(): Int {
+        return mediaMaxSelectedCount
     }
 
     /**
@@ -519,9 +568,9 @@ public class MediaBuilder {
      * @param mediaMaxSelectedCount 最大可选图片、视频数量
      * @return this
      */
-    public MediaBuilder setMediaMaxSelectedCount(int mediaMaxSelectedCount) {
-        this.mediaMaxSelectedCount = mediaMaxSelectedCount;
-        return this;
+    fun setMediaMaxSelectedCount(mediaMaxSelectedCount: Int): MediaBuilder {
+        this.mediaMaxSelectedCount = mediaMaxSelectedCount
+        return this
     }
 
     /**
@@ -529,17 +578,17 @@ public class MediaBuilder {
      * @param subPath 子目录地址
      * @return 新的父路径
      */
-    public MediaBuilder setDefaultImageSubPath(String subPath) {
-        imageSubPath = subPath;
-        return this;
+    fun setDefaultImageSubPath(subPath: String?): MediaBuilder {
+        imageSubPath = subPath
+        return this
     }
 
     /**
      * 文件选择器的文件类型
      * @return 数组
      */
-    public String[] getFileType() {
-        return fileType;
+    fun getFileType(): Array<String>? {
+        return fileType
     }
 
     /**
@@ -547,17 +596,17 @@ public class MediaBuilder {
      * @param fileType 默认为所有
      * @return this
      */
-    public MediaBuilder setFileType(String[] fileType) {
-        this.fileType = fileType;
-        return this;
+    fun setFileType(fileType: Array<String>?): MediaBuilder {
+        this.fileType = fileType
+        return this
     }
 
     /**
      * 音频选择器的文件类型
      * @return 数组
      */
-    public String[] getAudioType() {
-        return audioType;
+    fun getAudioType(): Array<String>? {
+        return audioType
     }
 
     /**
@@ -565,17 +614,17 @@ public class MediaBuilder {
      * @param audioType 默认为所有
      * @return this
      */
-    public MediaBuilder setAudioType(String[] audioType) {
-        this.audioType = audioType;
-        return this;
+    fun setAudioType(audioType: Array<String>?): MediaBuilder {
+        this.audioType = audioType
+        return this
     }
 
     /**
      * 视频选择器的文件类型
      * @return 数组
      */
-    public String[] getVideoType() {
-        return videoType;
+    fun getVideoType(): Array<String>? {
+        return videoType
     }
 
     /**
@@ -583,17 +632,17 @@ public class MediaBuilder {
      * @param videoType 默认为所有
      * @return this
      */
-    public MediaBuilder setVideoType(String[] videoType) {
-        this.videoType = videoType;
-        return this;
+    fun setVideoType(videoType: Array<String>?): MediaBuilder {
+        this.videoType = videoType
+        return this
     }
 
     /**
      * 图片选择器的文件类型
      * @return 数组
      */
-    public String[] getImageType() {
-        return imageType;
+    fun getImageType(): Array<String>? {
+        return imageType
     }
 
     /**
@@ -601,17 +650,17 @@ public class MediaBuilder {
      * @param imageType 默认为所有
      * @return this
      */
-    public MediaBuilder setImageType(String[] imageType) {
-        this.imageType = imageType;
-        return this;
+    fun setImageType(imageType: Array<String>?): MediaBuilder {
+        this.imageType = imageType
+        return this
     }
 
     /**
      * 图片和视频选择器的文件类型
      * @return 数组
      */
-    public String[] getMediaType() {
-        return mediaType;
+    fun getMediaType(): Array<String>? {
+        return mediaType
     }
 
     /**
@@ -619,9 +668,9 @@ public class MediaBuilder {
      * @param mediaType 默认为所有
      * @return this
      */
-    public MediaBuilder setMediaType(String[] mediaType) {
-        this.mediaType = mediaType;
-        return this;
+    fun setMediaType(mediaType: Array<String>?): MediaBuilder {
+        this.mediaType = mediaType
+        return this
     }
 
     /**
@@ -629,56 +678,68 @@ public class MediaBuilder {
      * @param lifecycleOwner LifeCycle对象
      * @return this
      */
-    public MediaBuilder bindLifeCycle(LifecycleOwner lifecycleOwner) {
-        this.lifecycleOwner = lifecycleOwner;
-        return this;
+    fun bindLifeCycle(lifecycleOwner: LifecycleOwner): MediaBuilder {
+        this.lifecycleOwner = lifecycleOwner
+        return this
     }
+
+    /**
+     * 设置 Activity Result registry key 前缀（可选）。
+     * 不设置时由框架按 LifecycleOwner 自动分配序号前缀。
+     */
+    fun setActivityResultKeyPrefix(prefix: String?): MediaBuilder {
+        this.activityResultKeyPrefix = prefix?.trim()?.takeIf { it.isNotEmpty() }
+        return this
+    }
+
+    fun getActivityResultKeyPrefix(): String? = activityResultKeyPrefix
 
     /**
      * 设置视频子目录地址
      * @param subPath 子目录地址
      * @return 新的父路径
      */
-    public MediaBuilder setDefaultVideoSubPath(String subPath) {
+    fun setDefaultVideoSubPath(subPath: String?): MediaBuilder {
         if (TextUtils.isEmpty(subPath)) {
-            return this;
+            return this
         }
-        videoSubPath = subPath;
-        return this;
+        videoSubPath = subPath
+        return this
     }
 
     /**
      * 是否保存到公共目录
      * true代表保存到公共目录
      */
-    public MediaBuilder setSavePublic(boolean isPublic) {
-        this.savePublicPath = isPublic;
-        return this;
+    fun setSavePublic(isPublic: Boolean): MediaBuilder {
+        this.savePublicPath = isPublic
+        return this
     }
 
     /**
      * 获取视频选择数量监听
      * @return 返回视频已选择的数量
      */
-    public MediaListener getVideoSelectedListener() {
-        return videoSelectedListener;
+    fun getVideoSelectedListener(): MediaListener? {
+        return videoSelectedListener
     }
+
     /**
      * 设置图片选择数量监听
      * @param videoSelectedListener 监听
      * @return this
      */
-    public MediaBuilder setVideoSelectedListener(MediaListener videoSelectedListener) {
-        this.videoSelectedListener = videoSelectedListener;
-        return this;
+    fun setVideoSelectedListener(videoSelectedListener: MediaListener): MediaBuilder {
+        this.videoSelectedListener = videoSelectedListener
+        return this
     }
 
     /**
      * 获取图片选择数量监听
      * @return 获取图片已选择的数量
      */
-    public MediaListener getImageSelectedListener() {
-        return imageSelectedListener;
+    fun getImageSelectedListener(): MediaListener? {
+        return imageSelectedListener
     }
 
     /**
@@ -686,17 +747,17 @@ public class MediaBuilder {
      * @param imageListener 监听
      * @return this
      */
-    public MediaBuilder setImageSelectedListener(MediaListener imageSelectedListener) {
-        this.imageSelectedListener = imageSelectedListener;
-        return this;
+    fun setImageSelectedListener(imageSelectedListener: MediaListener): MediaBuilder {
+        this.imageSelectedListener = imageSelectedListener
+        return this
     }
 
     /**
      * 获取图片和视频选择数量监听
      * @return 获取图片和视频已选择的数量
      */
-    public MediaListener getImageAndVideoSelectedListener() {
-        return imageAndVideoSelectedListener;
+    fun getImageAndVideoSelectedListener(): MediaListener? {
+        return imageAndVideoSelectedListener
     }
 
     /**
@@ -704,17 +765,17 @@ public class MediaBuilder {
      * @param imageAndVideoSelectedListener 监听
      * @return this
      */
-    public MediaBuilder setImageAndVideoSelectedListener(MediaListener imageAndVideoSelectedListener) {
-        this.imageAndVideoSelectedListener = imageAndVideoSelectedListener;
-        return this;
+    fun setImageAndVideoSelectedListener(imageAndVideoSelectedListener: MediaListener): MediaBuilder {
+        this.imageAndVideoSelectedListener = imageAndVideoSelectedListener
+        return this
     }
 
     /**
      * 获取音频选择数量监听
      * @return 获取音频已选择的数量
      */
-    public MediaListener getAudioSelectedListener() {
-        return audioSelectedListener;
+    fun getAudioSelectedListener(): MediaListener? {
+        return audioSelectedListener
     }
 
     /**
@@ -722,17 +783,17 @@ public class MediaBuilder {
      * @param audioSelectedListener 监听
      * @return this
      */
-    public MediaBuilder setAudioSelectedListener(MediaListener audioSelectedListener) {
-        this.audioSelectedListener = audioSelectedListener;
-        return this;
+    fun setAudioSelectedListener(audioSelectedListener: MediaListener): MediaBuilder {
+        this.audioSelectedListener = audioSelectedListener
+        return this
     }
 
     /**
      * 获取文件选择数量监听
      * @return 获取文件已选择的数量
      */
-    public MediaListener getFileSelectedListener() {
-        return fileSelectedListener;
+    fun getFileSelectedListener(): MediaListener? {
+        return fileSelectedListener
     }
 
     /**
@@ -740,9 +801,9 @@ public class MediaBuilder {
      * @param fileSelectedListener 监听
      * @return this
      */
-    public MediaBuilder setFileSelectedListener(MediaListener fileSelectedListener) {
-        this.fileSelectedListener = fileSelectedListener;
-        return this;
+    fun setFileSelectedListener(fileSelectedListener: MediaListener): MediaBuilder {
+        this.fileSelectedListener = fileSelectedListener
+        return this
     }
 
     /**
@@ -750,9 +811,9 @@ public class MediaBuilder {
      * @param chooseType 默认为0，PICK_TYPE-1 DEFAULT_TYPE-0(默认的选择传统选择器)
      * @return this
      */
-    public MediaBuilder setChooseType(MediaPickerTypeEnum chooseType) {
-        this.chooseType = chooseType;
-        return this;
+    fun setChooseType(chooseType: MediaPickerTypeEnum): MediaBuilder {
+        this.chooseType = chooseType
+        return this
     }
 
     /**
@@ -760,17 +821,17 @@ public class MediaBuilder {
      * @param waterMark 水印文字
      * @return this
      */
-    public MediaBuilder setWaterMark(String waterMark) {
-        this.waterMark = waterMark;
-        return this;
+    fun setWaterMark(waterMark: String?): MediaBuilder {
+        this.waterMark = waterMark
+        return this
     }
 
     /**
      * 水印文字
      * @return 水印文字
      */
-    public String getWaterMark() {
-        return waterMark;
+    fun getWaterMark(): String? {
+        return waterMark
     }
 
     /**
@@ -779,11 +840,11 @@ public class MediaBuilder {
      * @param waterMarkTextSize 文字大小，单位 px
      * @return this
      */
-    public MediaBuilder setWaterMarkTextSize(float waterMarkTextSize) {
+    fun setWaterMarkTextSize(waterMarkTextSize: Float): MediaBuilder {
         if (waterMarkTextSize > 0) {
-            this.waterMarkTextSize = waterMarkTextSize;
+            this.waterMarkTextSize = waterMarkTextSize
         }
-        return this;
+        return this
     }
 
     /**
@@ -791,8 +852,8 @@ public class MediaBuilder {
      *
      * @return 文字大小，单位 px
      */
-    public float getWaterMarkTextSize() {
-        return waterMarkTextSize;
+    fun getWaterMarkTextSize(): Float {
+        return waterMarkTextSize
     }
 
     /**
@@ -801,9 +862,9 @@ public class MediaBuilder {
      * @param waterMarkTextColor 文字颜色
      * @return this
      */
-    public MediaBuilder setWaterMarkTextColor(@ColorInt int waterMarkTextColor) {
-        this.waterMarkTextColor = waterMarkTextColor;
-        return this;
+    fun setWaterMarkTextColor(waterMarkTextColor: Int): MediaBuilder {
+        this.waterMarkTextColor = waterMarkTextColor
+        return this
     }
 
     /**
@@ -811,50 +872,54 @@ public class MediaBuilder {
      *
      * @return 文字颜色
      */
-    public @ColorInt int getWaterMarkTextColor() {
-        return waterMarkTextColor;
+    fun getWaterMarkTextColor(): Int {
+        return waterMarkTextColor
     }
 
     /**
      * 图片子目录，示例：/coderf/image
      * @return 子目录
      */
-    public String getImageSubPath() {
-        return imageSubPath;
+    fun getImageSubPath(): String? {
+        return imageSubPath
     }
 
     /**
      * 视频子目录，示例：/coderf/video
      * @return 子目录
      */
-    public String getVideoSubPath() {
-        return videoSubPath;
+    fun getVideoSubPath(): String? {
+        return videoSubPath
     }
 
     /**
      * 是否保存到公共目录
      * @return true代表保存到公共目录
      */
-    public boolean isSavePublicPath() {
-        return savePublicPath;
+    fun isSavePublicPath(): Boolean {
+        return savePublicPath
     }
 
     /**
      * 图片输出目录，根据设置的savePublicPath和imageSubPath等拼接输出付目录
      * @return 图片输出目录
      */
-    public String getImageOutPutPath() {
-        if (savePublicPath) {
-            if (TextUtils.isEmpty(imageSubPath)) {
-                return Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES).getAbsolutePath() + File.separator + MediaUtil.getDefaultBasePath(mContext) + File.separator + "image";
+    fun getImageOutPutPath(): String {
+        val publicRoot =
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+                ?.absolutePath
+        return if (savePublicPath && !publicRoot.isNullOrEmpty()) {
+            if (imageSubPath.isNullOrEmpty()) {
+                publicRoot + File.separator + MediaUtil.getDefaultBasePath(mContext) + File.separator + "image"
             } else {
-                return Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES).getAbsolutePath() + File.separator + imageSubPath;
+                publicRoot + File.separator + imageSubPath
             }
         } else {
-            if (TextUtils.isEmpty(imageSubPath)) {
-                return mContext.getExternalFilesDir(Environment.DIRECTORY_PICTURES) + File.separator + "image";
+            val appRoot = appExternalFilesDirPath(Environment.DIRECTORY_PICTURES)
+            if (imageSubPath.isNullOrEmpty()) {
+                appRoot + File.separator + "image"
             } else {
-                return mContext.getExternalFilesDir(Environment.DIRECTORY_PICTURES) + File.separator + imageSubPath;
+                appRoot + File.separator + imageSubPath
             }
         }
     }
@@ -863,60 +928,71 @@ public class MediaBuilder {
      * 视频输出目录，根据设置的savePublicPath和videoSubPath等拼接输出付目录
      * @return 视频输出目录
      */
-    public String getVideoOutPutPath() {
-        if (savePublicPath) {
-            if (TextUtils.isEmpty(videoSubPath)) {
-                return Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES).getAbsolutePath() + File.separator + MediaUtil.getDefaultBasePath(mContext) + File.separator + "video";
+    fun getVideoOutPutPath(): String {
+        val publicRoot = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)
+            ?.absolutePath
+        return if (savePublicPath && !publicRoot.isNullOrEmpty()) {
+            if (videoSubPath.isNullOrEmpty()) {
+                publicRoot + File.separator + MediaUtil.getDefaultBasePath(mContext) + File.separator + "video"
             } else {
-                return Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES).getAbsolutePath() + File.separator + videoSubPath;
+                publicRoot + File.separator + videoSubPath
             }
         } else {
-            if (TextUtils.isEmpty(videoSubPath)) {
-                return mContext.getExternalFilesDir(Environment.DIRECTORY_MOVIES) + File.separator + "video";
+            val appRoot = appExternalFilesDirPath(Environment.DIRECTORY_MOVIES)
+            if (videoSubPath.isNullOrEmpty()) {
+                appRoot + File.separator + "video"
             } else {
-                return mContext.getExternalFilesDir(Environment.DIRECTORY_MOVIES) + File.separator + videoSubPath;
+                appRoot + File.separator + videoSubPath
             }
         }
+    }
+
+    /**
+     * 应用私有外部目录；[Context.getExternalFilesDir] 为 null 时回退 [Context.getFilesDir]。
+     */
+    private fun appExternalFilesDirPath(type: String): String {
+        return mContext.getExternalFilesDir(type)?.absolutePath
+            ?: mContext.filesDir.absolutePath
     }
 
     /**
      * 图片目标体积（kb）。默认 200。
      */
-    public MediaBuilder setImageTargetSizeKb(int targetSizeKb) {
-        this.imageTargetSizeKb = Math.max(1, targetSizeKb);
-        this.imageCompressOptions = null;
-        return this;
+    fun setImageTargetSizeKb(targetSizeKb: Int): MediaBuilder {
+        this.imageTargetSizeKb = 1.coerceAtLeast(targetSizeKb)
+        this.imageCompressOptions = null
+        return this
     }
 
     /**
      * 小于该 kb 则跳过图片压缩。默认 200。
      */
-    public MediaBuilder setImageSkipUnderKb(int skipUnderKb) {
-        this.imageSkipUnderKb = Math.max(0, skipUnderKb);
-        this.imageCompressOptions = null;
-        return this;
+    fun setImageSkipUnderKb(skipUnderKb: Int): MediaBuilder {
+        this.imageSkipUnderKb = 0.coerceAtLeast(skipUnderKb)
+        this.imageCompressOptions = null
+        return this
     }
 
     /**
      * 图片长边上限（px）。0 表示不强行限制长边。默认 1920。
      */
-    public MediaBuilder setImageMaxLongSide(int maxLongSide) {
-        this.imageMaxLongSide = Math.max(0, maxLongSide);
-        this.imageCompressOptions = null;
-        return this;
+    fun setImageMaxLongSide(maxLongSide: Int): MediaBuilder {
+        this.imageMaxLongSide = 0.coerceAtLeast(maxLongSide)
+        this.imageCompressOptions = null
+        return this
     }
 
     /**
      * 一次性设置图片压缩 Options。
      */
-    public MediaBuilder setImageCompressOptions(@Nullable ImageCompressOptions options) {
-        this.imageCompressOptions = options;
+    fun setImageCompressOptions(options: ImageCompressOptions?): MediaBuilder {
+        this.imageCompressOptions = options
         if (options != null) {
-            this.imageTargetSizeKb = Math.max(1, options.getTargetSizeKb());
-            this.imageSkipUnderKb = Math.max(0, options.getSkipUnderKb());
-            this.imageMaxLongSide = Math.max(0, options.getMaxLongSide());
+            this.imageTargetSizeKb = 1.coerceAtLeast(options.targetSizeKb)
+            this.imageSkipUnderKb = 0.coerceAtLeast(options.skipUnderKb)
+            this.imageMaxLongSide = 0.coerceAtLeast(options.maxLongSide)
         }
-        return this;
+        return this
     }
 
     /**
@@ -925,9 +1001,9 @@ public class MediaBuilder {
      * @param videoSkipCompressUnderKb 阈值 kb，小于 0 按 0 处理
      * @return this
      */
-    public MediaBuilder setVideoSkipCompressUnderKb(int videoSkipCompressUnderKb) {
-        this.videoSkipCompressUnderKb = Math.max(0, videoSkipCompressUnderKb);
-        return this;
+    fun setVideoSkipCompressUnderKb(videoSkipCompressUnderKb: Int): MediaBuilder {
+        this.videoSkipCompressUnderKb = 0.coerceAtLeast(videoSkipCompressUnderKb)
+        return this
     }
 
     /**
@@ -937,9 +1013,9 @@ public class MediaBuilder {
      * @param videoCompressTimeoutMs 超时毫秒，小于 0 按 0 处理
      * @return this
      */
-    public MediaBuilder setVideoCompressTimeoutMs(long videoCompressTimeoutMs) {
-        this.videoCompressTimeoutMs = Math.max(0L, videoCompressTimeoutMs);
-        return this;
+    fun setVideoCompressTimeoutMs(videoCompressTimeoutMs: Long): MediaBuilder {
+        this.videoCompressTimeoutMs = 0L.coerceAtLeast(videoCompressTimeoutMs)
+        return this
     }
 
     /**
@@ -949,9 +1025,9 @@ public class MediaBuilder {
      * @param fileProviderAuthority 完整 authority
      * @return this
      */
-    public MediaBuilder setFileProviderAuthority(@Nullable String fileProviderAuthority) {
-        this.fileProviderAuthority = TextUtils.isEmpty(fileProviderAuthority) ? null : fileProviderAuthority;
-        return this;
+    fun setFileProviderAuthority(fileProviderAuthority: String?): MediaBuilder {
+        this.fileProviderAuthority = fileProviderAuthority
+        return this
     }
 
     /**
@@ -960,9 +1036,9 @@ public class MediaBuilder {
      * @param imageMaxSelectedCount 最大选择的图片数量，最多9张
      * @return this
      */
-    public MediaBuilder setImageMaxSelectedCount(int imageMaxSelectedCount) {
-        this.imageMaxSelectedCount = imageMaxSelectedCount;
-        return this;
+    fun setImageMaxSelectedCount(imageMaxSelectedCount: Int): MediaBuilder {
+        this.imageMaxSelectedCount = imageMaxSelectedCount
+        return this
     }
 
     /**
@@ -971,9 +1047,9 @@ public class MediaBuilder {
      * @param videoMaxSelectedCount 最大选择的图片数量，最多9张
      * @return this
      */
-    public MediaBuilder setVideoMaxSelectedCount(int videoMaxSelectedCount) {
-        this.videoMaxSelectedCount = videoMaxSelectedCount;
-        return this;
+    fun setVideoMaxSelectedCount(videoMaxSelectedCount: Int): MediaBuilder {
+        this.videoMaxSelectedCount = videoMaxSelectedCount
+        return this
     }
 
     /**
@@ -981,9 +1057,9 @@ public class MediaBuilder {
      * @param maxVideoTime 单位秒
      * @return  this
      */
-    public MediaBuilder setMaxVideoTime(int maxVideoTime) {
-        this.maxVideoTime = maxVideoTime;
-        return this;
+    fun setMaxVideoTime(maxVideoTime: Int): MediaBuilder {
+        this.maxVideoTime = maxVideoTime
+        return this
     }
 
     /**
@@ -992,31 +1068,31 @@ public class MediaBuilder {
      * @param videoPreset LOW / MEDIUM / HIGH
      * @return this
      */
-    public MediaBuilder setVideoPreset(VideoExportPreset videoPreset) {
-        this.videoPreset = videoPreset == null ? VideoExportPreset.MEDIUM : videoPreset;
-        this.videoCompressOptions = null;
-        return this;
+    fun setVideoPreset(videoPreset: VideoExportPreset?): MediaBuilder {
+        this.videoPreset = videoPreset ?: VideoExportPreset.MEDIUM
+        this.videoCompressOptions = null
+        return this
     }
 
     /**
      * 一次性设置视频压缩 Options（优先于分项 setter 中的 preset）。
      */
-    public MediaBuilder setVideoCompressOptions(@Nullable VideoCompressOptions options) {
-        this.videoCompressOptions = options;
+    fun setVideoCompressOptions(options: VideoCompressOptions?): MediaBuilder {
+        this.videoCompressOptions = options
         if (options != null) {
-            this.videoPreset = options.getPreset();
-            this.videoSkipCompressUnderKb = Math.max(0, options.getSkipUnderKb());
-            this.videoCompressTimeoutMs = Math.max(0L, options.getTimeoutMs());
+            this.videoPreset = options.preset
+            this.videoSkipCompressUnderKb = 0.coerceAtLeast(options.skipUnderKb)
+            this.videoCompressTimeoutMs = 0L.coerceAtLeast(options.timeoutMs)
         }
-        return this;
+        return this
     }
 
     /**
      * 是否显示加载框
      * @return this
      */
-    public boolean isShowLoading() {
-        return showLoading;
+    fun isShowLoading(): Boolean {
+        return showLoading
     }
 
     /**
@@ -1024,130 +1100,122 @@ public class MediaBuilder {
      * @param showLoading true-显示
      * @return this
      */
-    public MediaBuilder setShowLoading(boolean showLoading) {
-        this.showLoading = showLoading;
-        return this;
+    fun setShowLoading(showLoading: Boolean): MediaBuilder {
+        this.showLoading = showLoading
+        return this
     }
 
     /**
      * 获取LifeCycle
      * @return LifecycleOwner
      */
-    public LifecycleOwner getLifecycleOwner() {
-        return lifecycleOwner;
+    fun getLifecycleOwner(): LifecycleOwner? {
+        return lifecycleOwner
     }
 
     /**
      * 获取视频最大时长
      * @return 单位描
      */
-    public int getMaxVideoTime() {
-        return maxVideoTime;
+    fun getMaxVideoTime(): Int {
+        return maxVideoTime
     }
 
     /**
      * 获取视频导出档位。
      */
-    public VideoExportPreset getVideoPreset() {
-        return videoPreset == null ? VideoExportPreset.MEDIUM : videoPreset;
+    fun getVideoPreset(): VideoExportPreset {
+        return videoPreset ?: VideoExportPreset.MEDIUM
     }
 
-    @Nullable
-    public VideoCompressOptions getVideoCompressOptions() {
-        return videoCompressOptions;
+    fun getVideoCompressOptions(): VideoCompressOptions? {
+        return videoCompressOptions
     }
 
     /**
      * 解析最终视频压缩参数（Options 对象优先，否则由分项字段组装）。
      */
-    @NonNull
-    public VideoCompressOptions resolvedVideoCompressOptions() {
-        if (videoCompressOptions != null) {
-            return videoCompressOptions;
-        }
-        return new VideoCompressOptions(
-                getVideoPreset(),
-                null,
-                null,
-                true,
-                videoSkipCompressUnderKb,
-                videoCompressTimeoutMs
-        );
+    fun resolvedVideoCompressOptions(): VideoCompressOptions {
+        videoCompressOptions?.let { return it }
+        return VideoCompressOptions(
+            getVideoPreset(),
+            null,
+            null,
+            true,
+            videoSkipCompressUnderKb,
+            videoCompressTimeoutMs
+        )
     }
 
     /**
      * 获取图片最大选择数量
      * @return 图片最大选择数量
      */
-    public int getImageMaxSelectedCount() {
-        return imageMaxSelectedCount;
+    fun getImageMaxSelectedCount(): Int {
+        return imageMaxSelectedCount
     }
 
-    public int getImageTargetSizeKb() {
-        return imageTargetSizeKb;
+    fun getImageTargetSizeKb(): Int {
+        return imageTargetSizeKb
     }
 
-    public int getImageSkipUnderKb() {
-        return imageSkipUnderKb;
+    fun getImageSkipUnderKb(): Int {
+        return imageSkipUnderKb
     }
 
-    public int getImageMaxLongSide() {
-        return imageMaxLongSide;
+    fun getImageMaxLongSide(): Int {
+        return imageMaxLongSide
     }
 
-    @Nullable
-    public ImageCompressOptions getImageCompressOptions() {
-        return imageCompressOptions;
+    fun getImageCompressOptions(): ImageCompressOptions? {
+        return imageCompressOptions
     }
 
     /**
      * 解析最终图片压缩参数。
      */
-    @NonNull
-    public ImageCompressOptions resolvedImageCompressOptions() {
-        if (imageCompressOptions != null) {
-            return imageCompressOptions;
-        }
-        return new ImageCompressOptions(
-                imageMaxLongSide,
-                Math.max(1, imageTargetSizeKb),
-                Math.max(0, imageSkipUnderKb),
-                ImageOutputFormat.WEBP,
-                80
-        );
+    fun resolvedImageCompressOptions(): ImageCompressOptions {
+        imageCompressOptions?.let { return it }
+        return ImageCompressOptions(
+            imageMaxLongSide,
+            1.coerceAtLeast(imageTargetSizeKb),
+            0.coerceAtLeast(imageSkipUnderKb),
+            ImageOutputFormat.WEBP,
+            80
+        )
     }
 
     /**
      * 视频跳过压缩的大小阈值（kb）。0 表示始终压缩
      */
-    public int getVideoSkipCompressUnderKb() {
-        return videoSkipCompressUnderKb;
+    fun getVideoSkipCompressUnderKb(): Int {
+        return videoSkipCompressUnderKb
     }
 
     /**
      * 单次视频压缩超时毫秒。0 表示不启用超时。
      */
-    public long getVideoCompressTimeoutMs() {
-        return videoCompressTimeoutMs;
+    fun getVideoCompressTimeoutMs(): Long {
+        return videoCompressTimeoutMs
     }
 
     /**
      * 解析 FileProvider authority：自定义值优先，否则 {@code packageName.FileProvider}
      */
-    @NonNull
-    public String getFileProviderAuthority() {
-        if (TextUtils.isEmpty(fileProviderAuthority)) {
-            return mContext.getPackageName() + FILE_PROVIDER_SUFFIX;
+    fun getFileProviderAuthority(): String {
+        val custom = fileProviderAuthority
+        return if (custom.isNullOrEmpty()) {
+            mContext.packageName + FILE_PROVIDER_SUFFIX
+        } else {
+            custom
         }
-        return fileProviderAuthority;
     }
 
     /**
      * 将本地文件转为 FileProvider Uri（authority 跟随 {@link #getFileProviderAuthority()}）
      */
-    @NonNull
-    public Uri fileProviderUri(@NonNull File file) {
-        return FileProvider.getUriForFile(mContext, getFileProviderAuthority(), file);
+    fun fileProviderUri(file: File): Uri {
+        return FileProvider.getUriForFile(mContext, getFileProviderAuthority(), file)
     }
 
 
@@ -1155,141 +1223,145 @@ public class MediaBuilder {
      * 获取选择的类型
      * @return 选择类型
      */
-    public MediaPickerTypeEnum getChooseType() {
-        return chooseType;
+    fun getChooseType(): MediaPickerTypeEnum {
+        return chooseType
     }
 
     /**
      * 是否在系统相机拍照成功后写入俯仰/偏航/翻滚角及经纬度海拔到 EXIF。
      * 默认 false，需显式开启；写入失败不阻断原有流程。
      */
-    public boolean isWriteCaptureExifMetadata() {
-        return writeCaptureExifMetadata;
+    fun isWriteCaptureExifMetadata(): Boolean {
+        return writeCaptureExifMetadata
     }
 
-    public MediaBuilder setWriteCaptureExifMetadata(boolean writeCaptureExifMetadata) {
-        this.writeCaptureExifMetadata = writeCaptureExifMetadata;
-        return this;
+    fun setWriteCaptureExifMetadata(writeCaptureExifMetadata: Boolean): MediaBuilder {
+        this.writeCaptureExifMetadata = writeCaptureExifMetadata
+        return this
     }
 
-    public boolean isRequestCaptureExifLocationPermission() {
-        return requestCaptureExifLocationPermission;
+    fun isRequestCaptureExifLocationPermission(): Boolean {
+        return requestCaptureExifLocationPermission
     }
 
-    public MediaBuilder setRequestCaptureExifLocationPermission(boolean requestCaptureExifLocationPermission) {
-        this.requestCaptureExifLocationPermission = requestCaptureExifLocationPermission;
-        return this;
+    fun setRequestCaptureExifLocationPermission(requestCaptureExifLocationPermission: Boolean): MediaBuilder {
+        this.requestCaptureExifLocationPermission = requestCaptureExifLocationPermission
+        return this
     }
 
-    public boolean isShowCaptureExifPermissionDialog() {
-        return showCaptureExifPermissionDialog;
+    fun isShowCaptureExifPermissionDialog(): Boolean {
+        return showCaptureExifPermissionDialog
     }
 
-    public MediaBuilder setShowCaptureExifPermissionDialog(boolean showCaptureExifPermissionDialog) {
-        this.showCaptureExifPermissionDialog = showCaptureExifPermissionDialog;
-        return this;
+    fun setShowCaptureExifPermissionDialog(showCaptureExifPermissionDialog: Boolean): MediaBuilder {
+        this.showCaptureExifPermissionDialog = showCaptureExifPermissionDialog
+        return this
     }
 
-    public String getCaptureExifPermissionPositiveText() {
-        return captureExifPermissionPositiveText;
+    fun getCaptureExifPermissionPositiveText(): String? {
+        return captureExifPermissionPositiveText
     }
 
-    public MediaBuilder setCaptureExifPermissionPositiveText(String captureExifPermissionPositiveText) {
-        this.captureExifPermissionPositiveText = captureExifPermissionPositiveText;
-        return this;
+    fun setCaptureExifPermissionPositiveText(captureExifPermissionPositiveText: String?): MediaBuilder {
+        this.captureExifPermissionPositiveText = captureExifPermissionPositiveText
+        return this
     }
 
-    public String getCaptureExifPermissionNegativeText() {
-        return captureExifPermissionNegativeText;
+    fun getCaptureExifPermissionNegativeText(): String? {
+        return captureExifPermissionNegativeText
     }
 
-    public MediaBuilder setCaptureExifPermissionNegativeText(String captureExifPermissionNegativeText) {
-        this.captureExifPermissionNegativeText = captureExifPermissionNegativeText;
-        return this;
+    fun setCaptureExifPermissionNegativeText(captureExifPermissionNegativeText: String?): MediaBuilder {
+        this.captureExifPermissionNegativeText = captureExifPermissionNegativeText
+        return this
     }
 
-    public SpannableString getCaptureExifPermissionSpannableContent() {
-        return captureExifPermissionSpannableContent;
+    fun getCaptureExifPermissionSpannableContent(): SpannableString? {
+        return captureExifPermissionSpannableContent
     }
 
-    public MediaBuilder setCaptureExifPermissionSpannableContent(SpannableString captureExifPermissionSpannableContent) {
-        this.captureExifPermissionSpannableContent = captureExifPermissionSpannableContent;
-        return this;
+    fun setCaptureExifPermissionSpannableContent(captureExifPermissionSpannableContent: SpannableString?): MediaBuilder {
+        this.captureExifPermissionSpannableContent = captureExifPermissionSpannableContent
+        return this
     }
 
-    public String getCaptureExifPermissionMessage() {
-        return captureExifPermissionMessage;
+    fun getCaptureExifPermissionMessage(): String? {
+        return captureExifPermissionMessage
     }
 
-    public MediaBuilder setCaptureExifPermissionMessage(String captureExifPermissionMessage) {
-        this.captureExifPermissionMessage = captureExifPermissionMessage;
-        return this;
+    fun setCaptureExifPermissionMessage(captureExifPermissionMessage: String?): MediaBuilder {
+        this.captureExifPermissionMessage = captureExifPermissionMessage
+        return this
     }
 
-    public String getCaptureExifPermissionDeniedMessage() {
-        return captureExifPermissionDeniedMessage;
+    fun getCaptureExifPermissionDeniedMessage(): String? {
+        return captureExifPermissionDeniedMessage
     }
 
-    public MediaBuilder setCaptureExifPermissionDeniedMessage(String captureExifPermissionDeniedMessage) {
-        this.captureExifPermissionDeniedMessage = captureExifPermissionDeniedMessage;
-        return this;
+    fun setCaptureExifPermissionDeniedMessage(captureExifPermissionDeniedMessage: String?): MediaBuilder {
+        this.captureExifPermissionDeniedMessage = captureExifPermissionDeniedMessage
+        return this
     }
 
-    public boolean isShowCaptureExifPermissionDeniedTip() {
-        return showCaptureExifPermissionDeniedTip;
+    fun isShowCaptureExifPermissionDeniedTip(): Boolean {
+        return showCaptureExifPermissionDeniedTip
     }
 
-    public MediaBuilder setShowCaptureExifPermissionDeniedTip(boolean showCaptureExifPermissionDeniedTip) {
-        this.showCaptureExifPermissionDeniedTip = showCaptureExifPermissionDeniedTip;
-        return this;
+    fun setShowCaptureExifPermissionDeniedTip(showCaptureExifPermissionDeniedTip: Boolean): MediaBuilder {
+        this.showCaptureExifPermissionDeniedTip = showCaptureExifPermissionDeniedTip
+        return this
     }
 
-    public OnDialogInterfaceClickListener getOnCaptureExifPermissionPositiveClickListener() {
-        return onCaptureExifPermissionPositiveClickListener;
+    fun getOnCaptureExifPermissionPositiveClickListener(): OnDialogInterfaceClickListener? {
+        return onCaptureExifPermissionPositiveClickListener
     }
 
-    public MediaBuilder setOnCaptureExifPermissionPositiveClickListener(
-            OnDialogInterfaceClickListener onCaptureExifPermissionPositiveClickListener) {
-        this.onCaptureExifPermissionPositiveClickListener = onCaptureExifPermissionPositiveClickListener;
-        return this;
+    fun setOnCaptureExifPermissionPositiveClickListener(
+        onCaptureExifPermissionPositiveClickListener: OnDialogInterfaceClickListener,
+    ): MediaBuilder {
+        this.onCaptureExifPermissionPositiveClickListener =
+            onCaptureExifPermissionPositiveClickListener
+        return this
     }
 
-    public OnDialogInterfaceClickListener getOnCaptureExifPermissionNegativeClickListener() {
-        return onCaptureExifPermissionNegativeClickListener;
+    fun getOnCaptureExifPermissionNegativeClickListener(): OnDialogInterfaceClickListener? {
+        return onCaptureExifPermissionNegativeClickListener
     }
 
-    public MediaBuilder setOnCaptureExifPermissionNegativeClickListener(
-            OnDialogInterfaceClickListener onCaptureExifPermissionNegativeClickListener) {
-        this.onCaptureExifPermissionNegativeClickListener = onCaptureExifPermissionNegativeClickListener;
-        return this;
+    fun setOnCaptureExifPermissionNegativeClickListener(
+        onCaptureExifPermissionNegativeClickListener: OnDialogInterfaceClickListener,
+    ): MediaBuilder {
+        this.onCaptureExifPermissionNegativeClickListener =
+            onCaptureExifPermissionNegativeClickListener
+        return this
     }
 
-    public boolean hasCaptureExifPermissionPositiveTextColor() {
-        return hasCaptureExifPermissionPositiveTextColor;
+    fun hasCaptureExifPermissionPositiveTextColor(): Boolean {
+        return hasCaptureExifPermissionPositiveTextColor
     }
 
-    public @ColorInt int getCaptureExifPermissionPositiveTextColor() {
-        return captureExifPermissionPositiveTextColor;
+    fun getCaptureExifPermissionPositiveTextColor(): Int {
+        return captureExifPermissionPositiveTextColor
     }
 
-    public MediaBuilder setCaptureExifPermissionPositiveTextColor(@ColorInt int captureExifPermissionPositiveTextColor) {
-        this.captureExifPermissionPositiveTextColor = captureExifPermissionPositiveTextColor;
-        this.hasCaptureExifPermissionPositiveTextColor = true;
-        return this;
+    fun setCaptureExifPermissionPositiveTextColor(captureExifPermissionPositiveTextColor: Int): MediaBuilder {
+        this.captureExifPermissionPositiveTextColor = captureExifPermissionPositiveTextColor
+        this.hasCaptureExifPermissionPositiveTextColor = true
+        return this
     }
 
-    public boolean hasCaptureExifPermissionNegativeTextColor() {
-        return hasCaptureExifPermissionNegativeTextColor;
+    fun hasCaptureExifPermissionNegativeTextColor(): Boolean {
+        return hasCaptureExifPermissionNegativeTextColor
     }
 
-    public @ColorInt int getCaptureExifPermissionNegativeTextColor() {
-        return captureExifPermissionNegativeTextColor;
+    fun getCaptureExifPermissionNegativeTextColor(): Int {
+        return captureExifPermissionNegativeTextColor
     }
 
-    public MediaBuilder setCaptureExifPermissionNegativeTextColor(@ColorInt int captureExifPermissionNegativeTextColor) {
-        this.captureExifPermissionNegativeTextColor = captureExifPermissionNegativeTextColor;
-        this.hasCaptureExifPermissionNegativeTextColor = true;
-        return this;
+    fun setCaptureExifPermissionNegativeTextColor(captureExifPermissionNegativeTextColor: Int): MediaBuilder {
+        this.captureExifPermissionNegativeTextColor = captureExifPermissionNegativeTextColor
+        this.hasCaptureExifPermissionNegativeTextColor = true
+        return this
     }
 
     /**
@@ -1297,8 +1369,8 @@ public class MediaBuilder {
      *
      * @return MIME 类型，默认 image/jpeg
      */
-    public String getCaptureImageMimeType() {
-        return captureImageMimeType;
+    fun getCaptureImageMimeType(): String {
+        return captureImageMimeType
     }
 
     /**
@@ -1307,10 +1379,10 @@ public class MediaBuilder {
      * @param captureImageMimeType MIME 类型，如 image/jpeg；传 null 或空则恢复默认
      * @return this
      */
-    public MediaBuilder setCaptureImageMimeType(@Nullable String captureImageMimeType) {
-        this.captureImageMimeType = TextUtils.isEmpty(captureImageMimeType)
-                ? DEFAULT_CAPTURE_IMAGE_MIME_TYPE : captureImageMimeType;
-        return this;
+    fun setCaptureImageMimeType(captureImageMimeType: String?): MediaBuilder {
+        this.captureImageMimeType = captureImageMimeType?.takeIf { it.isNotEmpty() }
+            ?: DEFAULT_CAPTURE_IMAGE_MIME_TYPE
+        return this
     }
 
     /**
@@ -1318,8 +1390,8 @@ public class MediaBuilder {
      *
      * @return 扩展名（含点号），默认 .jpg
      */
-    public String getCaptureImageExtension() {
-        return captureImageExtension;
+    fun getCaptureImageExtension(): String {
+        return captureImageExtension
     }
 
     /**
@@ -1329,9 +1401,10 @@ public class MediaBuilder {
      * @param captureImageExtension 扩展名，如 .jpg 或 jpg；传 null 或空则恢复默认
      * @return this
      */
-    public MediaBuilder setCaptureImageExtension(@Nullable String captureImageExtension) {
-        this.captureImageExtension = normalizeExtension(captureImageExtension, DEFAULT_CAPTURE_IMAGE_EXTENSION);
-        return this;
+    fun setCaptureImageExtension(captureImageExtension: String?): MediaBuilder {
+        this.captureImageExtension =
+            normalizeExtension(captureImageExtension, DEFAULT_CAPTURE_IMAGE_EXTENSION)
+        return this
     }
 
     /**
@@ -1343,8 +1416,8 @@ public class MediaBuilder {
      * @param fileExtension 文件扩展名，如 .jpg；传 null 或空则使用默认
      * @return this
      */
-    public MediaBuilder setCaptureImageFormat(@Nullable String mimeType, @Nullable String fileExtension) {
-        return setCaptureImageMimeType(mimeType).setCaptureImageExtension(fileExtension);
+    fun setCaptureImageFormat(mimeType: String?, fileExtension: String?): MediaBuilder {
+        return setCaptureImageMimeType(mimeType).setCaptureImageExtension(fileExtension)
     }
 
     /**
@@ -1352,8 +1425,8 @@ public class MediaBuilder {
      *
      * @return MIME 类型，默认 video/mp4
      */
-    public String getCaptureVideoMimeType() {
-        return captureVideoMimeType;
+    fun getCaptureVideoMimeType(): String {
+        return captureVideoMimeType
     }
 
     /**
@@ -1362,10 +1435,10 @@ public class MediaBuilder {
      * @param captureVideoMimeType MIME 类型，如 video/mp4；传 null 或空则恢复默认
      * @return this
      */
-    public MediaBuilder setCaptureVideoMimeType(@Nullable String captureVideoMimeType) {
-        this.captureVideoMimeType = TextUtils.isEmpty(captureVideoMimeType)
-                ? DEFAULT_CAPTURE_VIDEO_MIME_TYPE : captureVideoMimeType;
-        return this;
+    fun setCaptureVideoMimeType(captureVideoMimeType: String?): MediaBuilder {
+        this.captureVideoMimeType = captureVideoMimeType?.takeIf { it.isNotEmpty() }
+            ?: DEFAULT_CAPTURE_VIDEO_MIME_TYPE
+        return this
     }
 
     /**
@@ -1373,8 +1446,8 @@ public class MediaBuilder {
      *
      * @return 扩展名（含点号），默认 .mp4
      */
-    public String getCaptureVideoExtension() {
-        return captureVideoExtension;
+    fun getCaptureVideoExtension(): String {
+        return captureVideoExtension
     }
 
     /**
@@ -1384,9 +1457,10 @@ public class MediaBuilder {
      * @param captureVideoExtension 扩展名，如 .mp4 或 mp4；传 null 或空则恢复默认
      * @return this
      */
-    public MediaBuilder setCaptureVideoExtension(@Nullable String captureVideoExtension) {
-        this.captureVideoExtension = normalizeExtension(captureVideoExtension, DEFAULT_CAPTURE_VIDEO_EXTENSION);
-        return this;
+    fun setCaptureVideoExtension(captureVideoExtension: String?): MediaBuilder {
+        this.captureVideoExtension =
+            normalizeExtension(captureVideoExtension, DEFAULT_CAPTURE_VIDEO_EXTENSION)
+        return this
     }
 
     /**
@@ -1398,8 +1472,8 @@ public class MediaBuilder {
      * @param fileExtension 文件扩展名，如 .mp4；传 null 或空则使用默认
      * @return this
      */
-    public MediaBuilder setCaptureVideoFormat(@Nullable String mimeType, @Nullable String fileExtension) {
-        return setCaptureVideoMimeType(mimeType).setCaptureVideoExtension(fileExtension);
+    fun setCaptureVideoFormat(mimeType: String?, fileExtension: String?): MediaBuilder {
+        return setCaptureVideoMimeType(mimeType).setCaptureVideoExtension(fileExtension)
     }
 
     /**
@@ -1407,8 +1481,8 @@ public class MediaBuilder {
      *
      * @return 如 IMAGE_20250702120000.jpg
      */
-    public String buildCaptureImageFileName() {
-        return "IMAGE_" + MediaUtil.getCurrentTime() + captureImageExtension;
+    fun buildCaptureImageFileName(): String {
+        return "IMAGE_" + MediaUtil.getCurrentTime() + captureImageExtension
     }
 
     /**
@@ -1416,8 +1490,8 @@ public class MediaBuilder {
      *
      * @return 如 VIDEO_20250702120000.mp4
      */
-    public String buildCaptureVideoFileName() {
-        return "VIDEO_" + MediaUtil.getCurrentTime() + captureVideoExtension;
+    fun buildCaptureVideoFileName(): String {
+        return "VIDEO_" + MediaUtil.getCurrentTime() + captureVideoExtension
     }
 
     /**
@@ -1426,8 +1500,9 @@ public class MediaBuilder {
      * @param prefix 文件名前缀，如 IMG_、IMAGE_WM_
      * @return 不含扩展名的基础文件名
      */
-    public String buildImageOutputBaseName(String prefix) {
-        return MediaUtil.getNoRepeatFileName(getImageOutPutPath(), prefix, captureImageExtension);
+    fun buildImageOutputBaseName(prefix: String): String {
+        return MediaUtil.getNoRepeatFileName(getImageOutPutPath(), prefix, captureImageExtension)
+            ?: (prefix + MediaUtil.getCurrentTime())
     }
 
     /**
@@ -1436,8 +1511,8 @@ public class MediaBuilder {
      * @param prefix 文件名前缀，如 IMG_、IMAGE_WM_
      * @return 输出文件对象
      */
-    public File buildImageOutputFile(String prefix) {
-        return new File(getImageOutPutPath(), buildImageOutputBaseName(prefix) + captureImageExtension);
+    fun buildImageOutputFile(prefix: String): File {
+        return File(getImageOutPutPath(), buildImageOutputBaseName(prefix) + captureImageExtension)
     }
 
     /**
@@ -1446,8 +1521,9 @@ public class MediaBuilder {
      * @param prefix 文件名前缀，如 VIDEO_
      * @return 不含扩展名的基础文件名
      */
-    public String buildVideoOutputBaseName(String prefix) {
-        return MediaUtil.getNoRepeatFileName(getVideoOutPutPath(), prefix, captureVideoExtension);
+    fun buildVideoOutputBaseName(prefix: String): String {
+        return MediaUtil.getNoRepeatFileName(getVideoOutPutPath(), prefix, captureVideoExtension)
+            ?: (prefix + MediaUtil.getCurrentTime())
     }
 
     /**
@@ -1456,34 +1532,31 @@ public class MediaBuilder {
      * @param prefix 文件名前缀，如 VIDEO_
      * @return 输出文件对象
      */
-    public File buildVideoOutputFile(String prefix) {
-        return new File(getVideoOutPutPath(), buildVideoOutputBaseName(prefix) + captureVideoExtension);
+    fun buildVideoOutputFile(prefix: String): File {
+        return File(getVideoOutPutPath(), buildVideoOutputBaseName(prefix) + captureVideoExtension)
     }
 
-    private static String normalizeExtension(@Nullable String extension, String defaultExtension) {
-        if (TextUtils.isEmpty(extension)) {
-            return defaultExtension;
-        }
-        return extension.startsWith(".") ? extension : "." + extension;
+    private fun normalizeExtension(extension: String?, defaultExtension: String): String {
+        val ext = extension?.takeIf { it.isNotEmpty() } ?: return defaultExtension
+        return if (ext.startsWith(".")) ext else ".$ext"
     }
 
     /**
      * 获取视频最大选择数量
      * @return 视频最大选择数量
      */
-    public int getVideoMaxSelectedCount() {
-        return videoMaxSelectedCount;
+    fun getVideoMaxSelectedCount(): Int {
+        return videoMaxSelectedCount
     }
 
     /**
      * 创建MediaHelper对象
      */
-    public MediaHelper builder() {
+    fun builder(): MediaHelper {
         if (lifecycleOwner == null) {
-            throw new RuntimeException("please bind lifecycle");
+            throw RuntimeException("please bind lifecycle")
         }
-        return new MediaHelper(this);
+        return MediaHelper(this)
     }
 
 }
-

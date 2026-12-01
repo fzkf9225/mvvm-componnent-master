@@ -1,61 +1,50 @@
-package io.coderf.arklab.media.helper;
+package io.coderf.arklab.media.helper
 
-import android.app.Activity;
-import android.content.Context;
-import android.content.Intent;
-import android.net.Uri;
-
-import androidx.activity.result.contract.ActivityResultContract;
-import androidx.annotation.CallSuper;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-
-import io.coderf.arklab.media.bean.SelectorOptions;
-import io.coderf.arklab.media.enums.MediaTypeEnum;
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.result.contract.ActivityResultContract
+import io.coderf.arklab.media.bean.SelectorOptions
+import io.coderf.arklab.media.enums.MediaTypeEnum
 
 /**
- * OpenSingleSelector 类。
+ * 传统单选（OPEN_DOCUMENT）合约。
  *
  * @author fz
  * @version 1.0
  * @since 1.0
  * @created 2025/8/7 15:12
+ * @updated 2026/12/1
  */
-public class OpenSingleSelector extends ActivityResultContract<SelectorOptions, Uri> {
-    private SelectorOptions selectorOptions;
+class OpenSingleSelector : ActivityResultContract<SelectorOptions, Uri>() {
 
-    public SelectorOptions getSelectorOptions() {
-        return selectorOptions;
+    private var selectorOptions: SelectorOptions? = null
+
+    fun getSelectorOptions(): SelectorOptions? = selectorOptions
+
+    fun getMediaType(): MediaTypeEnum? = selectorOptions?.mediaTypeEnum
+
+    override fun createIntent(context: Context, input: SelectorOptions): Intent {
+        selectorOptions = input
+        val types = input.type ?: emptyArray()
+        return Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .putExtra(Intent.EXTRA_MIME_TYPES, types)
+            .setType("*/*")
     }
 
-    public MediaTypeEnum getMediaType() {
-        return selectorOptions.getMediaTypeEnum();
-    }
+    override fun getSynchronousResult(
+        context: Context,
+        input: SelectorOptions,
+    ): SynchronousResult<Uri>? = null
 
-    @NonNull
-    @CallSuper
-    @Override
-    public Intent createIntent(@NonNull Context context, SelectorOptions input) {
-        this.selectorOptions = input;
-        return new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .putExtra(Intent.EXTRA_MIME_TYPES, input.getType())
-                .setType("*/*");
-    }
-
-    @Nullable
-    @Override
-    public final ActivityResultContract.SynchronousResult<Uri> getSynchronousResult(
-            @NonNull Context context,
-            SelectorOptions input
-    ) {
-        return null;
-    }
-
-    @Nullable
-    @Override
-    public final Uri parseResult(int resultCode, @Nullable Intent intent) {
-        return (resultCode == Activity.RESULT_OK && intent != null) ? intent.getData() : null;
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri {
+        if (resultCode == Activity.RESULT_OK && intent != null) {
+            val data = intent.data
+            if (data != null) {
+                return data
+            }
+        }
+        return Uri.EMPTY
     }
 }
-
-

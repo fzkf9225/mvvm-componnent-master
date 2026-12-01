@@ -1,118 +1,100 @@
-package io.coderf.arklab.media.dialog;
+package io.coderf.arklab.media.dialog
 
-import android.content.Context;
-import android.graphics.drawable.Drawable;
-import android.text.SpannableString;
-
-import androidx.annotation.ColorInt;
-import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
-
-import io.coderf.arklab.media.R;
-import io.coderf.arklab.media.databinding.MediaTipDialogBinding;
-import io.coderf.arklab.media.listener.OnDialogInterfaceClickListener;
+import android.content.Context
+import android.graphics.drawable.Drawable
+import android.text.SpannableString
+import androidx.annotation.ColorInt
+import androidx.core.content.ContextCompat
+import io.coderf.arklab.media.R
+import io.coderf.arklab.media.databinding.MediaTipDialogBinding
+import io.coderf.arklab.media.listener.OnDialogInterfaceClickListener
 
 /**
- * 请求权限提示弹框。复用 {@link TipDialog} 布局与 {@link MediaBaseDialog} 横屏/刘海补偿，
+ * 请求权限提示弹框。复用 [TipDialog] 布局与 [MediaBaseDialog] 横屏/刘海补偿，
  * 仅默认确认文案为「去授权」。
  *
  * @author fz
  * @version 1.2
  * @since 1.0
- * @updated 2026/10/28
+ * @updated 2026/12/1
  */
-public class PermissionReminderDialog extends TipDialog {
+class PermissionReminderDialog(context: Context) : TipDialog(context) {
 
-    public PermissionReminderDialog(@NonNull Context context) {
-        super(context);
-        setPositiveText(ContextCompat.getString(context, R.string.media_go_to_authorization));
+    init {
+        setPositiveText(ContextCompat.getString(context, R.string.media_go_to_authorization))
     }
 
-    @Override
-    public PermissionReminderDialog setOnPositiveClickListener(
-            OnDialogInterfaceClickListener onPositiveClickListener) {
-        super.setOnPositiveClickListener(onPositiveClickListener);
-        return this;
+    override fun setOnPositiveClickListener(
+        onPositiveClickListener: OnDialogInterfaceClickListener?
+    ): PermissionReminderDialog {
+        super.setOnPositiveClickListener(onPositiveClickListener)
+        return this
     }
 
-    @Override
-    public PermissionReminderDialog setCanOutSide(boolean outSide) {
-        super.setCanOutSide(outSide);
-        return this;
+    override fun setCanOutSide(outSide: Boolean): PermissionReminderDialog {
+        super.setCanOutSide(outSide)
+        return this
     }
 
-    @Override
-    public PermissionReminderDialog setOnNegativeClickListener(
-            OnDialogInterfaceClickListener onNegativeClickListener) {
-        super.setOnNegativeClickListener(onNegativeClickListener);
-        return this;
+    override fun setOnNegativeClickListener(
+        onNegativeClickListener: OnDialogInterfaceClickListener?
+    ): PermissionReminderDialog {
+        super.setOnNegativeClickListener(onNegativeClickListener)
+        return this
     }
 
-    @Override
-    public PermissionReminderDialog setMessage(String message) {
-        super.setMessage(message);
-        return this;
+    override fun setMessage(message: String?): PermissionReminderDialog {
+        super.setMessage(message)
+        return this
     }
 
-    @Override
-    public PermissionReminderDialog setSpannableContent(SpannableString spannableContent) {
-        super.setSpannableContent(spannableContent);
-        return this;
+    override fun setSpannableContent(spannableContent: SpannableString?): PermissionReminderDialog {
+        super.setSpannableContent(spannableContent)
+        return this
     }
 
-    @Override
-    public PermissionReminderDialog setBgDrawable(Drawable bgDrawable) {
-        super.setBgDrawable(bgDrawable);
-        return this;
+    override fun setBgDrawable(bgDrawable: Drawable?): PermissionReminderDialog {
+        super.setBgDrawable(bgDrawable)
+        return this
     }
 
-    @Override
-    public PermissionReminderDialog setPositiveTextColor(@ColorInt int color) {
-        super.setPositiveTextColor(color);
-        return this;
+    override fun setPositiveTextColor(@ColorInt color: Int): PermissionReminderDialog {
+        super.setPositiveTextColor(color)
+        return this
     }
 
-    @Override
-    public PermissionReminderDialog setNegativeTextColor(@ColorInt int color) {
-        super.setNegativeTextColor(color);
-        return this;
+    override fun setNegativeTextColor(@ColorInt color: Int): PermissionReminderDialog {
+        super.setNegativeTextColor(color)
+        return this
     }
 
-    @Override
-    public PermissionReminderDialog setTextColor(@ColorInt int color) {
-        super.setTextColor(color);
-        return this;
+    override fun setTextColor(@ColorInt color: Int): PermissionReminderDialog {
+        super.setTextColor(color)
+        return this
     }
 
-    @Override
-    public PermissionReminderDialog setPositiveText(String positiveText) {
-        super.setPositiveText(positiveText);
-        return this;
+    override fun setPositiveText(positiveText: String?): PermissionReminderDialog {
+        super.setPositiveText(positiveText)
+        return this
     }
 
-    @Override
-    public PermissionReminderDialog setNegativeText(String negativeText) {
-        super.setNegativeText(negativeText);
-        return this;
+    override fun setNegativeText(negativeText: String?): PermissionReminderDialog {
+        super.setNegativeText(negativeText)
+        return this
     }
 
-    @Override
-    public PermissionReminderDialog setWidthRatio(int widthNumerator, int widthDenominator) {
-        super.setWidthRatio(widthNumerator, widthDenominator);
-        return this;
+    override fun setWidthRatio(widthNumerator: Int, widthDenominator: Int): PermissionReminderDialog {
+        super.setWidthRatio(widthNumerator, widthDenominator)
+        return this
     }
 
-    @Override
-    public PermissionReminderDialog builder() {
-        super.builder();
-        return this;
+    override fun builder(): PermissionReminderDialog {
+        super.builder()
+        return this
     }
 
     /**
-     * 与 {@link TipDialog#getBinding()} 相同布局（原 dialog_permission_reminder 已合并）。
+     * 与 [TipDialog.getBinding] 相同布局（原 dialog_permission_reminder 已合并）。
      */
-    @Override
-    public MediaTipDialogBinding getBinding() {
-        return super.getBinding();
-    }
+    override fun getBinding(): MediaTipDialogBinding? = super.getBinding()
 }

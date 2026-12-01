@@ -1,19 +1,14 @@
-package io.coderf.arklab.media.callback;
+package io.coderf.arklab.media.callback
 
-import android.net.Uri;
-
-import androidx.activity.result.ActivityResultCallback;
-
-import java.util.Collections;
-import java.util.List;
-
-import io.coderf.arklab.media.MediaHelper;
-import io.coderf.arklab.media.R;
-import io.coderf.arklab.media.bean.MediaBean;
-import io.coderf.arklab.media.enums.MediaTypeEnum;
-import io.coderf.arklab.media.helper.OpenMultiSelector;
-import io.coderf.arklab.media.helper.OpenPickMultipleMediaSelector;
-import io.coderf.arklab.media.utils.LogUtil;
+import android.net.Uri
+import androidx.activity.result.ActivityResultCallback
+import io.coderf.arklab.media.MediaHelper
+import io.coderf.arklab.media.R
+import io.coderf.arklab.media.bean.MediaBean
+import io.coderf.arklab.media.enums.MediaTypeEnum
+import io.coderf.arklab.media.helper.OpenMultiSelector
+import io.coderf.arklab.media.helper.OpenPickMultipleMediaSelector
+import io.coderf.arklab.media.utils.LogUtil
 
 /**
  * MultiSelectorCallBack 类。
@@ -22,94 +17,118 @@ import io.coderf.arklab.media.utils.LogUtil;
  * @version 1.0
  * @since 1.0
  * @created 2023/11/20 15:00
+ * @updated 2026/12/1
  */
-public class MultiSelectorCallBack implements ActivityResultCallback<List<Uri>> {
-    private final MediaHelper mediaHelper;
-    private OpenMultiSelector multiSelector;
-    private OpenPickMultipleMediaSelector pickMultipleMediaSelector;
+class MultiSelectorCallBack : ActivityResultCallback<List<Uri>> {
+    private val mediaHelper: MediaHelper?
+    private var multiSelector: OpenMultiSelector?
+    private var pickMultipleMediaSelector: OpenPickMultipleMediaSelector?
 
-    public MultiSelectorCallBack(MediaHelper mediaHelper, OpenMultiSelector multiSelector) {
-        this.mediaHelper = mediaHelper;
-        this.multiSelector = multiSelector;
+    constructor(mediaHelper: MediaHelper?, multiSelector: OpenMultiSelector?) {
+        this.mediaHelper = mediaHelper
+        this.multiSelector = multiSelector
+        this.pickMultipleMediaSelector = null
     }
 
-    public MultiSelectorCallBack(MediaHelper mediaHelper, OpenPickMultipleMediaSelector pickMultipleMediaSelector) {
-        this.mediaHelper = mediaHelper;
-        this.pickMultipleMediaSelector = pickMultipleMediaSelector;
+    constructor(mediaHelper: MediaHelper?, pickMultipleMediaSelector: OpenPickMultipleMediaSelector?) {
+        this.mediaHelper = mediaHelper
+        this.pickMultipleMediaSelector = pickMultipleMediaSelector
+        this.multiSelector = null
     }
 
-
-    @Override
-    public void onActivityResult(List<Uri> result) {
-        LogUtil.logger(MediaHelper.TAG, "多选回调：" + result);
-        if (result == null || result.isEmpty()) {
-            mediaHelper.postPickResult(new MediaBean(Collections.emptyList(), getMediaType()));
-            return;
+    override fun onActivityResult(result: List<Uri>) {
+        val helper = mediaHelper ?: return
+        val uris = result as List<Uri>?
+        LogUtil.logger(MediaHelper.TAG, "多选回调：$uris")
+        if (uris.isNullOrEmpty()) {
+            helper.postPickResult(MediaBean(emptyList(), getMediaType()))
+            return
         }
-        if (MediaTypeEnum.IMAGE == getMediaType()) {
-            if (mediaHelper.getMediaBuilder().getImageSelectedListener() != null) {
-                if (result.size() > mediaHelper.getMediaBuilder().getImageMaxSelectedCount() - mediaHelper.getMediaBuilder().getImageSelectedListener().onSelectedCount()) {
-                    mediaHelper.getUIController().showToast(mediaHelper.getMediaBuilder().getContext().getString(
-                            R.string.media_can_select_more_images,
-                            mediaHelper.getMediaBuilder().getImageMaxSelectedCount()
-                                    - mediaHelper.getMediaBuilder().getImageSelectedListener().onSelectedCount()));
-                    return;
+        val builder = helper.getMediaBuilder()
+        when (getMediaType()) {
+            MediaTypeEnum.IMAGE -> {
+                builder.getImageSelectedListener()?.let { listener ->
+                    if (uris.size > builder.getImageMaxSelectedCount() - listener.onSelectedCount()) {
+                        helper.getUIController().showToast(
+                            builder.getContext().getString(
+                                R.string.media_can_select_more_images,
+                                builder.getImageMaxSelectedCount() - listener.onSelectedCount()
+                            )
+                        )
+                        return
+                    }
                 }
+                helper.postPickResult(MediaBean(uris, MediaTypeEnum.IMAGE))
             }
-            mediaHelper.postPickResult(new MediaBean(result, MediaTypeEnum.IMAGE));
-        } else if (MediaTypeEnum.VIDEO == getMediaType()) {
-            if (mediaHelper.getMediaBuilder().getVideoSelectedListener() != null) {
-                if (result.size() > mediaHelper.getMediaBuilder().getVideoMaxSelectedCount() - mediaHelper.getMediaBuilder().getVideoSelectedListener().onSelectedCount()) {
-                    mediaHelper.getUIController().showToast(mediaHelper.getMediaBuilder().getContext().getString(
-                            R.string.media_can_select_more_videos,
-                            mediaHelper.getMediaBuilder().getVideoMaxSelectedCount()
-                                    - mediaHelper.getMediaBuilder().getVideoSelectedListener().onSelectedCount()));
-                    return;
+            MediaTypeEnum.VIDEO -> {
+                builder.getVideoSelectedListener()?.let { listener ->
+                    if (uris.size > builder.getVideoMaxSelectedCount() - listener.onSelectedCount()) {
+                        helper.getUIController().showToast(
+                            builder.getContext().getString(
+                                R.string.media_can_select_more_videos,
+                                builder.getVideoMaxSelectedCount() - listener.onSelectedCount()
+                            )
+                        )
+                        return
+                    }
                 }
+                helper.postPickResult(MediaBean(uris, MediaTypeEnum.VIDEO))
             }
-            mediaHelper.postPickResult(new MediaBean(result, MediaTypeEnum.VIDEO));
-        } else if (MediaTypeEnum.AUDIO == getMediaType()) {
-            if (mediaHelper.getMediaBuilder().getAudioSelectedListener() != null) {
-                if (result.size() > mediaHelper.getMediaBuilder().getAudioMaxSelectedCount() - mediaHelper.getMediaBuilder().getAudioSelectedListener().onSelectedCount()) {
-                    mediaHelper.getUIController().showToast(mediaHelper.getMediaBuilder().getContext().getString(
-                            R.string.media_can_select_more_audios,
-                            mediaHelper.getMediaBuilder().getAudioMaxSelectedCount()
-                                    - mediaHelper.getMediaBuilder().getAudioSelectedListener().onSelectedCount()));
-                    return;
+            MediaTypeEnum.AUDIO -> {
+                builder.getAudioSelectedListener()?.let { listener ->
+                    if (uris.size > builder.getAudioMaxSelectedCount() - listener.onSelectedCount()) {
+                        helper.getUIController().showToast(
+                            builder.getContext().getString(
+                                R.string.media_can_select_more_audios,
+                                builder.getAudioMaxSelectedCount() - listener.onSelectedCount()
+                            )
+                        )
+                        return
+                    }
                 }
+                helper.postPickResult(MediaBean(uris, MediaTypeEnum.AUDIO))
             }
-            mediaHelper.postPickResult(new MediaBean(result, MediaTypeEnum.AUDIO));
-        } else if (MediaTypeEnum.FILE == getMediaType()) {
-            if (mediaHelper.getMediaBuilder().getFileSelectedListener() != null) {
-                if (result.size() > mediaHelper.getMediaBuilder().getFileMaxSelectedCount() - mediaHelper.getMediaBuilder().getFileSelectedListener().onSelectedCount()) {
-                    mediaHelper.getUIController().showToast(mediaHelper.getMediaBuilder().getContext().getString(
-                            R.string.media_can_select_more_files,
-                            mediaHelper.getMediaBuilder().getFileMaxSelectedCount()
-                                    - mediaHelper.getMediaBuilder().getFileSelectedListener().onSelectedCount()));
-                    return;
+            MediaTypeEnum.FILE -> {
+                builder.getFileSelectedListener()?.let { listener ->
+                    if (uris.size > builder.getFileMaxSelectedCount() - listener.onSelectedCount()) {
+                        helper.getUIController().showToast(
+                            builder.getContext().getString(
+                                R.string.media_can_select_more_files,
+                                builder.getFileMaxSelectedCount() - listener.onSelectedCount()
+                            )
+                        )
+                        return
+                    }
                 }
+                helper.postPickResult(MediaBean(uris, MediaTypeEnum.FILE))
             }
-            mediaHelper.postPickResult(new MediaBean(result, MediaTypeEnum.FILE));
-        } else if (MediaTypeEnum.IMAGE_AND_VIDEO == getMediaType()) {
-            if (mediaHelper.getMediaBuilder().getImageAndVideoSelectedListener() != null) {
-                if (result.size() > mediaHelper.getMediaBuilder().getMediaMaxSelectedCount() - mediaHelper.getMediaBuilder().getImageAndVideoSelectedListener().onSelectedCount()) {
-                    mediaHelper.getUIController().showToast(mediaHelper.getMediaBuilder().getContext().getString(
-                            R.string.media_can_select_more_media,
-                            mediaHelper.getMediaBuilder().getMediaMaxSelectedCount()
-                                    - mediaHelper.getMediaBuilder().getImageAndVideoSelectedListener().onSelectedCount()));
-                    return;
+            MediaTypeEnum.IMAGE_AND_VIDEO -> {
+                builder.getImageAndVideoSelectedListener()?.let { listener ->
+                    if (uris.size > builder.getMediaMaxSelectedCount() - listener.onSelectedCount()) {
+                        helper.getUIController().showToast(
+                            builder.getContext().getString(
+                                R.string.media_can_select_more_media,
+                                builder.getMediaMaxSelectedCount() - listener.onSelectedCount()
+                            )
+                        )
+                        return
+                    }
                 }
+                helper.postPickResult(MediaBean(uris, MediaTypeEnum.IMAGE_AND_VIDEO))
             }
-            mediaHelper.postPickResult(new MediaBean(result, MediaTypeEnum.IMAGE_AND_VIDEO));
+            else -> { /* no-op */ }
         }
     }
 
-    public MediaTypeEnum getMediaType() {
-        if (multiSelector != null) {
-            return multiSelector.getMediaType();
-        } else if (pickMultipleMediaSelector != null) {
-            return pickMultipleMediaSelector.getMediaType();
+    fun getMediaType(): MediaTypeEnum {
+        val multiType = multiSelector?.getMediaType()
+        if (multiType != null) {
+            return multiType
         }
-        return MediaTypeEnum.IMAGE_AND_VIDEO;
+        val pickType = pickMultipleMediaSelector?.getMediaType()
+        if (pickType != null) {
+            return pickType
+        }
+        return MediaTypeEnum.IMAGE_AND_VIDEO
     }
 }

@@ -25,8 +25,8 @@ sealed class MediaResult(open val mediaBean: MediaBean) {
     data class WaterMark(override val mediaBean: MediaBean) : MediaResult(mediaBean)
 
     val mediaType: MediaTypeEnum
-        get() = mediaBean.mediaType
+        get() = mediaBean.mediaType ?: MediaTypeEnum.OTHER
 
     val isEmpty: Boolean
-        get() = mediaBean.mediaList.isEmpty()
+        get() = mediaBean.mediaList.isNullOrEmpty()
 }

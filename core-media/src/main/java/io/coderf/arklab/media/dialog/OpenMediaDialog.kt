@@ -1,13 +1,10 @@
-package io.coderf.arklab.media.dialog;
+package io.coderf.arklab.media.dialog
 
-import android.content.Context;
-import android.view.View;
-import android.widget.Toast;
-
-import androidx.annotation.NonNull;
-
-import io.coderf.arklab.media.R;
-import io.coderf.arklab.media.databinding.ChooseMediaDialogBinding;
+import android.content.Context
+import android.view.View
+import android.widget.Toast
+import io.coderf.arklab.media.R
+import io.coderf.arklab.media.databinding.ChooseMediaDialogBinding
 
 /**
  * 选择照片和拍照弹框
@@ -16,142 +13,149 @@ import io.coderf.arklab.media.databinding.ChooseMediaDialogBinding;
  * @version 1.1
  * @since 1.0
  * @created 2024/10/31
- * @updated 2026/9/23
+ * @updated 2026/12/1
  */
-public class OpenMediaDialog extends MediaBaseDialog implements View.OnClickListener {
-    private OnOpenMediaClickListener onOpenMediaClickListener;
-    /**
-     * 只显示拍照
-     */
-    public final static int CAMERA = 1;
-    /**
-     * 只显示摄像
-     */
-    public final static int SHOOT = 2;
-    /**
-     * 只显示相册
-     */
-    public final static int ALBUM = 3;
-    /**
-     * 只显示拍照摄像
-     */
-    public final static int CAMERA_SHOOT = 4;
-    /**
-     * 相册、拍照、录像都显示
-     */
-    public final static int CAMERA_SHOOT_ALBUM = 5;
+class OpenMediaDialog : MediaBaseDialog, View.OnClickListener {
 
-    private int mediaType = CAMERA_SHOOT_ALBUM;
+    private var onOpenMediaClickListener: OnOpenMediaClickListener? = null
 
-    public OpenMediaDialog(@NonNull Context context) {
-        super(context, R.style.media_action_sheet_dialog_style);
+    private var mediaType: Int = CAMERA_SHOOT_ALBUM
+
+    constructor(context: Context) : super(context, R.style.media_action_sheet_dialog_style)
+
+    constructor(context: Context, themeResId: Int) : super(context, themeResId)
+
+    fun setMediaType(mediaType: Int): OpenMediaDialog {
+        this.mediaType = mediaType
+        return this
     }
 
-    public OpenMediaDialog(@NonNull Context context, int themeResId) {
-        super(context, themeResId);
+    fun builder(): OpenMediaDialog {
+        initView()
+        return this
     }
 
-    public OpenMediaDialog setMediaType(int mediaType) {
-        this.mediaType = mediaType;
-        return this;
-    }
+    private var binding: ChooseMediaDialogBinding? = null
 
-    public OpenMediaDialog builder() {
-        initView();
-        return this;
-    }
+    fun getBinding(): ChooseMediaDialogBinding? = binding
 
-    private ChooseMediaDialogBinding binding;
-
-    public ChooseMediaDialogBinding getBinding() {
-        return binding;
-    }
-
-    private void initView() {
-        binding = inflateWithHostAdapt(
-                () -> ChooseMediaDialogBinding.inflate(layoutInflater, null, false));
-        if (mediaType == CAMERA) {
-            binding.takePhoto.setVisibility(View.VISIBLE);
-            binding.choosePhoto.setVisibility(View.GONE);
-            binding.shoot.setVisibility(View.GONE);
-            binding.vShootLine.setVisibility(View.GONE);
-            binding.vTakePhotoLine.setVisibility(View.GONE);
-        } else if (mediaType == SHOOT) {
-            binding.takePhoto.setVisibility(View.GONE);
-            binding.choosePhoto.setVisibility(View.GONE);
-            binding.shoot.setVisibility(View.VISIBLE);
-            binding.vShootLine.setVisibility(View.GONE);
-            binding.vTakePhotoLine.setVisibility(View.GONE);
-        } else if (mediaType == ALBUM) {
-            binding.takePhoto.setVisibility(View.GONE);
-            binding.choosePhoto.setVisibility(View.VISIBLE);
-            binding.shoot.setVisibility(View.GONE);
-            binding.vShootLine.setVisibility(View.GONE);
-            binding.vTakePhotoLine.setVisibility(View.GONE);
-        } else if (mediaType == CAMERA_SHOOT) {
-            binding.takePhoto.setVisibility(View.VISIBLE);
-            binding.choosePhoto.setVisibility(View.GONE);
-            binding.shoot.setVisibility(View.VISIBLE);
-            binding.vShootLine.setVisibility(View.GONE);
-            binding.vTakePhotoLine.setVisibility(View.VISIBLE);
-        } else if (mediaType == CAMERA_SHOOT_ALBUM) {
-            binding.takePhoto.setVisibility(View.VISIBLE);
-            binding.choosePhoto.setVisibility(View.VISIBLE);
-            binding.shoot.setVisibility(View.VISIBLE);
-            binding.vShootLine.setVisibility(View.VISIBLE);
-            binding.vTakePhotoLine.setVisibility(View.VISIBLE);
+    private fun initView() {
+        val viewBinding = inflateWithHostAdapt {
+            ChooseMediaDialogBinding.inflate(layoutInflater, null, false)
         }
-        binding.buttonCancel.setOnClickListener(view -> dismiss());
-        binding.choosePhoto.setOnClickListener(this);
-        binding.takePhoto.setOnClickListener(this);
-        binding.shoot.setOnClickListener(this);
-        setContentView(binding.getRoot());
-        applyBottomWindowLayout();
+        binding = viewBinding
+        when (mediaType) {
+            CAMERA -> {
+                viewBinding.takePhoto.visibility = View.VISIBLE
+                viewBinding.choosePhoto.visibility = View.GONE
+                viewBinding.shoot.visibility = View.GONE
+                viewBinding.vShootLine.visibility = View.GONE
+                viewBinding.vTakePhotoLine.visibility = View.GONE
+            }
+            SHOOT -> {
+                viewBinding.takePhoto.visibility = View.GONE
+                viewBinding.choosePhoto.visibility = View.GONE
+                viewBinding.shoot.visibility = View.VISIBLE
+                viewBinding.vShootLine.visibility = View.GONE
+                viewBinding.vTakePhotoLine.visibility = View.GONE
+            }
+            ALBUM -> {
+                viewBinding.takePhoto.visibility = View.GONE
+                viewBinding.choosePhoto.visibility = View.VISIBLE
+                viewBinding.shoot.visibility = View.GONE
+                viewBinding.vShootLine.visibility = View.GONE
+                viewBinding.vTakePhotoLine.visibility = View.GONE
+            }
+            CAMERA_SHOOT -> {
+                viewBinding.takePhoto.visibility = View.VISIBLE
+                viewBinding.choosePhoto.visibility = View.GONE
+                viewBinding.shoot.visibility = View.VISIBLE
+                viewBinding.vShootLine.visibility = View.GONE
+                viewBinding.vTakePhotoLine.visibility = View.VISIBLE
+            }
+            CAMERA_SHOOT_ALBUM -> {
+                viewBinding.takePhoto.visibility = View.VISIBLE
+                viewBinding.choosePhoto.visibility = View.VISIBLE
+                viewBinding.shoot.visibility = View.VISIBLE
+                viewBinding.vShootLine.visibility = View.VISIBLE
+                viewBinding.vTakePhotoLine.visibility = View.VISIBLE
+            }
+        }
+        viewBinding.buttonCancel.setOnClickListener { dismiss() }
+        viewBinding.choosePhoto.setOnClickListener(this)
+        viewBinding.takePhoto.setOnClickListener(this)
+        viewBinding.shoot.setOnClickListener(this)
+        setContentView(viewBinding.root)
+        applyBottomWindowLayout()
     }
 
-    @Override
-    public void onClick(View v) {
-        int id = v.getId();
-        if (id == R.id.choosePhoto) {
-            if (mediaType == CAMERA || mediaType == SHOOT || mediaType == CAMERA_SHOOT) {
-                Toast.makeText(getContext(), getContext().getString(R.string.media_album_not_supported), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            dismissAfterUserAction(() -> {
-                if (onOpenMediaClickListener != null) {
-                    onOpenMediaClickListener.mediaClick(ALBUM);
+    override fun onClick(v: View) {
+        when (v.id) {
+            R.id.choosePhoto -> {
+                if (mediaType == CAMERA || mediaType == SHOOT || mediaType == CAMERA_SHOOT) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.media_album_not_supported),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return
                 }
-            });
-        } else if (id == R.id.takePhoto) {
-            if (mediaType == ALBUM || mediaType == SHOOT) {
-                Toast.makeText(getContext(), getContext().getString(R.string.media_camera_not_supported), Toast.LENGTH_SHORT).show();
-                return;
+                dismissAfterUserAction(Runnable {
+                    onOpenMediaClickListener?.mediaClick(ALBUM)
+                })
             }
-            dismissAfterUserAction(() -> {
-                if (onOpenMediaClickListener != null) {
-                    onOpenMediaClickListener.mediaClick(CAMERA);
+            R.id.takePhoto -> {
+                if (mediaType == ALBUM || mediaType == SHOOT) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.media_camera_not_supported),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return
                 }
-            });
-        } else if (id == R.id.shoot) {
-            if (mediaType == ALBUM || mediaType == CAMERA) {
-                Toast.makeText(getContext(), getContext().getString(R.string.media_video_record_not_supported), Toast.LENGTH_SHORT).show();
-                return;
+                dismissAfterUserAction(Runnable {
+                    onOpenMediaClickListener?.mediaClick(CAMERA)
+                })
             }
-            dismissAfterUserAction(() -> {
-                if (onOpenMediaClickListener != null) {
-                    onOpenMediaClickListener.mediaClick(SHOOT);
+            R.id.shoot -> {
+                if (mediaType == ALBUM || mediaType == CAMERA) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.media_video_record_not_supported),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return
                 }
-            });
+                dismissAfterUserAction(Runnable {
+                    onOpenMediaClickListener?.mediaClick(SHOOT)
+                })
+            }
         }
     }
 
-    public OpenMediaDialog setOnOpenMediaClickListener(OnOpenMediaClickListener onOpenMediaClickListener) {
-        this.onOpenMediaClickListener = onOpenMediaClickListener;
-        return this;
+    fun setOnOpenMediaClickListener(onOpenMediaClickListener: OnOpenMediaClickListener?): OpenMediaDialog {
+        this.onOpenMediaClickListener = onOpenMediaClickListener
+        return this
     }
 
-    public interface OnOpenMediaClickListener {
-        void mediaClick(int mediaType);
+    interface OnOpenMediaClickListener {
+        fun mediaClick(mediaType: Int)
     }
 
+    companion object {
+        /** 只显示拍照 */
+        const val CAMERA = 1
+
+        /** 只显示摄像 */
+        const val SHOOT = 2
+
+        /** 只显示相册 */
+        const val ALBUM = 3
+
+        /** 只显示拍照摄像 */
+        const val CAMERA_SHOOT = 4
+
+        /** 相册、拍照、录像都显示 */
+        const val CAMERA_SHOOT_ALBUM = 5
+    }
 }

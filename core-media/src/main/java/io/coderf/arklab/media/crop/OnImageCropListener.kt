@@ -1,11 +1,7 @@
-package io.coderf.arklab.media.crop;
+package io.coderf.arklab.media.crop
 
-import android.net.Uri;
-
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-
-import java.io.File;
+import android.net.Uri
+import java.io.File
 
 /**
  * 图片裁剪结果回调。
@@ -14,8 +10,9 @@ import java.io.File;
  * @version 1.0
  * @since 1.0
  * @created 2026/7/31 15:51
+ * @updated 2026/12/1
  */
-public interface OnImageCropListener {
+interface OnImageCropListener {
 
     /**
      * 裁剪成功
@@ -23,12 +20,10 @@ public interface OnImageCropListener {
      * @param outputFile 裁剪后的本地文件
      * @param outputUri  裁剪后的 Uri（优先 FileProvider，失败时回退 file Uri）
      */
-    void onCropSuccess(@NonNull File outputFile, @NonNull Uri outputUri);
+    fun onCropSuccess(outputFile: File, outputUri: Uri)
 
-    /**
-     * 用户取消裁剪
-     */
-    void onCropCancel();
+    /** 用户取消裁剪 */
+    fun onCropCancel()
 
     /**
      * 裁剪失败
@@ -36,5 +31,5 @@ public interface OnImageCropListener {
      * @param message 错误信息，可能为空
      * @param throwable 异常对象，可能为空
      */
-    void onCropError(@Nullable String message, @Nullable Throwable throwable);
+    fun onCropError(message: String?, throwable: Throwable?)
 }

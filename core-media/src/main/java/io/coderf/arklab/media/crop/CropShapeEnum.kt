@@ -1,4 +1,4 @@
-package io.coderf.arklab.media.crop;
+package io.coderf.arklab.media.crop
 
 /**
  * 图片裁剪框形状枚举。
@@ -8,18 +8,17 @@ package io.coderf.arklab.media.crop;
  * @version 1.0
  * @since 1.0
  * @created 2026/7/31 15:51
+ * @updated 2026/12/1
  */
-public enum CropShapeEnum {
-    /**
-     * 圆形裁剪框（输出圆形图片，透明背景 PNG）
-     */
+enum class CropShapeEnum {
+    /** 圆形裁剪框（输出圆形图片，透明背景 PNG） */
     CIRCLE,
-    /**
-     * 正方形裁剪框（宽高比 1:1）
-     */
+
+    /** 正方形裁剪框（宽高比 1:1） */
     SQUARE,
+
     /**
-     * 长方形裁剪框（宽高比由 {@link ImageCropBuilder#setAspectRatio(int, int)} 配置，默认 4:3）
+     * 长方形裁剪框（宽高比由 [ImageCropBuilder.setAspectRatio] 配置，默认 4:3）
      */
     RECTANGLE
 }

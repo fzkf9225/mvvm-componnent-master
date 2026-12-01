@@ -1,27 +1,19 @@
-package io.coderf.arklab.media.callback;
+package io.coderf.arklab.media.callback
 
-import android.content.ContentResolver;
-import android.net.Uri;
-
-import androidx.activity.result.ActivityResultCallback;
-import androidx.annotation.Nullable;
-
-import java.io.FileNotFoundException;
-import java.io.IOException;
-import java.io.InputStream;
-import java.util.Collections;
-import java.util.List;
-
-import io.coderf.arklab.media.MediaBuilder;
-import io.coderf.arklab.media.MediaHelper;
-import io.coderf.arklab.media.bean.MediaBean;
-import io.coderf.arklab.media.enums.MediaTypeEnum;
-import io.coderf.arklab.media.helper.CaptureMetadataHelper;
-import io.coderf.arklab.media.helper.TakeCameraUri;
-import io.coderf.arklab.media.helper.TakeVideoUri;
-import io.coderf.arklab.media.utils.ExifUtil;
-import io.coderf.arklab.media.utils.LogUtil;
-
+import android.content.ContentResolver
+import android.net.Uri
+import androidx.activity.result.ActivityResultCallback
+import io.coderf.arklab.media.MediaBuilder
+import io.coderf.arklab.media.MediaHelper
+import io.coderf.arklab.media.bean.MediaBean
+import io.coderf.arklab.media.enums.MediaTypeEnum
+import io.coderf.arklab.media.helper.CaptureMetadataHelper
+import io.coderf.arklab.media.helper.TakeCameraUri
+import io.coderf.arklab.media.helper.TakeVideoUri
+import io.coderf.arklab.media.utils.ExifUtil
+import io.coderf.arklab.media.utils.LogUtil
+import java.io.FileNotFoundException
+import java.io.IOException
 
 /**
  * CameraCallBack 类。
@@ -30,101 +22,113 @@ import io.coderf.arklab.media.utils.LogUtil;
  * @version 1.0
  * @since 1.0
  * @created 2023/11/20 15:00
+ * @updated 2026/12/1
  */
-public class CameraCallBack implements ActivityResultCallback<Uri> {
-    private final MediaBuilder mediaBuilder;
-    private final MediaHelper mediaHelper;
+class CameraCallBack : ActivityResultCallback<Uri> {
+    private val mediaBuilder: MediaBuilder?
+    private val mediaHelper: MediaHelper?
+    private var takeCameraUri: TakeCameraUri?
+    private var takeVideoUri: TakeVideoUri?
+    private val captureMetadataHelper: CaptureMetadataHelper?
 
-    private TakeCameraUri takeCameraUri;
-
-    private TakeVideoUri takeVideoUri;
-
-    @Nullable
-    private final CaptureMetadataHelper captureMetadataHelper;
-
-    public CameraCallBack(MediaBuilder mediaBuilder, TakeCameraUri takeCameraUri,
-                          @Nullable CaptureMetadataHelper captureMetadataHelper,
-                          MediaHelper mediaHelper) {
-        this.mediaBuilder = mediaBuilder;
-        this.takeCameraUri = takeCameraUri;
-        this.captureMetadataHelper = captureMetadataHelper;
-        this.mediaHelper = mediaHelper;
+    constructor(
+        mediaBuilder: MediaBuilder?,
+        takeCameraUri: TakeCameraUri?,
+        captureMetadataHelper: CaptureMetadataHelper?,
+        mediaHelper: MediaHelper?,
+    ) {
+        this.mediaBuilder = mediaBuilder
+        this.takeCameraUri = takeCameraUri
+        this.captureMetadataHelper = captureMetadataHelper
+        this.mediaHelper = mediaHelper
+        this.takeVideoUri = null
     }
 
-    public CameraCallBack(MediaBuilder mediaBuilder, TakeVideoUri takeVideoUri, MediaHelper mediaHelper) {
-        this.mediaBuilder = mediaBuilder;
-        this.takeVideoUri = takeVideoUri;
-        this.captureMetadataHelper = null;
-        this.mediaHelper = mediaHelper;
+    constructor(
+        mediaBuilder: MediaBuilder?,
+        takeVideoUri: TakeVideoUri?,
+        mediaHelper: MediaHelper?,
+    ) {
+        this.mediaBuilder = mediaBuilder
+        this.takeVideoUri = takeVideoUri
+        this.captureMetadataHelper = null
+        this.mediaHelper = mediaHelper
+        this.takeCameraUri = null
     }
 
-    @Override
-    public void onActivityResult(Uri result) {
-        if (result == null) {
-            notifySelectionCancelled();
-            return;
+    override fun onActivityResult(result: Uri) {
+        val helper = mediaHelper ?: return
+        val builder = mediaBuilder ?: return
+        if (result == Uri.EMPTY) {
+            notifySelectionCancelled(helper)
+            return
         }
-        LogUtil.logger(MediaHelper.TAG, "拍照录像：" + getMediaType() + "，回调：" + result.toString());
-        if (!isFileUriExists(result)) {
-            notifySelectionCancelled();
-            return;
+        val uri = result
+        LogUtil.logger(MediaHelper.TAG, "拍照录像：${getMediaType()}，回调：$uri")
+        if (!isFileUriExists(builder, uri)) {
+            notifySelectionCancelled(helper)
+            return
         }
-        if (MediaTypeEnum.IMAGE == getMediaType()) {
-            writeCaptureExifIfEnabled(result);
-            mediaHelper.postPickResult(new MediaBean(List.of(result), MediaTypeEnum.IMAGE));
-        } else if (MediaTypeEnum.VIDEO == getMediaType()) {
-            mediaHelper.postPickResult(new MediaBean(List.of(result), MediaTypeEnum.VIDEO));
-        } else if (MediaTypeEnum.IMAGE_AND_VIDEO == getMediaType()) {
-            mediaHelper.postPickResult(new MediaBean(List.of(result), MediaTypeEnum.IMAGE_AND_VIDEO));
-        }
-    }
-
-    private void notifySelectionCancelled() {
-        mediaHelper.postPickResult(new MediaBean(Collections.emptyList(), getMediaType()));
-    }
-
-    private void writeCaptureExifIfEnabled(Uri uri) {
-        if (!mediaBuilder.isWriteCaptureExifMetadata() || captureMetadataHelper == null) {
-            return;
-        }
-        ExifUtil.CaptureMetadata metadata = captureMetadataHelper.snapshot();
-        boolean written = ExifUtil.tryWriteCaptureMetadata(mediaBuilder.getContext(), uri, metadata);
-        LogUtil.logger(MediaHelper.TAG, "拍照EXIF写入" + (written ? "成功" : "跳过/失败") + "：" + metadata);
-    }
-
-    public MediaTypeEnum getMediaType() {
-        if (takeCameraUri != null) {
-            return takeCameraUri.getMediaType();
-        } else if (takeVideoUri != null) {
-            return takeVideoUri.getMediaType();
-        } else {
-            return MediaTypeEnum.IMAGE_AND_VIDEO;
-        }
-    }
-
-
-    private boolean isFileUriExists(Uri uri) {
-        ContentResolver contentResolver = mediaBuilder.getContext().getContentResolver();
-        InputStream inputStream = null;
-        try {
-            inputStream = contentResolver.openInputStream(uri);
-            if (inputStream != null) {
-                inputStream.close();
-                return true;
+        when (getMediaType()) {
+            MediaTypeEnum.IMAGE -> {
+                writeCaptureExifIfEnabled(builder, uri)
+                helper.postPickResult(MediaBean(listOf(uri), MediaTypeEnum.IMAGE))
             }
-        } catch (FileNotFoundException e) {
-            return false;
-        } catch (IOException e) {
-            e.printStackTrace();
+            MediaTypeEnum.VIDEO -> {
+                helper.postPickResult(MediaBean(listOf(uri), MediaTypeEnum.VIDEO))
+            }
+            MediaTypeEnum.IMAGE_AND_VIDEO -> {
+                helper.postPickResult(MediaBean(listOf(uri), MediaTypeEnum.IMAGE_AND_VIDEO))
+            }
+            else -> { /* no-op */ }
+        }
+    }
+
+    private fun notifySelectionCancelled(helper: MediaHelper) {
+        helper.postPickResult(MediaBean(emptyList(), getMediaType()))
+    }
+
+    private fun writeCaptureExifIfEnabled(builder: MediaBuilder, uri: Uri) {
+        if (!builder.isWriteCaptureExifMetadata() || captureMetadataHelper == null) {
+            return
+        }
+        val metadata = captureMetadataHelper.snapshot()
+        val written = ExifUtil.tryWriteCaptureMetadata(builder.getContext(), uri, metadata)
+        LogUtil.logger(MediaHelper.TAG, "拍照EXIF写入${if (written) "成功" else "跳过/失败"}：$metadata")
+    }
+
+    fun getMediaType(): MediaTypeEnum {
+        val cameraType = takeCameraUri?.getMediaType()
+        if (cameraType != null) {
+            return cameraType
+        }
+        val videoType = takeVideoUri?.getMediaType()
+        if (videoType != null) {
+            return videoType
+        }
+        return MediaTypeEnum.IMAGE_AND_VIDEO
+    }
+
+    private fun isFileUriExists(builder: MediaBuilder, uri: Uri): Boolean {
+        val contentResolver: ContentResolver = builder.getContext().contentResolver
+        var inputStream: java.io.InputStream? = null
+        try {
+            inputStream = contentResolver.openInputStream(uri)
+            if (inputStream != null) {
+                inputStream.close()
+                return true
+            }
+        } catch (e: FileNotFoundException) {
+            return false
+        } catch (e: IOException) {
+            e.printStackTrace()
         } finally {
             try {
-                if (inputStream != null) {
-                    inputStream.close();
-                }
-            } catch (IOException e) {
-                e.printStackTrace();
+                inputStream?.close()
+            } catch (e: IOException) {
+                e.printStackTrace()
             }
         }
-        return false;
+        return false
     }
 }

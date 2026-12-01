@@ -1,12 +1,10 @@
-package io.coderf.arklab.media.helper;
+package io.coderf.arklab.media.helper
 
-import android.content.Context;
-import android.hardware.Sensor;
-import android.hardware.SensorEvent;
-import android.hardware.SensorEventListener;
-import android.hardware.SensorManager;
-
-import androidx.annotation.NonNull;
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 
 /**
  * 获取手机俯角仰角等信息
@@ -15,85 +13,60 @@ import androidx.annotation.NonNull;
  * @version 1.0
  * @since 1.0
  * @created 2026/3/20 23:22
+ * @updated 2026/12/1
  */
-public class DeviceOrientationHelper {
+class DeviceOrientationHelper(context: Context?) {
 
-    private final SensorManager sensorManager;
-    private final Sensor rotationSensor;
+    private val sensorManager: SensorManager? =
+        context?.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    private val rotationSensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
 
-    private float yaw;   // 偏航角
-    private float pitch; // 俯仰角
-    private float roll;  // 翻滚角
+    private var yaw: Float = 0f
+    private var pitch: Float = 0f
+    private var roll: Float = 0f
 
-    private boolean hasData = false;
+    private var hasData: Boolean = false
 
-    public DeviceOrientationHelper(Context context) {
-        sensorManager = (SensorManager) context.getSystemService(Context.SENSOR_SERVICE);
-        rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-    }
-
-    private final SensorEventListener listener = new SensorEventListener() {
-        @Override
-        public void onSensorChanged(SensorEvent event) {
-
-            float[] rotationMatrix = new float[9];
-            SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values);
-
-            float[] orientation = new float[3];
-            SensorManager.getOrientation(rotationMatrix, orientation);
-
-            // 转角度
-            yaw = (float) Math.toDegrees(orientation[0]);   // 方位角
-            pitch = (float) Math.toDegrees(orientation[1]); // 俯仰角
-            roll = (float) Math.toDegrees(orientation[2]);  // 翻滚角
-
-            hasData = true;
+    private val listener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent?) {
+            val values = event?.values ?: return
+            val rotationMatrix = FloatArray(9)
+            SensorManager.getRotationMatrixFromVector(rotationMatrix, values)
+            val orientation = FloatArray(3)
+            SensorManager.getOrientation(rotationMatrix, orientation)
+            yaw = Math.toDegrees(orientation[0].toDouble()).toFloat()
+            pitch = Math.toDegrees(orientation[1].toDouble()).toFloat()
+            roll = Math.toDegrees(orientation[2].toDouble()).toFloat()
+            hasData = true
         }
 
-        @Override
-        public void onAccuracyChanged(Sensor sensor, int accuracy) {
-        }
-    };
-
-    // 开始监听
-    public void start() {
-        if (rotationSensor != null) {
-            sensorManager.registerListener(listener, rotationSensor, SensorManager.SENSOR_DELAY_UI);
-        }
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     }
 
-    // 停止监听
-    public void stop() {
-        sensorManager.unregisterListener(listener);
+    fun start() {
+        val manager = sensorManager ?: return
+        val sensor = rotationSensor ?: return
+        manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
     }
 
-    // 获取数据（拍照时调用这个）
-    public OrientationData getCurrentOrientation() {
-        if (!hasData) return null;
-
-        return new OrientationData(yaw, pitch, roll);
+    fun stop() {
+        sensorManager?.unregisterListener(listener)
     }
 
-    // 数据结构
-    public static class OrientationData {
-        public float yaw;
-        public float pitch;
-        public float roll;
-
-        public OrientationData(float yaw, float pitch, float roll) {
-            this.yaw = yaw;
-            this.pitch = pitch;
-            this.roll = roll;
+    fun getCurrentOrientation(): OrientationData? {
+        if (!hasData) {
+            return null
         }
+        return OrientationData(yaw, pitch, roll)
+    }
 
-        @NonNull
-        @Override
-        public String toString() {
-            return "OrientationData{" +
-                    "yaw=" + yaw +
-                    ", pitch=" + pitch +
-                    ", roll=" + roll +
-                    '}';
+    class OrientationData(
+        var yaw: Float,
+        var pitch: Float,
+        var roll: Float,
+    ) {
+        override fun toString(): String {
+            return "OrientationData{yaw=$yaw, pitch=$pitch, roll=$roll}"
         }
     }
 }

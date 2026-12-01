@@ -39,7 +39,7 @@ class MediaHelperGateway(
     private var compressCallback: MediaResultCallback? = null
 
     init {
-        mediaHelper.mediaResultLiveData.observe(lifecycleOwner) { result ->
+        mediaHelper.getMediaResultLiveData().observe(lifecycleOwner) { result ->
             when (result) {
                 is MediaResult.Pick -> {
                     val bean = result.mediaBean
@@ -67,7 +67,7 @@ class MediaHelperGateway(
 
     override fun pickImages(maxCount: Int, onResult: MediaResultCallback) {
         pickCallback = onResult
-        mediaHelper.mediaBuilder.setImageMaxSelectedCount(maxCount)
+        mediaHelper.getMediaBuilder().setImageMaxSelectedCount(maxCount)
         OpenImageDialog(host)
             .setMediaType(OpenImageDialog.CAMERA_ALBUM)
             .setOnOpenImageClickListener(mediaHelper)
