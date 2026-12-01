@@ -1,4 +1,4 @@
-package io.coderf.arklab.media.compress
+package io.coderf.arklab.media.compress.image
 
 /**
  * 图片压缩参数（core-media 内部；Gateway 侧见 base 的 GatewayImageCompressOptions）。

@@ -10,25 +10,17 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
 /**
- * 统一分发 [MediaResult]：LiveData + SharedFlow，并兼容旧版分路 LiveData。
- * <p>
- * 每次 {@code postXxx} 会同时写入对应分路 LiveData 与统一通道，业务可逐步迁到单路观察。
+ * 统一分发 [MediaResult]：LiveData + SharedFlow。
+ *
+ * 业务通过 [getMediaResultLiveData] / [getMediaResultFlow] 单路观察
+ * [MediaResult.Pick] / [MediaResult.Compress] / [MediaResult.WaterMark]。
  *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/10/28
+ * @updated 2026/12/1
  */
 class MediaResultPublisher {
-
-    /** 选择/拍照/录像等结果（历史分路，兼容旧 observe） */
-    private val pickLiveData = MutableLiveData<MediaBean>()
-
-    /** 压缩结果（历史分路） */
-    private val compressLiveData = MutableLiveData<MediaBean>()
-
-    /** 水印结果（历史分路） */
-    private val waterMarkLiveData = MutableLiveData<MediaBean>()
 
     /** 统一结果 LiveData：Pick / Compress / WaterMark */
     private val unifiedLiveData = MutableLiveData<MediaResult>()
@@ -42,36 +34,24 @@ class MediaResultPublisher {
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
 
-    /** @see pickLiveData */
-    fun getPickLiveData(): MutableLiveData<MediaBean> = pickLiveData
-
-    /** @see compressLiveData */
-    fun getCompressLiveData(): MutableLiveData<MediaBean> = compressLiveData
-
-    /** @see waterMarkLiveData */
-    fun getWaterMarkLiveData(): MutableLiveData<MediaBean> = waterMarkLiveData
-
-    /** 统一结果 LiveData，推荐新代码使用 */
+    /** 统一结果 LiveData */
     fun getMediaResultLiveData(): LiveData<MediaResult> = unifiedLiveData
 
     /** 统一结果 SharedFlow，Kotlin 协程侧使用 */
     fun getMediaResultFlow(): SharedFlow<MediaResult> = unifiedFlow.asSharedFlow()
 
-    /** 分发选择类结果：分路 + 统一通道 */
+    /** 分发选择类结果 */
     fun postPick(mediaBean: MediaBean) {
-        pickLiveData.postValue(mediaBean)
         dispatch(MediaResult.Pick(mediaBean))
     }
 
-    /** 分发压缩结果：分路 + 统一通道 */
+    /** 分发压缩结果 */
     fun postCompress(mediaBean: MediaBean) {
-        compressLiveData.postValue(mediaBean)
         dispatch(MediaResult.Compress(mediaBean))
     }
 
-    /** 分发水印结果：分路 + 统一通道 */
+    /** 分发水印结果 */
     fun postWaterMark(mediaBean: MediaBean) {
-        waterMarkLiveData.postValue(mediaBean)
         dispatch(MediaResult.WaterMark(mediaBean))
     }
 

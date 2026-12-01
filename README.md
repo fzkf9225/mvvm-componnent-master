@@ -641,8 +641,14 @@ plugins {
     mediaHelper = new MediaBuilder(this, this)
         .setImageMaxSelectedCount(1)
         .builder();
-    mediaHelper.getMutableLiveData().observe(this, mediaBean -> {
-
+    mediaHelper.getMediaResultLiveData().observe(this, result -> {
+        if (result instanceof MediaResult.Pick) {
+            // 选择/拍照/录像结果
+        } else if (result instanceof MediaResult.Compress) {
+            // 压缩结果
+        } else if (result instanceof MediaResult.WaterMark) {
+            // 水印结果
+        }
     });
 //hilt初始化方式，activity中
     @Inject

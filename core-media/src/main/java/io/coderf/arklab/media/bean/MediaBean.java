@@ -7,7 +7,7 @@ import java.util.List;
 import io.coderf.arklab.media.enums.MediaTypeEnum;
 
 /**
- * 一次选择/压缩/水印的结果载体，经 LiveData 或 {@link MediaResult} 分发。
+ * 一次选择/压缩/水印的结果载体，经 {@link MediaResult} 统一分发。
  *
  * @author fz
  * @version 1.0

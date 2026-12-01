@@ -36,10 +36,12 @@ import io.coderf.arklab.common.utils.common.FileUploadUtil;
 import io.coderf.arklab.core.utils.FileUtil;
 import io.coderf.arklab.media.MediaBuilder;
 import io.coderf.arklab.media.MediaHelper;
+import io.coderf.arklab.media.bean.MediaBean;
+import io.coderf.arklab.media.bean.MediaResult;
 import io.coderf.arklab.media.dialog.OpenShootDialog;
 import io.coderf.arklab.media.enums.MediaPickerTypeEnum;
 import io.coderf.arklab.media.enums.MediaTypeEnum;
-import io.coderf.arklab.media.compress.VideoExportPreset;
+import io.coderf.arklab.media.compress.video.VideoExportPreset;
 import io.coderf.arklab.media.listener.MediaListener;
 import io.coderf.arklab.ui.R;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
@@ -414,12 +416,16 @@ public class FormVideo extends FormMedia implements VideoAddAdapter.VideoAddList
                     }
                 })
                 .builder();
-        //图片、视频选择结果回调通知
-        mediaHelper.getMutableLiveData().observe(lifecycleOwner, mediaBean -> {
-            if (mediaBean == null || CollectionUtil.isEmpty(mediaBean.getMediaList())) {
+        // 视频选择 / 压缩统一结果
+        mediaHelper.getMediaResultLiveData().observe(lifecycleOwner, result -> {
+            if (result == null || result.isEmpty()) {
                 return;
             }
-            if (mediaBean.getMediaType() == MediaTypeEnum.VIDEO) {
+            MediaBean mediaBean = result.getMediaBean();
+            if (result instanceof MediaResult.Pick) {
+                if (mediaBean.getMediaType() != MediaTypeEnum.VIDEO) {
+                    return;
+                }
                 if (compress) {
                     mediaHelper.startCompressVideo(mediaBean.getMediaList());
                 } else {
@@ -439,10 +445,10 @@ public class FormVideo extends FormMedia implements VideoAddAdapter.VideoAddList
                     }
                     upload(uploadUrl, attachmentList);
                 }
-            }
-        });
-        mediaHelper.getMutableLiveDataCompress().observe(lifecycleOwner, mediaBean -> {
-            if (mediaBean.getMediaType() == MediaTypeEnum.VIDEO) {
+            } else if (result instanceof MediaResult.Compress) {
+                if (mediaBean.getMediaType() != MediaTypeEnum.VIDEO) {
+                    return;
+                }
                 List<AttachmentBean> attachmentList = AttachmentUtil.uriListToAttachmentList(mediaBean.getMediaList());
 
                 videoAddAdapter.getList().addAll(attachmentList);

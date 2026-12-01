@@ -28,7 +28,6 @@ import io.coderf.arklab.common.adapter.VideoAddAdapter;
 import io.coderf.arklab.common.base.BaseActivity;
 import io.coderf.arklab.common.enums.UploadStatusEnum;
 import io.coderf.arklab.common.utils.common.AttachmentUtil;
-import io.coderf.arklab.core.utils.CollectionUtil;
 import io.coderf.arklab.core.utils.DensityUtil;
 import io.coderf.arklab.common.utils.log.LogUtil;
 import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog;
@@ -39,6 +38,8 @@ import io.coderf.arklab.demo.bean.UseCase;
 import io.coderf.arklab.demo.databinding.ActivityMediaBinding;
 import io.coderf.arklab.demo.viewmodel.MediaViewModel;
 import io.coderf.arklab.media.MediaHelper;
+import io.coderf.arklab.media.bean.MediaBean;
+import io.coderf.arklab.media.bean.MediaResult;
 import io.coderf.arklab.media.crop.CropShapeEnum;
 import io.coderf.arklab.media.crop.ImageCropBuilder;
 import io.coderf.arklab.media.crop.OnImageCropListener;
@@ -151,44 +152,50 @@ public class MediaActivity extends BaseActivity<MediaViewModel, ActivityMediaBin
                 showToast(e.getMessage());
             }
         });
-        //图片、视频选择结果回调通知
-        mediaHelper.getMutableLiveData().observe(this, mediaBean -> {
-            if (mediaBean == null || CollectionUtil.isEmpty(mediaBean.getMediaList())) {
-                showToast("未选择图片");
+        // 图片/视频选择与水印统一结果
+        mediaHelper.getMediaResultLiveData().observe(this, result -> {
+            if (result == null || result.isEmpty()) {
+                if (result instanceof MediaResult.Pick) {
+                    showToast("未选择图片");
+                }
                 return;
             }
-            if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE) {
-                if (mediaBean.getMediaList() != null && !mediaBean.getMediaList().isEmpty()) {
-                    binding.setSourceImagePath(mediaBean.getMediaList().get(0));
+            MediaBean mediaBean = result.getMediaBean();
+            if (result instanceof MediaResult.Pick) {
+                if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE) {
+                    if (mediaBean.getMediaList() != null && !mediaBean.getMediaList().isEmpty()) {
+                        binding.setSourceImagePath(mediaBean.getMediaList().get(0));
+                    }
+                    Uri imageUri = mediaBean.getMediaList().get(0);
+                    ExifUtil.ExifData exifData = ExifUtil.getExifData(this, imageUri);
+                    LogUtil.logger(TAG, "拍照元数据：" + exifData);
+                    binding.tvCaptureExif.setText("拍照元数据（" + imageUri + "）\n" + exifData.toDisplayString());
+                    imageAddAdapter.getList().addAll(AttachmentUtil.uriListToAttachmentList(mediaBean.getMediaList()));
+                    imageAddAdapter.notifyDataSetChanged();
+                    percentage = 0;
+                    handler.post(runnable);
+                    binding.tvImage.setText("图片选择（" + imageAddAdapter.getList().size() + "/" + mediaHelper.getMediaBuilder().getImageMaxSelectedCount() + "）");
+                } else if (mediaBean.getMediaType() == MediaTypeEnum.VIDEO) {
+                    videoAddAdapter.getList().addAll(AttachmentUtil.uriListToAttachmentList(mediaBean.getMediaList()));
+                    videoAddAdapter.notifyDataSetChanged();
+                    binding.tvVideo.setText("视频选择（" + videoAddAdapter.getList().size() + "/" + mediaHelper.getMediaBuilder().getVideoMaxSelectedCount() + "）");
+                } else if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE_AND_VIDEO) {
+                    mediaAddAdapter.getList().addAll(AttachmentUtil.uriListToAttachmentList(mediaBean.getMediaList()));
+                    mediaAddAdapter.notifyDataSetChanged();
+                    binding.tvImageVideo.setText("图片、视频混合选择（" + mediaAddAdapter.getList().size() + "/" + mediaHelper.getMediaBuilder().getMediaMaxSelectedCount() + "）");
+                } else if (mediaBean.getMediaType() == MediaTypeEnum.AUDIO) {
+                    audioList.clear();
+                    audioList.addAll(coverUriToString(mediaBean.getMediaList()));
+                    binding.chooseAudioResult.setText("音频选择结果：" + new Gson().toJson(audioList));
+                } else if (mediaBean.getMediaType() == MediaTypeEnum.FILE) {
+                    fileList.clear();
+                    fileList.addAll(coverUriToString(mediaBean.getMediaList()));
+                    binding.chooseFileResult.setText("文件选择结果：" + new Gson().toJson(fileList));
                 }
-                Uri imageUri = mediaBean.getMediaList().get(0);
-                ExifUtil.ExifData exifData = ExifUtil.getExifData(this, imageUri);
-                LogUtil.logger(TAG, "拍照元数据：" + exifData);
-                binding.tvCaptureExif.setText("拍照元数据（" + imageUri + "）\n" + exifData.toDisplayString());
-                imageAddAdapter.getList().addAll(AttachmentUtil.uriListToAttachmentList(mediaBean.getMediaList()));
-                imageAddAdapter.notifyDataSetChanged();
-                percentage = 0;
-                handler.post(runnable);
-                binding.tvImage.setText("图片选择（" + imageAddAdapter.getList().size() + "/" + mediaHelper.getMediaBuilder().getImageMaxSelectedCount() + "）");
-            } else if (mediaBean.getMediaType() == MediaTypeEnum.VIDEO) {
-                videoAddAdapter.getList().addAll(AttachmentUtil.uriListToAttachmentList(mediaBean.getMediaList()));
-                videoAddAdapter.notifyDataSetChanged();
-                binding.tvVideo.setText("视频选择（" + videoAddAdapter.getList().size() + "/" + mediaHelper.getMediaBuilder().getVideoMaxSelectedCount() + "）");
-            } else if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE_AND_VIDEO) {
-                mediaAddAdapter.getList().addAll(AttachmentUtil.uriListToAttachmentList(mediaBean.getMediaList()));
-                mediaAddAdapter.notifyDataSetChanged();
-                binding.tvImageVideo.setText("图片、视频混合选择（" + mediaAddAdapter.getList().size() + "/" + mediaHelper.getMediaBuilder().getMediaMaxSelectedCount() + "）");
-            } else if (mediaBean.getMediaType() == MediaTypeEnum.AUDIO) {
-                audioList.clear();
-                audioList.addAll(coverUriToString(mediaBean.getMediaList()));
-                binding.chooseAudioResult.setText("音频选择结果：" + new Gson().toJson(audioList));
-            } else if (mediaBean.getMediaType() == MediaTypeEnum.FILE) {
-                fileList.clear();
-                fileList.addAll(coverUriToString(mediaBean.getMediaList()));
-                binding.chooseFileResult.setText("文件选择结果：" + new Gson().toJson(fileList));
+            } else if (result instanceof MediaResult.WaterMark) {
+                binding.setWaterMarkImagePath(mediaBean.getMediaList().get(0));
             }
         });
-        mediaHelper.getMutableLiveDataWaterMark().observe(this, mediaBean -> binding.setWaterMarkImagePath(mediaBean.getMediaList().get(0)));
         imageAddAdapter = new ImageAddAdapter(mediaHelper.getMediaBuilder().imageMaxSelectedCount);
         imageAddAdapter.setBgColor(Color.WHITE);
         binding.imageRecyclerView.addItemDecoration(new GridSpacingItemDecoration(DensityUtil.dp2px(this, 12)));

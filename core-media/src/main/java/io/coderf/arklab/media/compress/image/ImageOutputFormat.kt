@@ -1,4 +1,4 @@
-package io.coderf.arklab.media.compress
+package io.coderf.arklab.media.compress.image
 
 import android.graphics.Bitmap
 import android.os.Build
@@ -6,7 +6,7 @@ import android.os.Build
 /**
  * 图片压缩输出格式。默认 WebP（minSdk 26 全支持）。
  *
- * @property mimeType MIME，写入 [CompressItem.formatOrCodec]
+ * @property mimeType MIME，写入 [io.coderf.arklab.media.compress.common.CompressItem.formatOrCodec]
  * @property fileExtension 含点号的扩展名，如 `.webp`
  *
  * @author fz

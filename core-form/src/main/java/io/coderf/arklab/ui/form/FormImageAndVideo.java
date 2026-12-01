@@ -36,10 +36,12 @@ import io.coderf.arklab.common.utils.common.FileUploadUtil;
 import io.coderf.arklab.core.utils.FileUtil;
 import io.coderf.arklab.media.MediaBuilder;
 import io.coderf.arklab.media.MediaHelper;
+import io.coderf.arklab.media.bean.MediaBean;
+import io.coderf.arklab.media.bean.MediaResult;
 import io.coderf.arklab.media.dialog.OpenMediaDialog;
 import io.coderf.arklab.media.enums.MediaPickerTypeEnum;
 import io.coderf.arklab.media.enums.MediaTypeEnum;
-import io.coderf.arklab.media.compress.VideoExportPreset;
+import io.coderf.arklab.media.compress.video.VideoExportPreset;
 import io.coderf.arklab.media.listener.MediaListener;
 import io.coderf.arklab.ui.R;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
@@ -429,12 +431,16 @@ public class FormImageAndVideo extends FormMedia implements MediaAddAdapter.Medi
                     }
                 })
                 .builder();
-        //图片、视频选择结果回调通知
-        mediaHelper.getMutableLiveData().observe(lifecycleOwner, mediaBean -> {
-            if (mediaBean == null || CollectionUtil.isEmpty(mediaBean.getMediaList())) {
+        // 图/视频选择 / 压缩统一结果
+        mediaHelper.getMediaResultLiveData().observe(lifecycleOwner, result -> {
+            if (result == null || result.isEmpty()) {
                 return;
             }
-            if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE_AND_VIDEO) {
+            MediaBean mediaBean = result.getMediaBean();
+            if (result instanceof MediaResult.Pick) {
+                if (mediaBean.getMediaType() != MediaTypeEnum.IMAGE_AND_VIDEO) {
+                    return;
+                }
                 if (compress) {
                     mediaHelper.startCompressMedia(mediaBean.getMediaList());
                 } else {
@@ -442,7 +448,7 @@ public class FormImageAndVideo extends FormMedia implements MediaAddAdapter.Medi
 
                     mediaAddAdapter.getList().addAll(attachmentList);
                     mediaAddAdapter.notifyDataSetChanged();
-                    if(requireUriPermission){
+                    if (requireUriPermission) {
                         AttachmentUtil.takeUriPermission(getContext(), mediaBean.getMediaList());
                     }
                     refreshCountLabel();
@@ -454,17 +460,17 @@ public class FormImageAndVideo extends FormMedia implements MediaAddAdapter.Medi
                     }
                     upload(uploadUrl, attachmentList);
                 }
-            }
-        });
-        mediaHelper.getMutableLiveDataCompress().observe(lifecycleOwner, mediaBean -> {
-            if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE_AND_VIDEO) {
+            } else if (result instanceof MediaResult.Compress) {
+                if (mediaBean.getMediaType() != MediaTypeEnum.IMAGE_AND_VIDEO) {
+                    return;
+                }
                 List<AttachmentBean> attachmentList = AttachmentUtil.uriListToAttachmentList(mediaBean.getMediaList());
 
                 mediaAddAdapter.getList().addAll(attachmentList);
                 mediaAddAdapter.notifyDataSetChanged();
                 AttachmentUtil.enrichLiveInfoAsync(getContext(), attachmentList,
                         () -> mediaAddAdapter.notifyDataSetChanged());
-                if(requireUriPermission){
+                if (requireUriPermission) {
                     AttachmentUtil.takeUriPermission(getContext(), mediaBean.getMediaList());
                 }
                 refreshCountLabel();

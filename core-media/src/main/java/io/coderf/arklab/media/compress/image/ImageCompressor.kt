@@ -1,4 +1,4 @@
-package io.coderf.arklab.media.compress
+package io.coderf.arklab.media.compress.image
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -12,6 +12,7 @@ import android.os.Looper
 import androidx.exifinterface.media.ExifInterface
 import io.coderf.arklab.core.utils.CoreExecutors
 import io.coderf.arklab.media.MediaBuilder
+import io.coderf.arklab.media.compress.common.CompressItem
 import io.coderf.arklab.media.utils.LogUtil
 import io.coderf.arklab.media.utils.MediaUtil
 import java.io.ByteArrayOutputStream

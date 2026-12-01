@@ -9,10 +9,11 @@ import io.coderf.arklab.base.gateway.media.GatewayImageCompressOptions
 import io.coderf.arklab.base.gateway.media.GatewayVideoCompressOptions
 import io.coderf.arklab.base.gateway.media.GatewayVideoPreset
 import io.coderf.arklab.media.MediaHelper
-import io.coderf.arklab.media.compress.ImageCompressOptions
-import io.coderf.arklab.media.compress.ImageOutputFormat
-import io.coderf.arklab.media.compress.VideoCompressOptions
-import io.coderf.arklab.media.compress.VideoExportPreset
+import io.coderf.arklab.media.bean.MediaResult
+import io.coderf.arklab.media.compress.image.ImageCompressOptions
+import io.coderf.arklab.media.compress.image.ImageOutputFormat
+import io.coderf.arklab.media.compress.video.VideoCompressOptions
+import io.coderf.arklab.media.compress.video.VideoExportPreset
 import io.coderf.arklab.media.dialog.OpenImageDialog
 import io.coderf.arklab.media.enums.MediaTypeEnum
 
@@ -38,20 +39,26 @@ class MediaHelperGateway(
     private var compressCallback: MediaResultCallback? = null
 
     init {
-        mediaHelper.mutableLiveData.observe(lifecycleOwner) { bean ->
-            if (bean?.mediaType == MediaTypeEnum.IMAGE) {
-                pickCallback?.onResult(bean.mediaList.orEmpty())
-                pickCallback = null
-            }
-        }
-        mediaHelper.mutableLiveDataCompress.observe(lifecycleOwner) { bean ->
-            when (bean?.mediaType) {
-                MediaTypeEnum.IMAGE,
-                MediaTypeEnum.VIDEO,
-                MediaTypeEnum.IMAGE_AND_VIDEO,
-                -> {
-                    compressCallback?.onResult(bean.mediaList.orEmpty())
-                    compressCallback = null
+        mediaHelper.mediaResultLiveData.observe(lifecycleOwner) { result ->
+            when (result) {
+                is MediaResult.Pick -> {
+                    val bean = result.mediaBean
+                    if (bean.mediaType == MediaTypeEnum.IMAGE) {
+                        pickCallback?.onResult(bean.mediaList.orEmpty())
+                        pickCallback = null
+                    }
+                }
+                is MediaResult.Compress -> {
+                    when (result.mediaBean.mediaType) {
+                        MediaTypeEnum.IMAGE,
+                        MediaTypeEnum.VIDEO,
+                        MediaTypeEnum.IMAGE_AND_VIDEO,
+                        -> {
+                            compressCallback?.onResult(result.mediaBean.mediaList.orEmpty())
+                            compressCallback = null
+                        }
+                        else -> Unit
+                    }
                 }
                 else -> Unit
             }

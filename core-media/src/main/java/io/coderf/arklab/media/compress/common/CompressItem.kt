@@ -1,4 +1,4 @@
-package io.coderf.arklab.media.compress
+package io.coderf.arklab.media.compress.common
 
 import android.net.Uri
 

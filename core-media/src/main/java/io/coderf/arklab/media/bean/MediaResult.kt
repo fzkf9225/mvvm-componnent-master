@@ -3,14 +3,15 @@ package io.coderf.arklab.media.bean
 import io.coderf.arklab.media.enums.MediaTypeEnum
 
 /**
- * 媒体操作统一结果：选择 / 压缩 / 水印。
- * <p>
- * 与历史 {@code mutableLiveData} 等并存，便于逐步迁移到单路观察。
+ * 媒体操作唯一结果模型：选择 / 压缩 / 水印。
+ *
+ * 通过 [io.coderf.arklab.media.MediaHelper.getMediaResultLiveData] 或
+ * [io.coderf.arklab.media.MediaHelper.getMediaResultFlow] 单路观察。
  *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @updated 2026/12/1
  */
 sealed class MediaResult(open val mediaBean: MediaBean) {
 

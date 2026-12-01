@@ -20,6 +20,7 @@ import io.coderf.arklab.common.utils.permission.PermissionManager;
 import io.coderf.arklab.common.utils.permission.WebViewPermissionHelper;
 import io.coderf.arklab.media.MediaHelper;
 import io.coderf.arklab.media.bean.MediaBean;
+import io.coderf.arklab.media.bean.MediaResult;
 import io.coderf.arklab.media.dialog.OpenImageDialog;
 import io.coderf.arklab.media.dialog.OpenMediaDialog;
 import io.coderf.arklab.media.dialog.OpenShootDialog;
@@ -49,7 +50,11 @@ public class MediaWebChromeClient extends NativeWebChromeClient {
         super(activity, dialogsHelper, progressBar, tvBarTitle);
         this.mediaHelper = mediaHelper;
         mediaHelper.setActionSheetDismissWithoutPicker(this::cancelPendingWebFileChooser);
-        mediaHelper.getMutableLiveData().observe(activity, this::onMediaHelperResult);
+        mediaHelper.getMediaResultLiveData().observe(activity, result -> {
+            if (result instanceof MediaResult.Pick) {
+                onMediaHelperResult(result.getMediaBean());
+            }
+        });
     }
 
     @Override

@@ -1,4 +1,4 @@
-package io.coderf.arklab.media.compress
+package io.coderf.arklab.media.compress.video
 
 /**
  * 视频导出档位：分辨率长边 + 目标码率（非旧 w×h×系数公式）。

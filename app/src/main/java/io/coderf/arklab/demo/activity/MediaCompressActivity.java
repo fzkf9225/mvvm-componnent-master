@@ -19,7 +19,6 @@ import io.coderf.arklab.common.base.BaseActivity;
 import io.coderf.arklab.common.bean.AttachmentBean;
 import io.coderf.arklab.common.utils.common.AttachmentUtil;
 import io.coderf.arklab.common.widget.recyclerview.GridSpacingItemDecoration;
-import io.coderf.arklab.core.utils.CollectionUtil;
 import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog;
 import io.coderf.arklab.common.widget.recyclerview.FullyGridLayoutManager;
 import io.coderf.arklab.core.utils.DensityUtil;
@@ -28,11 +27,13 @@ import io.coderf.arklab.demo.bean.UseCase;
 import io.coderf.arklab.demo.databinding.ActivityMediaCompressBinding;
 import io.coderf.arklab.demo.viewmodel.MediaCompressViewModel;
 import io.coderf.arklab.media.MediaHelper;
+import io.coderf.arklab.media.bean.MediaBean;
+import io.coderf.arklab.media.bean.MediaResult;
 import io.coderf.arklab.media.dialog.OpenImageDialog;
 import io.coderf.arklab.media.dialog.OpenMediaDialog;
 import io.coderf.arklab.media.dialog.OpenShootDialog;
 import io.coderf.arklab.media.enums.MediaTypeEnum;
-import io.coderf.arklab.media.compress.VideoExportPreset;
+import io.coderf.arklab.media.compress.video.VideoExportPreset;
 import io.coderf.arklab.media.module.ActivityMediaHelper;
 
 /**
@@ -131,30 +132,34 @@ public class MediaCompressActivity extends BaseActivity<MediaCompressViewModel, 
                 .setVideoPreset(VideoExportPreset.LOW)
                 // 相册 HEVC/高分辨率视频偶发卡在 98%/99%，设置超时后回调 CompressListener.onResult 失败
                 .setVideoCompressTimeoutMs(90_000L);
-        //图片、视频选择结果回调通知
-        mediaHelper.getMutableLiveData().observe(this, mediaBean -> {
-            if (mediaBean == null || CollectionUtil.isEmpty(mediaBean.getMediaList())) {
-                showToast("未选择图片");
+        // 选择 / 压缩统一结果
+        mediaHelper.getMediaResultLiveData().observe(this, result -> {
+            if (result == null || result.isEmpty()) {
+                if (result instanceof MediaResult.Pick) {
+                    showToast("未选择图片");
+                }
                 return;
             }
-            if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE) {
-                binding.setSourceImagePath(mediaBean.getMediaList().get(0));
-                mediaHelper.startCompressImage(mediaBean.getMediaList());
-            } else if (mediaBean.getMediaType() == MediaTypeEnum.VIDEO) {
-                binding.setSourceVideoPath(mediaBean.getMediaList().get(0));
-                mediaHelper.startCompressVideo(mediaBean.getMediaList());
-            } else if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE_AND_VIDEO) {
-                mediaHelper.startCompressMedia(mediaBean.getMediaList());
-            }
-        });
-        mediaHelper.getMutableLiveDataCompress().observe(this, mediaBean -> {
-            if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE) {
-                binding.setCompressImagePath(mediaBean.getMediaList().get(0));
-            } else if (mediaBean.getMediaType() == MediaTypeEnum.VIDEO) {
-                binding.setCompressVideoPath(mediaBean.getMediaList().get(0));
-            } else if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE_AND_VIDEO) {
-                mediaAddAdapter.addAll(AttachmentUtil.uriListToAttachmentList(mediaBean.getMediaList()));
-                mediaAddAdapter.notifyDataSetChanged();
+            MediaBean mediaBean = result.getMediaBean();
+            if (result instanceof MediaResult.Pick) {
+                if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE) {
+                    binding.setSourceImagePath(mediaBean.getMediaList().get(0));
+                    mediaHelper.startCompressImage(mediaBean.getMediaList());
+                } else if (mediaBean.getMediaType() == MediaTypeEnum.VIDEO) {
+                    binding.setSourceVideoPath(mediaBean.getMediaList().get(0));
+                    mediaHelper.startCompressVideo(mediaBean.getMediaList());
+                } else if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE_AND_VIDEO) {
+                    mediaHelper.startCompressMedia(mediaBean.getMediaList());
+                }
+            } else if (result instanceof MediaResult.Compress) {
+                if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE) {
+                    binding.setCompressImagePath(mediaBean.getMediaList().get(0));
+                } else if (mediaBean.getMediaType() == MediaTypeEnum.VIDEO) {
+                    binding.setCompressVideoPath(mediaBean.getMediaList().get(0));
+                } else if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE_AND_VIDEO) {
+                    mediaAddAdapter.addAll(AttachmentUtil.uriListToAttachmentList(mediaBean.getMediaList()));
+                    mediaAddAdapter.notifyDataSetChanged();
+                }
             }
         });
     }

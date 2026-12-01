@@ -16,7 +16,6 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
-import androidx.lifecycle.MutableLiveData;
 
 import java.util.List;
 
@@ -31,9 +30,9 @@ import io.coderf.arklab.media.dialog.PermissionReminderDialog;
 import io.coderf.arklab.media.dialog.TipDialog;
 import io.coderf.arklab.media.enums.MediaPickerTypeEnum;
 import io.coderf.arklab.media.enums.MediaTypeEnum;
-import io.coderf.arklab.media.compress.CompressScheduler;
-import io.coderf.arklab.media.compress.ImageCompressOptions;
-import io.coderf.arklab.media.compress.VideoCompressOptions;
+import io.coderf.arklab.media.compress.common.CompressScheduler;
+import io.coderf.arklab.media.compress.image.ImageCompressOptions;
+import io.coderf.arklab.media.compress.video.VideoCompressOptions;
 import io.coderf.arklab.media.handler.WaterMarkHandler;
 import io.coderf.arklab.media.helper.ConstantsHelper;
 import io.coderf.arklab.media.helper.MediaLifecycleObserver;
@@ -52,7 +51,7 @@ public class MediaHelper implements OpenImageDialog.OnOpenImageClickListener, Op
         OpenFileDialog.OnOpenFileClickListener, OpenMediaDialog.OnOpenMediaClickListener {
     public final static String TAG = MediaHelper.class.getSimpleName();
     /**
-     * 媒体结果统一分发（含旧版分路 LiveData 兼容）。
+     * 媒体结果统一分发（Pick / Compress / WaterMark）。
      */
     private final MediaResultPublisher mediaResultPublisher = new MediaResultPublisher();
 
@@ -112,18 +111,6 @@ public class MediaHelper implements OpenImageDialog.OnOpenImageClickListener, Op
 
     public MediaBuilder getMediaBuilder() {
         return mediaBuilder;
-    }
-
-    public MutableLiveData<MediaBean> getMutableLiveData() {
-        return mediaResultPublisher.getPickLiveData();
-    }
-
-    public MutableLiveData<MediaBean> getMutableLiveDataCompress() {
-        return mediaResultPublisher.getCompressLiveData();
-    }
-
-    public MutableLiveData<MediaBean> getMutableLiveDataWaterMark() {
-        return mediaResultPublisher.getWaterMarkLiveData();
     }
 
     /**

@@ -19,10 +19,10 @@ import java.io.File;
 
 import io.coderf.arklab.media.enums.MediaPickerTypeEnum;
 import io.coderf.arklab.media.utils.MediaUtil;
-import io.coderf.arklab.media.compress.ImageCompressOptions;
-import io.coderf.arklab.media.compress.ImageOutputFormat;
-import io.coderf.arklab.media.compress.VideoCompressOptions;
-import io.coderf.arklab.media.compress.VideoExportPreset;
+import io.coderf.arklab.media.compress.image.ImageCompressOptions;
+import io.coderf.arklab.media.compress.image.ImageOutputFormat;
+import io.coderf.arklab.media.compress.video.VideoCompressOptions;
+import io.coderf.arklab.media.compress.video.VideoExportPreset;
 import io.coderf.arklab.media.listener.MediaListener;
 import io.coderf.arklab.media.listener.OnDialogInterfaceClickListener;
 

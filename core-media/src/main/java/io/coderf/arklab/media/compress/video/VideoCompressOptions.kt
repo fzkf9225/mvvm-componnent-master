@@ -1,4 +1,4 @@
-package io.coderf.arklab.media.compress
+package io.coderf.arklab.media.compress.video
 
 /**
  * 视频压缩参数（core-media 内部；Gateway 侧见 base 的 GatewayVideoCompressOptions）。

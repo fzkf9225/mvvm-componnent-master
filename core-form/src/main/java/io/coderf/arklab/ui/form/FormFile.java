@@ -30,6 +30,8 @@ import io.coderf.arklab.common.widget.recyclerview.FullyLinearLayoutManager;
 import io.coderf.arklab.common.widget.recyclerview.RecycleViewDivider;
 import io.coderf.arklab.media.MediaBuilder;
 import io.coderf.arklab.media.MediaHelper;
+import io.coderf.arklab.media.bean.MediaBean;
+import io.coderf.arklab.media.bean.MediaResult;
 import io.coderf.arklab.media.dialog.OpenFileDialog;
 import io.coderf.arklab.media.enums.MediaPickerTypeEnum;
 import io.coderf.arklab.media.listener.MediaListener;
@@ -290,7 +292,11 @@ public class FormFile extends FormMedia implements FileAddAdapter.FileClearListe
                     }
                 })
                 .builder();
-        mediaHelper.getMutableLiveData().observe(lifecycleOwner, mediaBean -> {
+        mediaHelper.getMediaResultLiveData().observe(lifecycleOwner, result -> {
+            if (!(result instanceof MediaResult.Pick) || result.isEmpty()) {
+                return;
+            }
+            MediaBean mediaBean = result.getMediaBean();
             if (requireUriPermission) {
                 AttachmentUtil.takeUriPermission(getContext(), mediaBean.getMediaList());
             }

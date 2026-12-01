@@ -36,6 +36,8 @@ import io.coderf.arklab.common.utils.common.FileUploadUtil;
 import io.coderf.arklab.core.utils.FileUtil;
 import io.coderf.arklab.media.MediaBuilder;
 import io.coderf.arklab.media.MediaHelper;
+import io.coderf.arklab.media.bean.MediaBean;
+import io.coderf.arklab.media.bean.MediaResult;
 import io.coderf.arklab.media.dialog.OpenImageDialog;
 import io.coderf.arklab.media.enums.MediaPickerTypeEnum;
 import io.coderf.arklab.media.enums.MediaTypeEnum;
@@ -402,12 +404,16 @@ public class FormImage extends FormMedia implements ImageAddAdapter.ImageViewAdd
                 .setImageTargetSizeKb(compressImageSize)
                 .setImageSkipUnderKb(compressImageSize)
                 .builder();
-        //图片、视频选择结果回调通知
-        mediaHelper.getMutableLiveData().observe(lifecycleOwner, mediaBean -> {
-            if (mediaBean == null || CollectionUtil.isEmpty(mediaBean.getMediaList())) {
+        // 图片选择 / 压缩统一结果
+        mediaHelper.getMediaResultLiveData().observe(lifecycleOwner, result -> {
+            if (result == null || result.isEmpty()) {
                 return;
             }
-            if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE) {
+            MediaBean mediaBean = result.getMediaBean();
+            if (result instanceof MediaResult.Pick) {
+                if (mediaBean.getMediaType() != MediaTypeEnum.IMAGE) {
+                    return;
+                }
                 if (compress) {
                     mediaHelper.startCompressImage(mediaBean.getMediaList());
                 } else {
@@ -426,10 +432,10 @@ public class FormImage extends FormMedia implements ImageAddAdapter.ImageViewAdd
                     }
                     upload(uploadUrl, attachmentList);
                 }
-            }
-        });
-        mediaHelper.getMutableLiveDataCompress().observe(lifecycleOwner, mediaBean -> {
-            if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE) {
+            } else if (result instanceof MediaResult.Compress) {
+                if (mediaBean.getMediaType() != MediaTypeEnum.IMAGE) {
+                    return;
+                }
                 List<AttachmentBean> attachmentList = AttachmentUtil.uriListToAttachmentList(mediaBean.getMediaList());
                 imageAddAdapter.getList().addAll(attachmentList);
                 imageAddAdapter.notifyDataSetChanged();

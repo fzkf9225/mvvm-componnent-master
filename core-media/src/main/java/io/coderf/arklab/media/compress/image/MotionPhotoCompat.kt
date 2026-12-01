@@ -1,4 +1,4 @@
-package io.coderf.arklab.media.compress
+package io.coderf.arklab.media.compress.image
 
 import android.content.Context
 import android.net.Uri

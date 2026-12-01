@@ -33,6 +33,7 @@ import io.coderf.arklab.demo.databinding.ActivityQrCodeBinding;
 import io.coderf.arklab.demo.viewmodel.ScanQrCodeViewModel;
 import io.coderf.arklab.media.MediaBuilder;
 import io.coderf.arklab.media.MediaHelper;
+import io.coderf.arklab.media.bean.MediaResult;
 import io.coderf.arklab.media.dialog.OpenImageDialog;
 import io.coderf.arklab.media.enums.MediaPickerTypeEnum;
 import io.coderf.arklab.media.enums.MediaTypeEnum;
@@ -80,11 +81,12 @@ private QrScanHelper qrScanHelper;
                 .setImageMaxSelectedCount(1)
                 .setChooseType(MediaPickerTypeEnum.PICK)
                 .builder();
-        mediaHelper.getMutableLiveData().observe(this, mediaBean -> {
-            if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE
-                    && mediaBean.getMediaList() != null
-                    && !mediaBean.getMediaList().isEmpty()) {
-                identifyUri(mediaBean.getMediaList().get(0).toString(), callbackContext);
+        mediaHelper.getMediaResultLiveData().observe(this, result -> {
+            if (!(result instanceof MediaResult.Pick) || result.isEmpty()) {
+                return;
+            }
+            if (result.getMediaType() == MediaTypeEnum.IMAGE) {
+                identifyUri(result.getMediaBean().getMediaList().get(0).toString(), callbackContext);
             }
         });
 

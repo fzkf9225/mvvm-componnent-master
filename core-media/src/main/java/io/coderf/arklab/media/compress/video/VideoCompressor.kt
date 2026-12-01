@@ -1,4 +1,4 @@
-package io.coderf.arklab.media.compress
+package io.coderf.arklab.media.compress.video
 
 import android.content.Context
 import android.media.MediaMetadataRetriever
@@ -22,6 +22,7 @@ import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import io.coderf.arklab.core.utils.CoreExecutors
 import io.coderf.arklab.media.MediaBuilder
+import io.coderf.arklab.media.compress.common.CompressItem
 import io.coderf.arklab.media.utils.LogUtil
 import io.coderf.arklab.media.utils.MediaUtil
 import java.io.File

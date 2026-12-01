@@ -1,4 +1,4 @@
-package io.coderf.arklab.media.compress
+package io.coderf.arklab.media.compress.common
 
 import android.net.Uri
 import android.os.Handler
@@ -8,6 +8,10 @@ import android.text.TextUtils
 import io.coderf.arklab.media.MediaHelper
 import io.coderf.arklab.media.R
 import io.coderf.arklab.media.bean.MediaBean
+import io.coderf.arklab.media.compress.image.ImageCompressOptions
+import io.coderf.arklab.media.compress.image.ImageCompressor
+import io.coderf.arklab.media.compress.video.VideoCompressOptions
+import io.coderf.arklab.media.compress.video.VideoCompressor
 import io.coderf.arklab.media.enums.MediaTypeEnum
 import io.coderf.arklab.media.utils.ExifUtil
 import io.coderf.arklab.media.utils.LogUtil
