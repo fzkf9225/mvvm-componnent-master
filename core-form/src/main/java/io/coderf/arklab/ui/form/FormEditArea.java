@@ -3,6 +3,7 @@ package io.coderf.arklab.ui.form;
 import android.content.Context;
 import android.content.res.TypedArray;
 import android.graphics.drawable.Drawable;
+import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -88,11 +89,10 @@ public class FormEditArea extends FormConstraintLayout {
     @Override
     protected void initAttr(AttributeSet attrs) {
         super.initAttr(attrs);
-        int multiLineDefault = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
         TypedArray typedArray = obtainFormUi(attrs);
         try {
-            inputType = resolveAndroidInputType(attrs, multiLineDefault);
-            imeOptions = resolveAndroidImeOptions(attrs, EditorInfo.IME_ACTION_NEXT);
+            inputType = resolveAndroidInputType(attrs);
+            imeOptions = resolveAndroidImeOptions(attrs);
             formatText = typedArray.getInt(R.styleable.FormUI_formatText, 0);
             maxLength = typedArray.getInt(R.styleable.FormUI_maxLength, -1);
             inputDrawable = typedArray.getDrawable(R.styleable.FormUI_inputDrawable);
@@ -103,25 +103,25 @@ public class FormEditArea extends FormConstraintLayout {
         }
     }
 
-    private int resolveAndroidInputType(@Nullable AttributeSet attrs, int fallback) {
+    private int resolveAndroidInputType(@Nullable AttributeSet attrs) {
         if (attrs == null) {
-            return fallback;
+            return InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
         }
         TypedArray a = getContext().obtainStyledAttributes(attrs, new int[]{android.R.attr.inputType});
         try {
-            return a.getInt(0, fallback);
+            return a.getInt(0, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         } finally {
             a.recycle();
         }
     }
 
-    private int resolveAndroidImeOptions(@Nullable AttributeSet attrs, int fallback) {
+    private int resolveAndroidImeOptions(@Nullable AttributeSet attrs) {
         if (attrs == null) {
-            return fallback;
+            return EditorInfo.IME_ACTION_NEXT;
         }
         TypedArray a = getContext().obtainStyledAttributes(attrs, new int[]{android.R.attr.imeOptions});
         try {
-            return a.getInt(0, fallback);
+            return a.getInt(0, EditorInfo.IME_ACTION_NEXT);
         } finally {
             a.recycle();
         }
@@ -250,6 +250,21 @@ public class FormEditArea extends FormConstraintLayout {
         tvSelection = til;
         addView(til, params);
         applyEditAreaChrome();
+        // 与 FormEditText 一致：ViewBinding/代码读写时把输入同步到 dataSource
+        editText.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                syncDataSourceFromEditable(s);
+            }
+        });
     }
 
     @Override

@@ -3,7 +3,9 @@ package io.coderf.arklab.ui.form;
 import android.content.res.TypedArray;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -161,6 +163,21 @@ public class FormStepper extends FormConstraintLayout {
                 updateValue(parseValue(etValue.getText() == null ? "" : etValue.getText().toString()));
             }
         });
+        // 输入过程中同步 dataSource，避免失焦前 getText()/代码读值仍是旧内容
+        etValue.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                syncDataSourceFromEditable(s);
+            }
+        });
 
         stepperValue.addOnPropertyChangedCallback(new Observable.OnPropertyChangedCallback() {
             @Override
@@ -239,6 +256,15 @@ public class FormStepper extends FormConstraintLayout {
     /** 获取当前值 */
     public int getValue() {
         return getCurrentValue();
+    }
+
+    @Override
+    public CharSequence getText() {
+        // tvSelection 是容器，resolveBoundEditText 找不到 etValue；优先读真实输入框
+        if (etValue != null && etValue.getText() != null) {
+            return etValue.getText().toString();
+        }
+        return super.getText();
     }
 
     private int getCurrentValue() {

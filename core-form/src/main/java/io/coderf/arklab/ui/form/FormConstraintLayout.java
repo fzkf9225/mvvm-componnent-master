@@ -23,6 +23,8 @@ import com.google.android.material.imageview.ShapeableImageView;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.android.material.textview.MaterialTextView;
 
+import java.util.Objects;
+
 import io.coderf.arklab.common.utils.theme.ThemeAttrs;
 import io.coderf.arklab.common.widget.customview.CornerConstraintLayout;
 import io.coderf.arklab.ui.R;
@@ -390,6 +392,18 @@ public class FormConstraintLayout extends CornerConstraintLayout implements Form
         return null;
     }
 
+    /**
+     * 将 EditText 当前内容同步到 {@link #dataSource}。
+     * ViewBinding / 纯代码路径依赖此回写；DataBinding 双向绑定同值不重复 set，可避免环。
+     */
+    protected void syncDataSourceFromEditable(@Nullable CharSequence s) {
+        String value = s == null ? null : s.toString();
+        String current = dataSource.get();
+        if (current == null ? value != null : !current.equals(value)) {
+            dataSource.set(value);
+        }
+    }
+
     protected void applyInputChrome() {
         if (textInputLayout == null) {
             return;
@@ -414,6 +428,8 @@ public class FormConstraintLayout extends CornerConstraintLayout implements Form
             }
         };
         dataSource.addOnPropertyChangedCallback(dataSourceCallback);
+        // detach 后再 attach、或 setText 发生在回调注册前时，补刷一次当前值
+        applyDataSourceToView(dataSource.get());
     }
 
     /**
@@ -1030,11 +1046,22 @@ public class FormConstraintLayout extends CornerConstraintLayout implements Form
     }
 
     public CharSequence getText() {
+        // 优先读真实输入框，避免仅改 EditText 尚未回写 dataSource 时读到旧值
+        EditText boundEdit = resolveBoundEditText();
+        if (boundEdit != null && boundEdit.getText() != null) {
+            return boundEdit.getText().toString();
+        }
         return dataSource.get() == null ? "" : dataSource.get();
     }
 
     public void setText(String text) {
+        String old = dataSource.get();
+        boolean same = Objects.equals(old, text);
         dataSource.set(text);
+        // 同值时 ObservableField 不回调；EditText 可能已与 dataSource 脱节，强制刷 UI
+        if (same) {
+            applyDataSourceToView(text);
+        }
     }
 
     /**

@@ -122,8 +122,8 @@ public class FormEditText extends FormConstraintLayout {
         super.initAttr(attrs);
         TypedArray typedArray = obtainFormUi(attrs);
         try {
-            inputType = resolveAndroidInputType(attrs, InputType.TYPE_CLASS_TEXT);
-            imeOptions = resolveAndroidImeOptions(attrs, EditorInfo.IME_ACTION_NEXT);
+            inputType = resolveAndroidInputType(attrs);
+            imeOptions = resolveAndroidImeOptions(attrs);
             formatText = typedArray.getInt(R.styleable.FormUI_formatText, 0);
             maxLength = typedArray.getInt(R.styleable.FormUI_maxLength, -1);
             digits = typedArray.getInt(R.styleable.FormUI_digits, -1);
@@ -139,25 +139,25 @@ public class FormEditText extends FormConstraintLayout {
         }
     }
 
-    private int resolveAndroidInputType(@Nullable AttributeSet attrs, int fallback) {
+    private int resolveAndroidInputType(@Nullable AttributeSet attrs) {
         if (attrs == null) {
-            return fallback;
+            return InputType.TYPE_CLASS_TEXT;
         }
         TypedArray a = getContext().obtainStyledAttributes(attrs, new int[]{android.R.attr.inputType});
         try {
-            return a.getInt(0, fallback);
+            return a.getInt(0, InputType.TYPE_CLASS_TEXT);
         } finally {
             a.recycle();
         }
     }
 
-    private int resolveAndroidImeOptions(@Nullable AttributeSet attrs, int fallback) {
+    private int resolveAndroidImeOptions(@Nullable AttributeSet attrs) {
         if (attrs == null) {
-            return fallback;
+            return EditorInfo.IME_ACTION_NEXT;
         }
         TypedArray a = getContext().obtainStyledAttributes(attrs, new int[]{android.R.attr.imeOptions});
         try {
-            return a.getInt(0, fallback);
+            return a.getInt(0, EditorInfo.IME_ACTION_NEXT);
         } finally {
             a.recycle();
         }
@@ -322,6 +322,7 @@ public class FormEditText extends FormConstraintLayout {
 
             @Override
             public void afterTextChanged(Editable s) {
+                syncDataSourceFromEditable(s);
             }
         });
     }
