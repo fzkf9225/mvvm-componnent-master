@@ -90,7 +90,28 @@ public class GpsCallback {
     public void onLoggingStopped() {
     }
 
-    // 4. 可扩展：比如你想在 GPS 状态变化时做点什么
+    /**
+     * 定位源不可用（数值与历史 {@code LocationProvider.OUT_OF_SERVICE} 一致）。
+     * 新代码请用本常量，勿再引用已废弃的 LocationProvider 状态常量。
+     */
+    public static final int PROVIDER_OUT_OF_SERVICE = 0;
+
+    /**
+     * 定位源临时不可用（数值与历史 {@code LocationProvider.TEMPORARILY_UNAVAILABLE} 一致）。
+     */
+    public static final int PROVIDER_TEMPORARILY_UNAVAILABLE = 1;
+
+    /**
+     * 定位源可用（数值与历史 {@code LocationProvider.AVAILABLE} 一致）。
+     */
+    public static final int PROVIDER_AVAILABLE = 2;
+
+    /**
+     * 定位源状态变化。status 取值为 {@link #PROVIDER_OUT_OF_SERVICE} /
+     * {@link #PROVIDER_TEMPORARILY_UNAVAILABLE} / {@link #PROVIDER_AVAILABLE}。
+     * <p>Android 10+ 系统很少再回调旧的 {@code LocationListener#onStatusChanged}，
+     * 更多通过 enabled/disabled 路径转发；数值保持兼容便于存量宿主判断。</p>
+     */
     public void onStatusChanged(String provider, int status) {
 
     }

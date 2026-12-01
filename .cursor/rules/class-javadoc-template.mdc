@@ -1,0 +1,31 @@
+---
+description: Class-level Javadoc/KDoc comment template for Java and Kotlin
+globs: "**/*.{java,kt}"
+alwaysApply: false
+---
+
+# 类文件注释模板
+
+新建或补全 **类 / object / interface** 顶部注释时，统一使用以下模板（不要用其他作者/版本格式）：
+
+```text
+/**
+ * <一句话类说明>
+ *
+ * <可选：补充职责或使用注意，可多行>
+ *
+ * @author fz
+ * @version 1.0
+ * @since 1.0
+ * @created yyyy/M/d H:mm
+ */
+```
+
+## 约定
+
+- `@author` 固定为 `fz`
+- `@version` / `@since` 新类默认 `1.0`（重大变更再升 version）
+- `@created` 填实际创建日期时间，格式如 `2026/12/1 10:51`
+- 第一段写简要说明；需要时再加空行后的详细说明
+- Kotlin 类注释同样用此块注释风格（`/** ... */`），不要改成纯 `//`
+- 方法级注释可按需补充，不强制套用本模板

@@ -72,7 +72,11 @@ dependencies {
     implementation libs.material
     api project(':core-log')
     implementation project(':core-utils')
+    // GpsStarter 对外暴露 Flow / LifecycleOwner，需随 AAR 传递给宿主
+    api libs.lifecycle.runtime.ktx
+    api libs.kotlinx.coroutines.android
     testImplementation libs.junit
+    testImplementation "org.mockito:mockito-core:5.14.2"
     implementation libs.gson
 }
 // Publish: ./gradlew :core-gnss:publish（或 IDE 点 publish；会自动依赖 assembleRelease）
@@ -92,7 +96,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.gnss'
                 artifactId = 'core-gnss'
-                version = '4.0.2'
+                version = '4.1.0'
             }
         }
         repositories {

@@ -33,7 +33,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import io.coderf.arklab.gnss.api.GpsCallback;
 import io.coderf.arklab.gnss.api.GpsSettingConfig;
-import io.coderf.arklab.gnss.api.LocationFilter;
+import io.coderf.arklab.gnss.api.GpsStarter;
+import io.coderf.arklab.gnss.location.LocationPipeline;
 import io.coderf.arklab.gnss.service.Session;
 import io.coderf.arklab.gnss.location.GnssLocationListener;
 import io.coderf.arklab.gnss.location.NmeaLocationListener;
@@ -61,8 +62,12 @@ public class GpsService extends Service {
      */
     public final static String TAG = GpsService.class.getSimpleName();
 
-    private static final int BOOTSTRAP_NOTIFICATION_ID = 8291;
-    private static final String BOOTSTRAP_CHANNEL_ID = "gps_service_bootstrap";
+    /**
+     * onCreate 时业务 config/callback 可能尚未就绪：用轻量 fallback 通知先满足 startForeground 时限。
+     * 有业务渠道后会优先复用并删除历史 fallback 渠道。详见 README「FGS 时序」。勿删除。
+     */
+    private static final int FALLBACK_NOTIFICATION_ID = 8291;
+    private static final String FALLBACK_CHANNEL_ID = "gps_service_fallback";
 
     /**
      * 通知管理器实例
@@ -265,6 +270,7 @@ public class GpsService extends Service {
 
     /**
      * 转发定位源状态，补齐 {@link GpsCallback#onStatusChanged(String, int)}。
+     * status 使用 {@link GpsCallback#PROVIDER_OUT_OF_SERVICE} 等常量（与历史 LocationProvider 数值一致）。
      */
     public void onProviderStatusChanged(String provider, int status) {
         try {
@@ -310,7 +316,7 @@ public class GpsService extends Service {
      */
     private void promoteToForegroundImmediately() {
         try {
-            Notification notification = buildBootstrapNotification();
+            Notification notification = buildFallbackNotification();
             int notificationId = resolveForegroundNotificationId();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
@@ -318,7 +324,7 @@ public class GpsService extends Service {
                 startForeground(notificationId, notification);
             }
         } catch (Throwable t) {
-            LogUtil.loggerE(TAG, "bootstrap startForeground failed: " + t.getMessage());
+            LogUtil.loggerE(TAG, "fallback startForeground failed: " + t.getMessage());
         }
     }
 
@@ -326,13 +332,13 @@ public class GpsService extends Service {
         try {
             return gpsCallback.getConfig().getNotificationId();
         } catch (Throwable t) {
-            return BOOTSTRAP_NOTIFICATION_ID;
+            return FALLBACK_NOTIFICATION_ID;
         }
     }
 
-    private Notification buildBootstrapNotification() {
+    private Notification buildFallbackNotification() {
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        String channelId = BOOTSTRAP_CHANNEL_ID;
+        String channelId = FALLBACK_CHANNEL_ID;
         String channelName = "定位服务启动";
         int importance = NotificationManager.IMPORTANCE_LOW;
         boolean useBusinessChannel = false;
@@ -351,7 +357,7 @@ public class GpsService extends Service {
                 useBusinessChannel = true;
             }
         } catch (Throwable t) {
-            LogUtil.loggerE(TAG, "resolve bootstrap channel from config failed: " + t.getMessage());
+            LogUtil.loggerE(TAG, "resolve fallback channel from config failed: " + t.getMessage());
         }
 
         NotificationChannel channel = new NotificationChannel(channelId, channelName, importance);
@@ -360,10 +366,11 @@ public class GpsService extends Service {
         channel.setSound(null, null);
         channel.setShowBadge(useBusinessChannel);
         manager.createNotificationChannel(channel);
-        // 已改用业务渠道时，清理历史遗留的 bootstrap 渠道，去掉设置页重复入口
-        if (useBusinessChannel && !BOOTSTRAP_CHANNEL_ID.equals(channelId)) {
+        // 已改用业务渠道时，清理兜底渠道（含旧版 id），去掉设置页重复入口
+        if (useBusinessChannel && !FALLBACK_CHANNEL_ID.equals(channelId)) {
             try {
-                manager.deleteNotificationChannel(BOOTSTRAP_CHANNEL_ID);
+                manager.deleteNotificationChannel(FALLBACK_CHANNEL_ID);
+                manager.deleteNotificationChannel("gps_service_bootstrap");
             } catch (Throwable ignored) {
                 LogUtil.loggerE(TAG, "delete notification channel failed: " + ignored.getMessage());
             }
@@ -400,6 +407,13 @@ public class GpsService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         super.onStartCommand(intent, flags, startId);
+
+        // 通知栏「结束」等：经 GpsStarter.STOP_ACTION 停止会话
+        if (intent != null && GpsStarter.STOP_ACTION.equals(intent.getAction())) {
+            LogUtil.loggerI(TAG, "收到 STOP_ACTION，停止定位服务");
+            stopLogging();
+            return START_NOT_STICKY;
+        }
 
         // 检查是否是通过闹钟触发的“获取下一个点”的任务
         boolean isNextPoint = intent != null && intent.getBooleanExtra(GpsSettingConfig.GET_NEXT_POINT, false);
@@ -462,6 +476,7 @@ public class GpsService extends Service {
      */
     protected void startLogging(boolean once) {
         LogUtil.loggerI(TAG, "-------------------开始记录位置--------------------");
+        logEffectiveConfig();
 
         // 已在同一次 Service 生命周期中启动时，不要重复初始化会话，
         // 避免因重复 startService 导致 session 里的运行态数据被重置。
@@ -696,7 +711,34 @@ public class GpsService extends Service {
     }
 
     /**
-     * Android 12+ 使用 LocationRequest；低版本走旧版 minTime/minDistance 重载。
+     * 打印本次会话实际生效的定位配置，便于对照「UI 配置 vs 运行时」。
+     */
+    private void logEffectiveConfig() {
+        GpsSettingConfig config = gpsCallback.getConfig();
+        LogUtil.loggerI(TAG, String.format(
+                Locale.getDefault(),
+                "生效配置: 高功耗=%s(%dms) · 最小间隔=%dms/%.1fm · 精度≤%.0fm · 过时过滤=%s · 跳点=%s · 静止过滤=%s · GPS=%s · NETWORK=%s · Fused=%s · 被动=%s",
+                config.isHighPowerModeEnabled(),
+                config.getHighPowerIntervalMillis(),
+                config.getMinTimeInterval(),
+                config.getMinDistanceInterval(),
+                config.getMinAccuracy(),
+                config.isFilterStaleLocation(),
+                config.isFilterLargeJump(),
+                config.isEnableStationaryJitterFilter(),
+                config.isEnableGps(),
+                config.isEnableNetwork(),
+                config.isEnableFused(),
+                config.isEnablePassive()
+        ));
+    }
+
+    /**
+     * 请求位置更新。
+     *
+     * <p>API 31+ 走 {@link android.location.LocationRequest}；低版本回退旧重载。
+     * 高/低功耗都靠这条订阅流拿点；高功耗只是「不关监听、不设闹钟」，
+     * {@code getCurrentLocation} 仅用于单次定位优先路径。</p>
      */
     @SuppressWarnings("ResourceType")
     private void requestLocationUpdatesCompatible(
@@ -723,15 +765,30 @@ public class GpsService extends Service {
             long intervalMillis,
             LocationListener listener
     ) {
+        // NETWORK 用 BALANCED，避免 HIGH_ACCURACY 在部分 OEM 上偏向 WiFi 扫描周期
         int quality = gpsCallback.getConfig().isHighPowerModeEnabled()
                 || LocationManager.GPS_PROVIDER.equals(provider)
+                || LocationManager.FUSED_PROVIDER.equals(provider)
                 ? android.location.LocationRequest.QUALITY_HIGH_ACCURACY
                 : android.location.LocationRequest.QUALITY_BALANCED_POWER_ACCURACY;
+        if (LocationManager.NETWORK_PROVIDER.equals(provider)) {
+            quality = android.location.LocationRequest.QUALITY_BALANCED_POWER_ACCURACY;
+        }
+        long minUpdate = Math.max(200L, intervalMillis / 2);
         android.location.LocationRequest request = new android.location.LocationRequest.Builder(intervalMillis)
-                .setMinUpdateIntervalMillis(Math.max(200L, intervalMillis / 2))
+                .setMinUpdateIntervalMillis(minUpdate)
                 .setMinUpdateDistanceMeters(0f)
+                .setMaxUpdateDelayMillis(0L)
                 .setQuality(quality)
                 .build();
+        LogUtil.loggerI(TAG, String.format(
+                Locale.getDefault(),
+                "requestLocationUpdates(%s, interval=%dms, minUpdate=%dms, quality=%d)",
+                provider,
+                intervalMillis,
+                minUpdate,
+                quality
+        ));
         manager.requestLocationUpdates(
                 provider,
                 request,
@@ -952,327 +1009,39 @@ public class GpsService extends Service {
      * @param loc Location 位置对象
      */
     public void onLocationChanged(Location loc) {
-        if(session.isPaused()){
-            LogUtil.loggerI(TAG, "位置变化回调，但会话已暂停,将不进行推送！");
+        LocationPipeline.Result result =
+                LocationPipeline.process(loc, session, gpsCallback.getConfig());
+        if (result instanceof LocationPipeline.Result.Paused) {
             return;
         }
-        // ========== 新增：检查是否已停止 ==========
-        if (!session.isStarted()) {
-            LogUtil.loggerI(TAG, "调用了 onLocationChanged，但会话未启动");
+        if (result instanceof LocationPipeline.Result.SessionNotStarted) {
             stopLogging();
             return;
         }
-
-        // ========== 新增：判断是否为被动定位 ==========
-        boolean isPassiveLocation = LocationManager.PASSIVE_PROVIDER.equals(loc.getProvider()) ||
-                (loc.getExtras() != null &&
-                        GpsSettingConfig.PASSIVE.equals(loc.getExtras().getString("provider_type")));
-        long locationTimeStamp = loc.getTime();
-
-        // ========== 1. 过滤过时点位（时间戳倒退） ==========
-        if (gpsCallback.getConfig().isFilterStaleLocation() && session.getPreviousLocationInfo() != null &&
-                loc.getTime() <= session.getPreviousLocationInfo().getTime()) {
-            notifyLocationFiltered(loc, "接收到过时位置，其时间戳小于或等于前一个点，忽略");
-            return;
-        }
-
-        // ========== 2. 最小时间间隔过滤 ==========
-        long effectiveMinInterval = gpsCallback.getConfig().isHighPowerModeEnabled()
-                ? gpsCallback.getConfig().getHighPowerIntervalMillis()
-                : gpsCallback.getConfig().getMinTimeInterval();
-        if (!isPassiveLocation && (locationTimeStamp - session.getLatestTimeStamp()) <
-                effectiveMinInterval) {
-            notifyLocationFiltered(loc, "接收到位置，但未达到最小记录时间间隔，忽略");
-            return;
-        }
-
-        // ========== 3. 被动定位间隔过滤 ==========
-        if (isPassiveLocation && gpsCallback.getConfig().isEnablePassive() &&
-                session.getPreviousLocationInfo() != null) {
-            if ((loc.getTime() - session.getLatestPassiveTimeStamp()) < 1000) { // 被动定位默认1秒间隔
-                notifyLocationFiltered(loc, "被动定位因过滤间隔被丢弃");
-                return;
-            }
-            session.setLatestPassiveTimeStamp(loc.getTime());
-        }
-
-        // ========== 4. 过滤速度过大的异常跳点 ==========
-        if (gpsCallback.getConfig().isFilterLargeJump() && session.getCurrentLocationInfo() != null) {
-            double distanceTravelled = EsriUtil.calculateDistance(
-                    loc.getLatitude(), loc.getLongitude(),
-                    session.getCurrentLocationInfo().getLatitude(),
-                    session.getCurrentLocationInfo().getLongitude());
-            long timeDifferenceMillis = Math.abs(loc.getTime() - session.getCurrentLocationInfo().getTime());
-            double timeDifferenceSeconds = timeDifferenceMillis / 1000d;
-
-            if (timeDifferenceSeconds > 0 && (distanceTravelled / timeDifferenceSeconds) >
-                    gpsCallback.getConfig().getMaxSpeedMps()) {
-                notifyLocationFiltered(loc, String.format(Locale.getDefault(),
-                        "检测到异常跳点 - %.0f 米 / %.3f 秒 - 丢弃该点",
-                        distanceTravelled, timeDifferenceSeconds));
-                return;
-            }
-        }
-
-        // ========== 5. 精度过滤和重试逻辑 ==========
-        if (gpsCallback.getConfig().getMinAccuracy() > 0) {
-            if (!loc.hasAccuracy() || loc.getAccuracy() == 0) {
-                notifyLocationFiltered(loc, "接收到位置，但没有精度值，忽略");
-                return;
-            }
-
-            // 精度不满足要求
-            if (gpsCallback.getConfig().getMinAccuracy() < Math.abs(loc.getAccuracy())) {
-                if (session.getFirstRetryTimeStamp() == 0) {
-                    session.setFirstRetryTimeStamp(System.currentTimeMillis());
-                }
-
-                if (locationTimeStamp - session.getFirstRetryTimeStamp() <=
-                        gpsCallback.getConfig().getRetryPeriodSeconds() * 1000L) {
-                    notifyLocationFiltered(loc, String.format(Locale.getDefault(),
-                            "精度仅为 %.1f 米，点被丢弃，继续尝试", loc.getAccuracy()));
-                    return;
-                }
-
-                if (locationTimeStamp - session.getFirstRetryTimeStamp() >
-                        gpsCallback.getConfig().getRetryPeriodSeconds() * 1000L) {
-                    notifyLocationFiltered(loc, String.format(Locale.getDefault(),
-                            "精度仅为 %.1f 米且超时，放弃", loc.getAccuracy()));
-                    stopManagerAndResetAlarm();
-                    session.setFirstRetryTimeStamp(0);
-                    return;
-                }
-
-                session.setFirstRetryTimeStamp(0);
-            }
-            // 获取最佳精度逻辑
-            else if (gpsCallback.getConfig().isGetBestPossibleAccuracy() && !isPassiveLocation) {
-                if (session.getFirstRetryTimeStamp() == 0) {
-                    session.setTemporaryLocationForBestAccuracy(null);
-                    session.setFirstRetryTimeStamp(System.currentTimeMillis());
-                }
-
-                if (session.getTemporaryLocationForBestAccuracy() == null ||
-                        loc.getAccuracy() < session.getTemporaryLocationForBestAccuracy().getAccuracy()) {
-                    LogUtil.loggerI(TAG, String.format(Locale.getDefault(), "获取到新最佳点，精度为 %.1f 米", loc.getAccuracy()));
-                    session.setTemporaryLocationForBestAccuracy(loc);
-                }
-
-                if (locationTimeStamp - session.getFirstRetryTimeStamp() <=
-                        gpsCallback.getConfig().getRetryPeriodSeconds() * 1000L) {
-                    notifyLocationFiltered(loc, "等待更佳精度中，当前点暂不记录");
-                    return;
-                }
-
-                if (locationTimeStamp - session.getFirstRetryTimeStamp() >
-                        gpsCallback.getConfig().getRetryPeriodSeconds() * 1000L) {
-                    LogUtil.loggerI(TAG, String.format(Locale.getDefault(), "重试超时，使用最佳点，精度为 %.1f 米",
-                            session.getTemporaryLocationForBestAccuracy().getAccuracy()));
-                    loc = session.getTemporaryLocationForBestAccuracy();
-                    session.setTemporaryLocationForBestAccuracy(null);
-                    session.setFirstRetryTimeStamp(0);
-                }
-            }
-        }
-
-        // ========== 6. 最小距离间隔过滤 ==========
-        if (!isPassiveLocation && gpsCallback.getConfig().getMinDistanceInterval() > 0 &&
-                session.hasValidLocation()) {
-            double distanceTraveled = EsriUtil.calculateDistance(
-                    loc.getLatitude(), loc.getLongitude(),
-                    session.getCurrentLatitude(), session.getCurrentLongitude());
-
-            if (gpsCallback.getConfig().getMinDistanceInterval() > distanceTraveled) {
-                notifyLocationFiltered(loc, String.format(Locale.getDefault(),
-                        "移动距离不足: %.1f 米，点被丢弃", distanceTraveled));
+        if (result instanceof LocationPipeline.Result.Filtered filtered) {
+            notifyLocationFiltered(loc, filtered.getReason());
+            if (filtered.getStopAndReschedule()) {
                 stopManagerAndResetAlarm();
-                return;
             }
+            return;
         }
-
-        // ========== 7. 静止抖动过滤 ==========
-        if (!isPassiveLocation && shouldSuppressStationaryJitter(loc, locationTimeStamp)) {
-            notifyLocationFiltered(loc, "静止抖动点已过滤");
+        if (result instanceof LocationPipeline.Result.Accepted) {
+            Location output = ((LocationPipeline.Result.Accepted) result).getOutput();
+            FileLoggerFactory.write(output);
+            showNotification();
+            // 高功耗下 stopManagerAndResetAlarm 内部直接 return，保持持续监听
             stopManagerAndResetAlarm();
-            return;
-        }
-
-        // ========== 8. 自定义过滤器（外部配置，默认为空） ==========
-        LocationFilter rejectedBy = findRejectingFilter(loc);
-        if (rejectedBy != null) {
-            notifyLocationFiltered(loc, "自定义过滤器 [" + rejectedBy.getName() + "] 丢弃该点");
-            if (!isPassiveLocation) {
-                stopManagerAndResetAlarm();
+            dispatchAcceptedLocation(output);
+            if (gpsCallback.getConfig().getMaxTrackDurationMinutes() > 0 &&
+                    (System.currentTimeMillis() - session.getStartTimeStamp())
+                            >= gpsCallback.getConfig().getMaxTrackDurationMinutes() * 60_000L) {
+                gpsCallback.toLimitTracking(gpsCallback.getConfig().getMaxTrackDurationMinutes());
             }
-            return;
-        }
-
-        // ========== 所有过滤通过（过滤全程使用系统原始 WGS84） ==========
-        // Session 内用于下轮过滤 / 里程的状态保持 WGS84，避免与下一点原始坐标混算
-        session.setLatestTimeStamp(locationTimeStamp);
-        session.setFirstRetryTimeStamp(0);
-        session.setCurrentLocationInfo(loc);
-        session.incrementNumLegs();
-        updateTotalDistance(loc);
-
-        // 对外输出统一按配置转换（默认 WGS84 透传，零行为变化）
-        Location output = CoordinateConverter.convert(loc, gpsCallback.getConfig().getCoordinateSystem());
-
-        LogUtil.loggerI(TAG, String.format(Locale.getDefault(),
-                "位置已接受: %.6f, %.6f, 精度: %.1f米, 坐标系: %s",
-                output.getLatitude(), output.getLongitude(),
-                output.hasAccuracy() ? output.getAccuracy() : -1,
-                gpsCallback.getConfig().getCoordinateSystem().name()));
-
-        FileLoggerFactory.write(output);
-        session.addLocationToHistory(output, gpsCallback.getConfig().getMaxLocationHistorySize());
-
-        // 更新通知栏
-        showNotification();
-
-        // 停止当前定位管理器，设置下次定位闹钟
-        stopManagerAndResetAlarm();
-
-        // 通知观察者 / 业务回调
-        dispatchAcceptedLocation(output);
-        if (gpsCallback.getConfig().getMaxTrackDurationMinutes() > 0 &&
-                (System.currentTimeMillis() - session.getStartTimeStamp()) >= gpsCallback.getConfig().getMaxTrackDurationMinutes() * 60_000L) {
-            gpsCallback.toLimitTracking(gpsCallback.getConfig().getMaxTrackDurationMinutes());
-        }
-        // ========== 新增：检查是否需要停止服务（单点模式） ==========
-        if (session.isSinglePointMode()) {
-            LogUtil.loggerI(TAG, "单点模式 - 立即停止");
-            stopLogging();
-        }
-    }
-
-
-    // ========== 新增：更新总行程距离 ==========
-
-    /**
-     * 依次执行外部配置的自定义过滤器
-     *
-     * <p>按添加顺序调用，遇到第一个返回 false 的即短路返回；
-     * 过滤器内部抛出的异常按放行处理，避免外部实现问题中断定位。</p>
-     *
-     * @param loc 当前点
-     * @return 丢弃该点的过滤器，全部通过返回 null
-     */
-    private LocationFilter findRejectingFilter(Location loc) {
-        List<LocationFilter> filters = gpsCallback.getConfig().getLocationFilters();
-        if (filters.isEmpty()) {
-            return null;
-        }
-        for (LocationFilter filter : filters) {
-            try {
-                if (!filter.accept(loc, session, gpsCallback.getConfig())) {
-                    return filter;
-                }
-            } catch (Throwable t) {
-                LogUtil.loggerE(TAG, "自定义过滤器 [" + filter.getName() + "] 执行异常，按放行处理: " + t.getMessage());
+            if (session.isSinglePointMode()) {
+                LogUtil.loggerI(TAG, "单点模式 - 立即停止");
+                stopLogging();
             }
         }
-        return null;
-    }
-
-    /**
-     * 更新总行程距离
-     *
-     * <p>根据上一个位置和当前位置计算距离并累加。</p>
-     *
-     * @param loc 当前位置
-     */
-    private void updateTotalDistance(Location loc) {
-        if (session.getPreviousLocationInfo() == null) {
-            session.setPreviousLocationInfo(loc);
-            return;
-        }
-
-        double distance = EsriUtil.calculateDistance(
-                session.getPreviousLatitude(),
-                session.getPreviousLongitude(),
-                loc.getLatitude(),
-                loc.getLongitude());
-
-        session.setPreviousLocationInfo(loc);
-        session.setTotalTravelled(session.getTotalTravelled() + distance);
-    }
-
-    /**
-     * 静止抖动过滤
-     *
-     * <p>用于过滤“长时间原地不动但定位坐标轻微抖动”的无效点位。</p>
-     *
-     * @param loc 新位置
-     * @param locationTimeStamp 点位时间戳
-     * @return true 表示应抑制该点；false 表示可继续后续流程
-     */
-    private boolean shouldSuppressStationaryJitter(Location loc, long locationTimeStamp) {
-        if (!gpsCallback.getConfig().isEnableStationaryJitterFilter()) {
-            session.setStationaryAnchorLocation(null);
-            session.setStationarySinceTimeStamp(0);
-            session.setInStationaryState(false);
-            return false;
-        }
-
-        Location anchor = session.getStationaryAnchorLocation();
-        if (anchor == null) {
-            session.setStationaryAnchorLocation(loc);
-            session.setStationarySinceTimeStamp(locationTimeStamp);
-            session.setInStationaryState(false);
-            return false;
-        }
-
-        double distanceFromAnchor = EsriUtil.calculateDistance(
-                anchor.getLatitude(),
-                anchor.getLongitude(),
-                loc.getLatitude(),
-                loc.getLongitude()
-        );
-
-        float stationaryRadius = gpsCallback.getConfig().getStationaryRadiusMeters();
-        float minMoveToExit = gpsCallback.getConfig().getStationaryMinMoveMeters();
-        long stationaryMinDurationMillis =
-                gpsCallback.getConfig().getStationaryMinDurationSeconds() * 1000L;
-
-        if (distanceFromAnchor <= stationaryRadius) {
-            if (session.getStationarySinceTimeStamp() == 0) {
-                session.setStationarySinceTimeStamp(locationTimeStamp);
-                return false;
-            }
-
-            long stillDuration = locationTimeStamp - session.getStationarySinceTimeStamp();
-            if (stillDuration >= stationaryMinDurationMillis) {
-                if (!session.isInStationaryState()) {
-                    session.setInStationaryState(true);
-                    LogUtil.loggerI(TAG, String.format(Locale.getDefault(),
-                            "进入静止抖动抑制状态：半径 %.1f 米，静止时长 %d 秒",
-                            stationaryRadius, gpsCallback.getConfig().getStationaryMinDurationSeconds()));
-                    return false;
-                }
-                LogUtil.loggerI(TAG, String.format(Locale.getDefault(),
-                        "静止抖动点已过滤，距锚点 %.1f 米", distanceFromAnchor));
-                return true;
-            }
-            return false;
-        }
-
-        if (session.isInStationaryState() && distanceFromAnchor < minMoveToExit) {
-            LogUtil.loggerI(TAG, String.format(Locale.getDefault(),
-                    "仍处于静止区附近，继续抑制：距锚点 %.1f 米（退出阈值 %.1f 米）",
-                    distanceFromAnchor, minMoveToExit));
-            return true;
-        }
-
-        // 离开静止区：重置锚点并恢复正常记录
-        session.setStationaryAnchorLocation(loc);
-        session.setStationarySinceTimeStamp(locationTimeStamp);
-        if (session.isInStationaryState()) {
-            LogUtil.loggerI(TAG, String.format(Locale.getDefault(),
-                    "检测到有效移动，退出静止抖动抑制：距旧锚点 %.1f 米", distanceFromAnchor));
-        }
-        session.setInStationaryState(false);
-        return false;
     }
 
     // ========== 新增：检查用户是否静止太久 ==========

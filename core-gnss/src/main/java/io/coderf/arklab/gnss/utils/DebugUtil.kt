@@ -1,30 +1,30 @@
-package io.coderf.arklab.gnss.utils;
+package io.coderf.arklab.gnss.utils
 
-import android.app.Application;
-
-import io.coderf.arklab.log.ArkLog;
-import io.coderf.arklab.log.FileLogLevel;
+import android.app.Application
+import io.coderf.arklab.log.ArkLog
+import io.coderf.arklab.log.FileLogLevel
 
 /**
- * GPS 模块 debug 开关（控制台）。本地落盘请优先使用 {@link ArkLog#startFileLog}。
+ * GPS 模块 debug 开关（控制台）。本地落盘请优先使用 [ArkLog.startFileLog]。
  *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @created 2026/12/1 10:18
  */
-public final class DebugUtil {
-    public static boolean enableDebug = false;
-    private static Application application;
+object DebugUtil {
 
-    private DebugUtil() {
-    }
+    @JvmField
+    var enableDebug: Boolean = false
+
+    private var application: Application? = null
 
     /**
      * 开启 debug 日志，默认不写本地文件（NONE）
      */
-    public static void enableDebug(Application application, boolean enableDebug) {
-        enableDebug(application, enableDebug, FileLogLevel.NONE);
+    @JvmStatic
+    fun enableDebug(application: Application, enableDebug: Boolean) {
+        enableDebug(application, enableDebug, FileLogLevel.NONE)
     }
 
     /**
@@ -32,20 +32,19 @@ public final class DebugUtil {
      * @param enableDebug  是否开启 GPS 模块控制台 debug
      * @param fileLogLevel 若非 NONE，则触发进程级本地落盘（由 core-log 统一管理）
      */
-    public static void enableDebug(Application application, boolean enableDebug, FileLogLevel fileLogLevel) {
-        DebugUtil.application = application;
-        DebugUtil.enableDebug = enableDebug;
-        ArkLog.gps().setEnableDebug(enableDebug);
-        if (application != null && fileLogLevel != null && fileLogLevel != FileLogLevel.NONE) {
-            ArkLog.startFileLog(application, fileLogLevel);
+    @JvmStatic
+    fun enableDebug(application: Application, enableDebug: Boolean, fileLogLevel: FileLogLevel) {
+        DebugUtil.application = application
+        DebugUtil.enableDebug = enableDebug
+        ArkLog.gps().setEnableDebug(enableDebug)
+        if (application != null && fileLogLevel != FileLogLevel.NONE) {
+            ArkLog.startFileLog(application, fileLogLevel)
         }
     }
 
-    public static boolean isEnableDebug() {
-        return ArkLog.gps().isEnableDebug();
-    }
+    @JvmStatic
+    fun isEnableDebug(): Boolean = ArkLog.gps().isEnableDebug
 
-    public static Application getApplication() {
-        return application;
-    }
+    @JvmStatic
+    fun getApplication(): Application? = application
 }

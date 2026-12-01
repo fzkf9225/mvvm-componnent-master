@@ -3,11 +3,11 @@ package io.coderf.arklab.demo.activity
 import android.location.Location
 import android.os.Build
 import android.os.Bundle
-import android.view.View
+import android.widget.Toast
 import dagger.hilt.android.AndroidEntryPoint
 import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
 import io.coderf.arklab.core.utils.DateUtil
-import io.coderf.arklab.demo.R
+import io.coderf.arklab.demo.api.GpsDemoSettingHelper
 import io.coderf.arklab.demo.bean.UseCase
 import io.coderf.arklab.demo.databinding.ActivityGoogleGpsBinding
 import io.coderf.arklab.demo.impl.GpsCallbackImpl
@@ -16,170 +16,254 @@ import io.coderf.arklab.gnss.api.GpsStarter
 import kotlinx.coroutines.Job
 
 /**
- * GoogleGPSActivity 类。
+ * GpsStarter 多案例 Demo：权限 / 单次 / 持续 / Flow / 暂停恢复，参数经 [GpsDemoSettingHelper] 持久化。
  *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @created 2026/12/1 10:50
  */
 @AndroidEntryPoint
 class GoogleGPSActivity : BaseVbActivity<GoogleGpsViewModel, ActivityGoogleGpsBinding>() {
-private var useCase: UseCase? = null
+
+    private var useCase: UseCase? = null
     private lateinit var gpsStarter: GpsStarter
-
-    // 分别管理不同定位方式的停止句柄
     private var stopContinuous: (() -> Unit)? = null
-    private var flowJob: Job? = null  // 管理 Flow 的协程任务
-    private val gpsCallback by lazy {
-        GpsCallbackImpl(this@GoogleGPSActivity)
+    private var flowJob: Job? = null
+    private val gpsCallback by lazy { GpsCallbackImpl(this) }
+
+    private enum class GpsCase {
+        Permission,
+        Single,
+        Continuous,
+        FlowContinuous,
+        FlowOnce,
+        Pause,
+        Resume,
+        Stop
     }
 
-    override fun setTitleBar(): String {
-        return "GPS工具类"
-    }
+    override fun setTitleBar(): String = "GPS 工具类"
 
     override fun initView(savedInstanceState: Bundle?) {
         gpsStarter = GpsStarter(this, this)
-        setupHighPowerModeUi()
-        binding.checkPermission.setOnClickListener { v: View? ->
-            gpsStarter.checkPermissionsOnly { bool, message ->
-                binding.tvMessage.text = "权限检测结果：$bool, $message"
-            }
-        }
-// Flow 方式定位
-        binding.startService.setOnClickListener { v: View? ->
-            flowJob?.cancel()
-            gpsStarter.stop()
-            applyHighPowerConfigFromUi()
-            binding.tvMessage.text = "正在开启service服务..."
-            // 直接调用 startLocationFlow
-            flowJob = gpsStarter.startLocationFlow(
-                gpsCallback = gpsCallback,
-                once = false,
-                onStart = {
-                    // 可选：启动成功后的回调
-                },
-                onLocation = { location ->
-                    // 这里的代码会在主线程执行（因为 GpsStarter 内部默认在 Dispatchers.Main 启动）
-                    binding.tvMessage.text = formatLocation(location) + "\nFlow方式监听..."
-                }
-            )
-        }
-
-        // 停止所有定位
-        binding.endService.setOnClickListener { v: View? ->
-            stopAllLocation()
-            binding.tvMessage.text = "GPS服务已经停止!"
-        }
-
-        // 单次定位
-        binding.startServiceOnce.setOnClickListener { v: View? ->
-            // 先停止其他定位方式
-            stopAllLocation()
-            applyHighPowerConfigFromUi()
-
-            binding.tvMessage.text = "正在开启监听，等待结果返回"
-            gpsStarter.startSingleLocation { location ->
-                binding.tvMessage.text = formatLocation(location)
-            }
-        }
-
-        // 持续定位
-        binding.startServiceAlways.setOnClickListener { v: View? ->
-            // 先停止其他定位方式
-            stopAllLocation()
-            applyHighPowerConfigFromUi()
-
-            binding.tvMessage.text = "正在开启监听，等待结果返回"
-            stopContinuous = gpsStarter.startContinuousLocation { location ->
-                binding.tvMessage.text = formatLocation(location) + "\n正在持续监听..."
-            }
+        bindSettingsToUi()
+        refreshSummary()
+        bindCases()
+        binding.btnSaveSettings.setOnClickListener { saveSettingsFromUi() }
+        binding.btnResetSettings.setOnClickListener {
+            GpsDemoSettingHelper.resetToDefaults()
+            bindSettingsToUi()
+            gpsCallback.reloadFromSettings()
+            refreshSummary("已恢复默认配置")
         }
     }
 
     override fun initData(bundle: Bundle) {
         useCase = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            bundle.getParcelable<UseCase?>("args", UseCase::class.java)
+            bundle.getParcelable("args", UseCase::class.java)
         } else {
-            bundle.getParcelable<UseCase?>("args")
+            @Suppress("DEPRECATION")
+            bundle.getParcelable("args")
         }
-        toolbarBind?.getToolbarConfig()?.setTitle(useCase?.name)
+        toolbarBind?.toolbarConfig?.setTitle(useCase?.name)
     }
 
-    /**
-     * 停止所有定位方式
-     */
-    private fun stopAllLocation() {
-        // 停止 GpsStarter 中的所有定位
-        gpsStarter.stop()
+    private fun bindCases() {
+        binding.btnCasePermission.setOnClickListener { runCase(GpsCase.Permission) }
+        binding.btnCaseSingle.setOnClickListener { runCase(GpsCase.Single) }
+        binding.btnCaseContinuous.setOnClickListener { runCase(GpsCase.Continuous) }
+        binding.btnCaseFlow.setOnClickListener { runCase(GpsCase.FlowContinuous) }
+        binding.btnCaseFlowOnce.setOnClickListener { runCase(GpsCase.FlowOnce) }
+        binding.btnCasePause.setOnClickListener { runCase(GpsCase.Pause) }
+        binding.btnCaseResume.setOnClickListener { runCase(GpsCase.Resume) }
+        binding.btnCaseStop.setOnClickListener { runCase(GpsCase.Stop) }
+    }
 
-        // 停止持续定位回调
+    private fun runCase(case: GpsCase) {
+        when (case) {
+            GpsCase.Permission -> gpsStarter.checkPermissionsOnly { ok, message ->
+                showStatus("权限检测：$ok\n$message")
+            }
+
+            GpsCase.Single -> {
+                prepareStart()
+                showStatus("单次定位中…")
+                gpsStarter.startSingleLocation(gpsCallback) { location ->
+                    showStatus("【单次定位】\n${formatLocation(location)}")
+                }
+            }
+
+            GpsCase.Continuous -> {
+                prepareStart()
+                showStatus("持续回调定位中…")
+                stopContinuous = gpsStarter.startContinuousLocation(gpsCallback) { location ->
+                    showStatus("【持续回调】\n${formatLocation(location)}")
+                }
+            }
+
+            GpsCase.FlowContinuous -> {
+                prepareStart()
+                showStatus("Flow 持续定位中…")
+                flowJob = gpsStarter.startLocationFlow(
+                    gpsCallback = gpsCallback,
+                    once = false,
+                    onLocation = { location ->
+                        showStatus("【Flow 持续】\n${formatLocation(location)}")
+                    }
+                )
+            }
+
+            GpsCase.FlowOnce -> {
+                prepareStart()
+                showStatus("Flow 单次定位中…")
+                flowJob = gpsStarter.startLocationFlow(
+                    gpsCallback = gpsCallback,
+                    once = true,
+                    onLocation = { location ->
+                        showStatus("【Flow 单次】\n${formatLocation(location)}")
+                    }
+                )
+            }
+
+            GpsCase.Pause -> {
+                gpsStarter.pause()
+                showStatus("已暂停点位分发（硬件可继续跑）\npaused=${gpsStarter.isPaused()}")
+            }
+
+            GpsCase.Resume -> {
+                gpsStarter.resume()
+                showStatus("已恢复点位分发\npaused=${gpsStarter.isPaused()}")
+            }
+
+            GpsCase.Stop -> {
+                stopAllLocation()
+                showStatus("全部定位已停止")
+            }
+        }
+    }
+
+    private fun prepareStart() {
+        // 启动前把当前表单落盘并刷新 Callback，保证本次会话用最新参数
+        if (!persistSettingsSilent()) {
+            Toast.makeText(this, "有参数格式错误，已用上次有效配置启动", Toast.LENGTH_SHORT).show()
+        }
+        stopAllLocation()
+        gpsCallback.reloadFromSettings()
+        refreshSummary()
+    }
+
+    private fun stopAllLocation() {
         stopContinuous?.invoke()
         stopContinuous = null
-
-        // 取消 Flow 协程
         flowJob?.cancel()
         flowJob = null
-    }
-
-    private fun setupHighPowerModeUi() {
-        binding.switchHighPower.isChecked = GpsCallbackImpl.HIGH_POWER_MODE_ENABLED
-        binding.rgInterval.isEnabled = binding.switchHighPower.isChecked
-        setIntervalOptionsEnabled(binding.switchHighPower.isChecked)
-        binding.switchHighPower.setOnCheckedChangeListener { _, isChecked ->
-            setIntervalOptionsEnabled(isChecked)
-            val mode = if (isChecked) "高功耗" else "低功耗"
-            binding.tvMessage.text = "当前定位模式：$mode"
+        if (::gpsStarter.isInitialized) {
+            gpsStarter.stop()
         }
     }
 
-    private fun setIntervalOptionsEnabled(enabled: Boolean) {
-        binding.rbInterval500ms.isEnabled = enabled
-        binding.rbInterval1s.isEnabled = enabled
-        binding.rbInterval2s.isEnabled = enabled
+    private fun bindSettingsToUi() {
+        val s = GpsDemoSettingHelper
+        binding.switchHighPower.isChecked = s.getHighPowerModeEnabled()
+        binding.switchPassive.isChecked = s.getEnablePassive()
+        binding.switchFileLog.isChecked = s.getFileLogEnabled()
+        binding.switchFilterJump.isChecked = s.getFilterLargeJump()
+        binding.switchFilterStale.isChecked = s.getFilterStaleLocation()
+        binding.switchStationary.isChecked = s.getEnableStationaryJitterFilter()
+        binding.etHighPowerInterval.setText(s.getHighPowerIntervalMs().toString())
+        binding.etMinTime.setText(s.getMinTimeInterval().toString())
+        binding.etMinDistance.setText(s.getMinDistanceInterval().toString())
+        binding.etMinAccuracy.setText(s.getMinAccuracy().toString())
+        binding.etMaxDuration.setText(s.getMaxTrackDurationMinutes().toString())
+        binding.etFilePrefix.setText(s.getFileNamePrefix())
+        binding.etStationaryDuration.setText(s.getStationaryMinDurationSeconds().toString())
+        binding.etStationaryRadius.setText(s.getStationaryRadiusMeters().toString())
+        binding.etStationaryMove.setText(s.getStationaryMinMoveMeters().toString())
     }
 
-    private fun applyHighPowerConfigFromUi() {
-        val intervalMillis = when (binding.rgInterval.checkedRadioButtonId) {
-            R.id.rb_interval_500ms -> 500L
-            R.id.rb_interval_2s -> 2000L
-            else -> 1000L
+    private fun saveSettingsFromUi() {
+        if (!persistSettingsSilent()) {
+            Toast.makeText(this, "请检查数字格式", Toast.LENGTH_SHORT).show()
+            return
         }
-        gpsCallback.updateHighPowerMode(binding.switchHighPower.isChecked, intervalMillis)
+        gpsCallback.reloadFromSettings()
+        refreshSummary("配置已保存")
+        Toast.makeText(this, "已保存到 MMKV", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun formText(value: CharSequence?): String = value?.toString()?.trim().orEmpty()
+
+    private fun persistSettingsSilent(): Boolean {
+        return try {
+            val s = GpsDemoSettingHelper
+            s.setHighPowerModeEnabled(binding.switchHighPower.isChecked)
+            s.setEnablePassive(binding.switchPassive.isChecked)
+            s.setFileLogEnabled(binding.switchFileLog.isChecked)
+            s.setFilterLargeJump(binding.switchFilterJump.isChecked)
+            s.setFilterStaleLocation(binding.switchFilterStale.isChecked)
+            s.setEnableStationaryJitterFilter(binding.switchStationary.isChecked)
+            s.setHighPowerIntervalMs(formText(binding.etHighPowerInterval.text).toLong())
+            s.setMinTimeInterval(formText(binding.etMinTime.text).toLong())
+            s.setMinDistanceInterval(formText(binding.etMinDistance.text).toFloat())
+            s.setMinAccuracy(formText(binding.etMinAccuracy.text).toFloat())
+            s.setMaxTrackDurationMinutes(formText(binding.etMaxDuration.text).toLong())
+            s.setFileNamePrefix(formText(binding.etFilePrefix.text))
+            s.setStationaryMinDurationSeconds(formText(binding.etStationaryDuration.text).toInt())
+            s.setStationaryRadiusMeters(formText(binding.etStationaryRadius.text).toFloat())
+            s.setStationaryMinMoveMeters(formText(binding.etStationaryMove.text).toFloat())
+            true
+        } catch (_: NumberFormatException) {
+            false
+        }
+    }
+
+    private fun refreshSummary(extra: String? = null) {
+        binding.tvConfigSummary.text = GpsDemoSettingHelper.summary()
+        if (extra != null) {
+            showStatus(extra)
+        }
+    }
+
+    private fun showStatus(text: String) {
+        binding.tvMessage.text = text
     }
 
     private fun formatLocation(location: Location?): String {
-        if (location == null) return "定位失败，请检查GPS和权限"
+        if (location == null) return "定位失败，请检查 GPS 与权限"
+        val receiveAt = System.currentTimeMillis()
         return buildString {
-            append("GPS信息:\n")
-            append(
-                "时间: ${
-                    DateUtil.longToString(
-                        location.time,
-                        DateUtil.DEFAULT_DATE_TIME_FORMAT
-                    )
-                }\n"
-            )
-            append("纬度: ${location.latitude}\n")
-            append("经度: ${location.longitude}\n")
-            append("海拔: ${location.altitude} meters\n")
-            append("精度: ${location.accuracy} meters\n")
+            // 接收墙钟：高功耗主动拉取常反复拿到同一缓存点，loc.time 不变，不能只看定位时间
+            appendLine("接收: ${DateUtil.longToString(receiveAt, DateUtil.DEFAULT_DATE_TIME_FORMAT)}")
+            appendLine("定位: ${DateUtil.longToString(location.time, DateUtil.DEFAULT_DATE_TIME_FORMAT)}")
+            appendLine("来源: ${location.provider ?: "unknown"}")
+            appendLine("纬度: ${location.latitude}")
+            appendLine("经度: ${location.longitude}")
+            appendLine("海拔: ${location.altitude} m")
+            appendLine("精度: ${location.accuracy} m")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                append("垂直精度: ${location.verticalAccuracyMeters} meters\n")
+                appendLine("垂直精度: ${location.verticalAccuracyMeters} m")
             }
-            append("速度: ${location.speed} m/s\n")
-            append("方位角: ${location.bearing}°\n")
+            appendLine("速度: ${location.speed} m/s")
+            append("方位: ${location.bearing}°")
         }
     }
 
-    companion object {
-        public const val STOP_ACTION = "STOP_SERVICE"
-        public const val STOP_ACTION_REQUEST_CODE = 110
+    override fun onPause() {
+        // 离开页面前静默落盘，避免只改开关/输入却未点「保存」导致重进丢失
+        persistSettingsSilent()
+        super.onPause()
     }
 
     override fun onDestroy() {
-        super.onDestroy()
         stopAllLocation()
+        if (::gpsStarter.isInitialized) {
+            gpsStarter.onDestroy()
+        }
+        super.onDestroy()
+    }
+
+    companion object {
+        const val STOP_ACTION_REQUEST_CODE = 110
     }
 }

@@ -2,10 +2,12 @@
 
 可选定位能力库：GNSS / NMEA 及 GPX/CSV 等轨迹记录辅助。实时位置上报请由宿主接入 `core-ws` / HTTP 等通道，本库不再内置 Socket 上传。
 
-当前版本：**4.0.0**  
-Maven：`io.coderf.arklab.gnss:core-gnss:4.0.0`  
+当前版本：**4.1.0**  
+Maven：`io.coderf.arklab.gnss:core-gnss:4.1.0`  
 namespace：`io.coderf.arklab.gnss`
 
+**4.1.0**：宿主推荐入口收敛为 `GpsStarter`；抽取可测 `LocationPipeline`；叶节点 Kotlin 化；显式 `api` 传递 `lifecycle` / `coroutines`。  
+**4.0.2**：fallback 前台通知与业务渠道复用；坐标系转换等增强。  
 **4.0.0（破坏性）**：模块由 `googlegps` 重命名为 `core-gnss`；包名 `io.coderf.arklab.googlegps` → `io.coderf.arklab.gnss`；Maven 坐标改为 `io.coderf.arklab.gnss:core-gnss`（无旧坐标兼容）。另含可选系统 Fused / `getCurrentLocation` / `LocationRequest` 等增强。  
 **3.4.0**：删除未完成的 Netty TCP `socket` 上传通道及 `DeviceIdUtil`；去掉 `netty` / `commons-lang3` 依赖；实时上报请宿主自接 `core-ws` / HTTP 等。  
 **3.3.0**：按职责重划包结构（`api` / `service` / `permission` / `location` / `track` / `ui` / `utils`），旧 `common.*` 等路径废弃（见下方「包结构」）；同步精简 `consumer-rules.pro`。  
@@ -20,6 +22,43 @@ namespace：`io.coderf.arklab.gnss`
 
 ---
 
+## 推荐接入
+
+宿主应通过 **`GpsStarter`** 启停定位（权限引导、bind、Flow/回调、pause/resume），不要直接 `bindService(GpsService)`。
+
+```kotlin
+class MyActivity : AppCompatActivity() {
+    private lateinit var gpsStarter: GpsStarter
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        gpsStarter = GpsStarter(this, this)
+        gpsStarter.startContinuousLocation(MyGpsCallback()) { location ->
+            // 主线程回调
+        }
+    }
+
+    override fun onDestroy() {
+        gpsStarter.onDestroy()
+        super.onDestroy()
+    }
+}
+```
+
+### 前台服务（FGS）时序
+
+必须保证通知在系统超时前就绪，顺序为：
+
+1. `GpsService.setPendingGpsCallback(callback)`（可选，但自定义通知强烈建议）
+2. `context.startForegroundService(intent)`（由 `GpsStarter` 内部完成）
+3. `GpsService.onCreate` → 立即 `startForeground`（轻量 **fallback** 通知，不依赖 Bitmap/业务构建）
+4. `onStartCommand` → 用业务 `GpsCallback.getNotification()` 升级同一 notificationId
+5. 若业务已配置 `notificationChannelId`，优先复用业务渠道，并删除历史 fallback 渠道，避免设置页重复入口
+
+`FALLBACK_NOTIFICATION_ID` / `FALLBACK_CHANNEL_ID` 仅在 config/callback 尚未就绪时兜底，**不要删除**。
+
+---
+
 ## 包结构
 
 `io.coderf.arklab.gnss.*`，按职责分层：
@@ -29,14 +68,24 @@ namespace：`io.coderf.arklab.gnss`
 | `api` | `GpsStarter` / `GpsCallback` / `GpsSettingConfig` / `LocationFilter` / `CoordinateSystem` | **宿主唯一需要依赖的对外 API** |
 | `service` | `GpsService` / `Session` | 前台定位服务（Manifest 注册）与会话运行态 |
 | `permission` | `GpsLifecycleObserver` / `PermissionsChecker` | GPS 开关、前/后台定位权限引导流程 |
-| `location` | `GnssLocationListener` / `NmeaLocationListener` / `NmeaSentence` | 系统定位监听与 NMEA 解析（内部） |
-| `track` | `IFileLogger` / `CsvFileLogger` / `GpxFileLogger` / `FileLoggerFactory` / `Files` / `GpsFileParser`（写盘走 `CoreExecutors.serial()`） | 轨迹文件记录与解析 |
+| `location` | `GnssLocationListener` / `NmeaLocationListener` / `NmeaSentence` / `LocationPipeline` | 系统定位监听、NMEA 解析与可测过滤管道（内部） |
+| `track` | `IFileLogger` / `CsvFileLogger` / `GpxFileLogger` / `FileLoggerFactory` / `Files` / `GpsFileParser`（写盘走 `CoreExecutors.serial()`，读/解析可用 IO） | 轨迹文件记录与解析 |
 | `ui` | `GPSConfirmDialog` / `UiUtil` | 权限引导确认弹窗（内部） |
 | `utils` | `AppUtil` / `DebugUtil` / `EsriUtil` / `CoordinateConverter` / `LogUtil` | 通用工具 |
 
 > 自 3.3.0 起包路径调整，旧版 `common.*` / `listener.*` / `logger.*` / `dialog.*` 已废弃，升级时只需批量替换 import：
 > `common.GpsStarter|GpsCallback|GpsSettingConfig|LocationFilter` → `api.*`，`common.Session` → `service.Session`，
 > `common.GpsLifecycleObserver` → `permission.*`，`logger.*` / `utils.GpsFileParser` → `track.*`。
+
+### Session 线程约定
+
+| 写入方 | 典型字段 | 线程 |
+| --- | --- | --- |
+| `LocationPipeline` / `onLocationChanged` | 当前点、时间戳、里程、history | **定位回调线程**（可能非主线程） |
+| `GpsService` 启停 / Alarm | `started`、单次模式、pause | 主线程为主 |
+| 宿主 / 通知刷新 | 读 `currentLongitude` 等展示 | 主线程（经 Observer/`handler.post`） |
+
+观察者分发经 `GpsService` 主线程 `Handler`；过滤管道保持在回调线程同步执行，不切 `Dispatchers.Main`。
 
 ---
 
@@ -68,7 +117,13 @@ GpsSettingConfig.getInstance()
 
 ## 依赖
 
-- 无工程内核心 `project` 依赖（独立能力库）
+工程内：
+
+- `api project(':core-log')`
+- `implementation project(':core-utils')`（坐标系等）
+- `api`：`androidx.lifecycle:lifecycle-runtime-ktx`、`kotlinx-coroutines-android`（`GpsStarter` Flow 所需，随 AAR 传递）
+
+Maven 宿主引入 `core-gnss` 后即可使用 Flow API，无需再手写补齐上述 `api` 依赖（仍需自身 AppCompat / Material 等）。
 
 ---
 
@@ -77,7 +132,7 @@ GpsSettingConfig.getInstance()
 App 需要定位能力时按需引入：
 
 ```gradle
-implementation 'io.coderf.arklab.gnss:core-gnss:4.0.0'
+implementation 'io.coderf.arklab.gnss:core-gnss:4.1.0'
 // 或
 implementation project(':core-gnss')
 ```
@@ -91,3 +146,14 @@ implementation project(':core-gnss')
 ```bash
 ./gradlew :core-gnss:publish
 ```
+
+## 回归清单（发版前）
+
+1. 冷启动：无闪退、5s 内进入前台通知（fallback → 业务通知）
+2. 连续定位 / 单次定位
+3. 高功耗开/关与闹钟唤醒
+4. 权限拒绝 / GPS 关闭引导
+5. 轨迹 CSV/GPX 写入与解析
+6. 进程被杀后 `START_STICKY` / 重连（若启用）
+7. 通知渠道不出现重复「定位服务」入口
+8. 通知栏「结束」经 `GpsStarter.STOP_ACTION` 可停服

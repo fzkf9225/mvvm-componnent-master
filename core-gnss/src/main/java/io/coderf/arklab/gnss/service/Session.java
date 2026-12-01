@@ -11,10 +11,19 @@ import java.util.List;
  * <p>采用单例模式，用于在整个应用生命周期中维护 GPS 日志记录会话的运行时状态，
  * 包括当前位置、上一个位置、总行程距离、各种时间戳等。</p>
  *
+ * <h3>线程约定</h3>
+ * <ul>
+ *   <li><b>定位回调线程</b>：{@link io.coderf.arklab.gnss.location.LocationPipeline} /
+ *       {@code onLocationChanged} 写入当前点、时间戳、里程、history、静止锚点等。</li>
+ *   <li><b>主线程</b>：Service 启停、Alarm、{@code started}/{@code paused}/单次模式；
+ *       宿主经 Observer / Handler 读取展示字段。</li>
+ *   <li>观察者分发经 GpsService 主线程 Handler；管道本身不切主线程。</li>
+ * </ul>
+ *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @updated 2026/12/1
  */
 public class Session {
 

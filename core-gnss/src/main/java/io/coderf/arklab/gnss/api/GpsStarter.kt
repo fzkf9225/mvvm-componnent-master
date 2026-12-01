@@ -5,10 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.location.Location
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
@@ -17,16 +14,19 @@ import androidx.lifecycle.Observer
 import io.coderf.arklab.gnss.permission.GpsLifecycleObserver
 import io.coderf.arklab.gnss.service.GpsService
 import io.coderf.arklab.gnss.service.Session
+import io.coderf.arklab.gnss.utils.LogUtil
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 封装统一的GPS启动器
@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
  *
  *         binding.button.setOnClickListener {
  *             // 点击时调用定位方法
- *             gpsStarter.getSingleLocation { location ->
+ *             gpsStarter.startSingleLocation { location ->
  *                 // 处理定位
  *             }
  *         }
@@ -78,6 +78,19 @@ class GpsStarter(
 
     companion object {
         private const val TAG = "GpsStarter"
+
+        /** 通知栏「停止」等场景发给 GpsService 的 Action，由 [buildStopServiceIntent] 使用 */
+        const val STOP_ACTION = "io.coderf.arklab.gnss.STOP_SERVICE"
+
+        /**
+         * 构建停止定位服务的 Intent（供通知 PendingIntent 等使用，避免宿主直接拼 GpsService）。
+         */
+        @JvmStatic
+        fun buildStopServiceIntent(context: Context): Intent {
+            return Intent(context, GpsService::class.java).apply {
+                action = STOP_ACTION
+            }
+        }
     }
 
     /** GPS 生命周期观察者，负责权限和GPS状态检测 */
@@ -108,27 +121,33 @@ class GpsStarter(
     /** GPS 回调配置 */
     private var gpsCallback: GpsCallback? = null
 
-    private val reconnectHandler = Handler(Looper.getMainLooper())
     private var reconnectFailCount = 0
     private val reconnectDelaysMs = longArrayOf(1000L, 3000L, 10000L, 10000L, 10000L)
-
-    /** 仅用于 removeCallbacks/postDelayed，具体逻辑在 [performServiceReconnectAttempt] */
-    private val reconnectRunnable = Runnable { performServiceReconnectAttempt() }
+    private var reconnectJob: Job? = null
 
     private var serviceConnection: ServiceConnection
 
     private fun scheduleServiceReconnect() {
         if (!isRunning || serviceBound) return
         if (reconnectFailCount >= reconnectDelaysMs.size) return
-        reconnectHandler.removeCallbacks(reconnectRunnable)
-        val delay = reconnectDelaysMs[reconnectFailCount]
-        reconnectHandler.postDelayed(reconnectRunnable, delay)
+        reconnectJob?.cancel()
+        val delayMs = reconnectDelaysMs[reconnectFailCount]
+        reconnectJob = starterScope.launch {
+            delay(delayMs.milliseconds)
+            if (!isActive) return@launch
+            performServiceReconnectAttempt()
+        }
+    }
+
+    private fun cancelServiceReconnect() {
+        reconnectJob?.cancel()
+        reconnectJob = null
     }
 
     private fun performServiceReconnectAttempt() {
         if (!isRunning || serviceBound) return
         if (reconnectFailCount >= reconnectDelaysMs.size) {
-            Log.e(TAG, "GpsService reconnect aborted after $reconnectFailCount failed attempts")
+            LogUtil.loggerE(TAG, "GpsService reconnect aborted after $reconnectFailCount failed attempts")
             return
         }
         try {
@@ -138,7 +157,7 @@ class GpsStarter(
             context.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
             serviceBound = true
         } catch (e: Exception) {
-            Log.w(TAG, "Reconnect attempt failed: ${e.message}")
+            LogUtil.loggerE(TAG, "Reconnect attempt failed: ${e.message}")
             reconnectFailCount++
             scheduleServiceReconnect()
         }
@@ -177,7 +196,7 @@ class GpsStarter(
         serviceConnection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
                 reconnectFailCount = 0
-                reconnectHandler.removeCallbacks(reconnectRunnable)
+                cancelServiceReconnect()
                 gpsService = (service as? GpsService.GpsBinder)?.service
                 gpsCallback?.let {
                     (service as? GpsService.GpsBinder)?.setGpsOptions(it)
@@ -228,7 +247,7 @@ class GpsStarter(
      * gpsStarter.checkPermissionsOnly { isGranted, message ->
      *     if (isGranted) {
      *         // 权限已就绪，可以开始定位
-     *         gpsStarter.getSingleLocation { location -> }
+     *         gpsStarter.startSingleLocation { location -> }
      *     } else {
      *         // 权限未就绪，message 包含失败原因
      *         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -387,7 +406,7 @@ class GpsStarter(
         locationObservers.add(locationObserver)
         isRunning = true
         reconnectFailCount = 0
-        reconnectHandler.removeCallbacks(reconnectRunnable)
+        cancelServiceReconnect()
         startServiceAndBind(gpsCallback, request.once)
         clearPendingRequest()
     }
@@ -433,13 +452,21 @@ class GpsStarter(
     fun isPaused(): Boolean = gpsService?.isPaused ?: Session.getInstance().isPaused
 
     /**
+     * 运行时更新高功耗模式（委托当前 [GpsCallback.getConfig]，无 callback 时写全局单例）。
+     */
+    fun setHighPowerMode(enabled: Boolean, intervalMillis: Long = 1000L) {
+        val config = gpsCallback?.config ?: GpsSettingConfig.getInstance()
+        config.setHighPowerMode(enabled, intervalMillis)
+    }
+
+    /**
      * 清理待处理的请求
      */
     private fun clearPendingRequest() {
         pendingRequest = null
     }
 
-    public fun getGpsService(): GpsService? {
+    fun getGpsService(): GpsService? {
         return gpsService
     }
 
@@ -469,7 +496,7 @@ class GpsStarter(
             serviceBound = true
             reconnectFailCount = 0
         } catch (e: Exception) {
-            Log.w(TAG, "startForegroundService failed: ${e.message}")
+            LogUtil.loggerE(TAG, "startForegroundService failed: ${e.message}")
             scheduleServiceReconnect()
         }
     }
@@ -485,7 +512,6 @@ class GpsStarter(
      * @param onLocation 每次定位更新的回调
      * @return Flow的Job，可用于取消
      */
-    @OptIn(DelicateCoroutinesApi::class)
     fun startLocationFlow(
         gpsCallback: GpsCallback? = null,
         once: Boolean = false,
@@ -524,7 +550,7 @@ class GpsStarter(
      * <p>移除位置观察者、解绑服务、停止服务。</p>
      */
     private fun cleanup() {
-        reconnectHandler.removeCallbacks(reconnectRunnable)
+        cancelServiceReconnect()
         reconnectFailCount = 0
         // 移除所有位置观察者
         locationObservers.forEach {

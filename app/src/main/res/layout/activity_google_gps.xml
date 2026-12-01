@@ -1,122 +1,427 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?android:attr/colorBackground"
+    android:clipToPadding="false"
+    android:fillViewport="true"
+    android:paddingBottom="@dimen/vertical_margin_l"
+    tools:context=".activity.GoogleGPSActivity">
+
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="?android:attr/colorBackground"
-        tools:context=".activity.DialogActivity">
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/horizontal_margin_l"
+        android:paddingTop="@dimen/vertical_margin_m"
+        android:paddingEnd="@dimen/horizontal_margin_l">
 
-        <androidx.constraintlayout.widget.ConstraintLayout
+        <!-- 状态面板 -->
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+            app:cardElevation="0dp"
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Large"
+            app:strokeColor="?attr/colorOutlineVariant"
+            app:strokeWidth="1dp">
 
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/tv_message"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/vertical_margin_m"
-                android:textAllCaps="false"
-                android:layout_marginStart="@dimen/horizontal_margin_l"
-                android:layout_marginEnd="@dimen/horizontal_margin_l"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/check_permission"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/vertical_margin_m"
-                android:text="单纯检测定位相关权限"
-                android:textAllCaps="false"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/tv_message" />
+                android:orientation="vertical"
+                android:padding="@dimen/padding_m">
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switch_high_power"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/vertical_margin_m"
-                android:text="高功耗连续定位模式"
-                android:textAllCaps="false"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/check_permission" />
-
-            <RadioGroup
-                android:id="@+id/rg_interval"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/vertical_margin_s"
-                android:orientation="horizontal"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/switch_high_power">
-
-                <com.google.android.material.radiobutton.MaterialRadioButton
-                    android:id="@+id/rb_interval_500ms"
+                <com.google.android.material.textview.MaterialTextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="500ms" />
+                    android:text="运行状态"
+                    android:textAppearance="?attr/textAppearanceLabelLarge"
+                    android:textColor="?attr/colorPrimary" />
 
-                <com.google.android.material.radiobutton.MaterialRadioButton
-                    android:id="@+id/rb_interval_1s"
-                    android:layout_width="wrap_content"
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/tv_config_summary"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="1s" />
+                    android:layout_marginTop="@dimen/vertical_margin_s"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    tools:text="配置摘要" />
 
-                <com.google.android.material.radiobutton.MaterialRadioButton
-                    android:id="@+id/rb_interval_2s"
-                    android:layout_width="wrap_content"
+                <com.google.android.material.divider.MaterialDivider
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="2s" />
-            </RadioGroup>
+                    android:layout_marginTop="@dimen/vertical_margin_s"
+                    android:layout_marginBottom="@dimen/vertical_margin_s" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/startService"
-                android:layout_width="wrap_content"
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/tv_message"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:lineSpacingExtra="2dp"
+                    android:minLines="4"
+                    android:text="选择下方案例开始体验 GpsStarter。"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorOnSurface" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- 案例入口 -->
+        <com.google.android.material.textview.MaterialTextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/vertical_margin_l"
+            android:text="定位案例"
+            android:textAppearance="?attr/textAppearanceTitleMedium"
+            android:textColor="?attr/colorOnSurface" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/vertical_margin_s"
+            app:cardBackgroundColor="?attr/colorSurface"
+            app:cardElevation="0dp"
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Large"
+            app:strokeColor="?attr/colorOutlineVariant"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/vertical_margin_m"
-                android:text="开启定位(Flow+自定义配置)"
-                android:textAllCaps="false"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/rg_interval" />
+                android:orientation="vertical"
+                android:padding="@dimen/padding_m">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/endService"
-                android:layout_width="wrap_content"
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_case_permission"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    app:cornerRadius="24dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="权限检测"
+                    android:textAllCaps="false" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/vertical_margin_s"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_case_single"
+                        app:cornerRadius="24dp"
+                        style="@style/Widget.App.Button.Flush.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:text="单次定位"
+                        android:textAllCaps="false" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_case_continuous"
+                        app:cornerRadius="24dp"
+                        style="@style/Widget.App.Button.Flush.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:text="持续回调"
+                        android:textAllCaps="false" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/vertical_margin_s"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_case_flow"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        app:cornerRadius="24dp"
+                        style="@style/Widget.App.Button.FormButton"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:text="Flow 持续"
+                        android:textAllCaps="false" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_case_flow_once"
+                        app:cornerRadius="24dp"
+                        style="@style/Widget.App.Button.Flush.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:text="Flow 单次"
+                        android:textAllCaps="false" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/vertical_margin_s"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_case_pause"
+                        app:cornerRadius="24dp"
+                        style="@style/Widget.App.Button.Flush.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:text="暂停分发"
+                        android:textAllCaps="false" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_case_resume"
+                        app:cornerRadius="24dp"
+                        style="@style/Widget.App.Button.Flush.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:text="恢复分发"
+                        android:textAllCaps="false" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_case_stop"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    app:cornerRadius="24dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/vertical_margin_s"
+                    android:text="停止全部定位"
+                    android:textAllCaps="false" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- 可配置参数 -->
+        <com.google.android.material.textview.MaterialTextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/vertical_margin_l"
+            android:text="定位参数（MMKV 持久化）"
+            android:textAppearance="?attr/textAppearanceTitleMedium"
+            android:textColor="?attr/colorOnSurface" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/vertical_margin_s"
+            app:cardBackgroundColor="?attr/colorSurface"
+            app:cardElevation="0dp"
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Large"
+            app:strokeColor="?attr/colorOutlineVariant"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/vertical_margin_m"
-                android:text="关闭定位服务"
-                android:textAllCaps="false"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/startService" />
+                android:orientation="vertical"
+                android:padding="@dimen/padding_m">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/startServiceAlways"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/vertical_margin_m"
-                android:text="开启定位（普通方式+默认配置）"
-                android:textAllCaps="false"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/endService" />
+                <io.coderf.arklab.ui.form.FormSwitch
+                    android:id="@+id/switch_high_power"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:bottomBorder="true"
+                    app:label="高功耗连续定位"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/startServiceOnce"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/vertical_margin_m"
-                android:text="仅监听一次"
-                android:textAllCaps="false"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/startServiceAlways" />
+                <io.coderf.arklab.ui.form.FormSwitch
+                    android:id="@+id/switch_passive"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:bottomBorder="true"
+                    app:label="启用被动定位"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
 
-        </androidx.constraintlayout.widget.ConstraintLayout>
-    </ScrollView>
+                <io.coderf.arklab.ui.form.FormSwitch
+                    android:id="@+id/switch_file_log"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:bottomBorder="true"
+                    app:label="写入轨迹文件"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
+
+                <io.coderf.arklab.ui.form.FormSwitch
+                    android:id="@+id/switch_filter_jump"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:bottomBorder="true"
+                    app:label="过滤异常跳点"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
+
+                <io.coderf.arklab.ui.form.FormSwitch
+                    android:id="@+id/switch_filter_stale"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:bottomBorder="true"
+                    app:label="过滤过时点位"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
+
+                <io.coderf.arklab.ui.form.FormSwitch
+                    android:id="@+id/switch_stationary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:bottomBorder="true"
+                    app:label="静止抖动过滤"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
+
+                <io.coderf.arklab.ui.form.FormEditText
+                    android:id="@+id/et_high_power_interval"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="number"
+                    app:bottomBorder="true"
+                    app:hint="例如 1000"
+                    app:label="高功耗间隔（毫秒）"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
+
+                <io.coderf.arklab.ui.form.FormEditText
+                    android:id="@+id/et_min_time"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="number"
+                    app:bottomBorder="true"
+                    app:hint="例如 2000"
+                    app:label="最小时间间隔（毫秒）"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
+
+                <io.coderf.arklab.ui.form.FormEditText
+                    android:id="@+id/et_min_distance"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="numberDecimal"
+                    app:bottomBorder="true"
+                    app:digits="2"
+                    app:hint="例如 0"
+                    app:label="最小距离间隔（米）"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
+
+                <io.coderf.arklab.ui.form.FormEditText
+                    android:id="@+id/et_min_accuracy"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="numberDecimal"
+                    app:bottomBorder="true"
+                    app:digits="1"
+                    app:hint="例如 200"
+                    app:label="最小精度要求（米）"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
+
+                <io.coderf.arklab.ui.form.FormEditText
+                    android:id="@+id/et_max_duration"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="number"
+                    app:bottomBorder="true"
+                    app:hint="0 表示不限"
+                    app:label="最大轨迹时长（分钟）"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
+
+                <io.coderf.arklab.ui.form.FormEditText
+                    android:id="@+id/et_file_prefix"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="text"
+                    app:bottomBorder="true"
+                    app:hint="例如 gps_track"
+                    app:label="轨迹文件名前缀"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
+
+                <io.coderf.arklab.ui.form.FormEditText
+                    android:id="@+id/et_stationary_duration"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="number"
+                    app:bottomBorder="true"
+                    app:hint="例如 60"
+                    app:label="静止判定时长（秒）"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
+
+                <io.coderf.arklab.ui.form.FormEditText
+                    android:id="@+id/et_stationary_radius"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="numberDecimal"
+                    app:bottomBorder="true"
+                    app:digits="1"
+                    app:hint="例如 10"
+                    app:label="静止半径（米）"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
+
+                <io.coderf.arklab.ui.form.FormEditText
+                    android:id="@+id/et_stationary_move"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionDone"
+                    android:inputType="numberDecimal"
+                    app:bottomBorder="true"
+                    app:digits="1"
+                    app:hint="例如 20"
+                    app:label="退出静止最小移动（米）"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/vertical_margin_m"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_reset_settings"
+                        style="@style/Widget.App.Button.Flush.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:text="恢复默认"
+                        android:textAllCaps="false"
+                        app:cornerRadius="@dimen/radius_xxl" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_save_settings"
+                        style="@style/Widget.App.Button.FormButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:text="保存配置"
+                        android:textAllCaps="false"
+                        app:cornerRadius="@dimen/radius_xxl" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

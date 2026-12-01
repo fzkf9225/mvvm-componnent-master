@@ -1,83 +1,22 @@
 package io.coderf.arklab.demo.viewmodel;
 
-import android.annotation.SuppressLint;
 import android.app.Application;
-import android.content.ComponentName;
-import android.content.Context;
-import android.content.Intent;
-import android.content.ServiceConnection;
-import android.os.IBinder;
 
 import androidx.annotation.NonNull;
 
 import io.coderf.arklab.common.base.BaseViewModel;
-import io.coderf.arklab.common.utils.log.LogUtil;
-import io.coderf.arklab.gnss.service.GpsService;
 
 /**
- * GoogleGpsViewModel 类。
+ * Demo 页 ViewModel。定位启停请统一走 {@link io.coderf.arklab.gnss.api.GpsStarter}，
+ * 不再在此直接 bind {@link io.coderf.arklab.gnss.service.GpsService}。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
- * @created 2024/3/26 10:56
  */
 public class GoogleGpsViewModel extends BaseViewModel {
-    /**
-     * gps的Intent
-     */
-    private Intent gpsServiceIntent;
-
-    @SuppressLint("StaticFieldLeak")
-    private GpsService getService;
-    /**
-     * gps连接绑定
-     */
-    public final GPSServiceConnection gpsServiceConnection = new GPSServiceConnection();
 
     public GoogleGpsViewModel(@NonNull Application application) {
         super(application);
     }
-
-    public GpsService getGetService() {
-        return getService;
-    }
-
-    public void setGetService(GpsService getService) {
-        this.getService = getService;
-    }
-
-    public Intent getGpsServiceIntent(Context context) {
-        if (gpsServiceIntent == null) {
-            gpsServiceIntent = new Intent(context, GpsService.class);
-        }
-        return gpsServiceIntent;
-    }
-
-    /**
-     * gpsLogger服务
-     */
-    private class GPSServiceConnection implements ServiceConnection {
-        private boolean isStartConnect = false;
-
-        public GPSServiceConnection() {
-        }
-
-        public void setStartConnect(boolean startConnect) {
-            isStartConnect = startConnect;
-        }
-
-        @Override
-        public void onServiceConnected(ComponentName componentName, IBinder iBinder) {
-            LogUtil.logger(TAG, "------------GpsService已连接-------------");
-            getService = ((GpsService.GpsBinder) iBinder).getService();
-        }
-
-        @Override
-        public void onServiceDisconnected(ComponentName componentName) {
-            LogUtil.logger(TAG, "------------GpsService断开连接-------------");
-            getService = null;
-        }
-    }
-
 }

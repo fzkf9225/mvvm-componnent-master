@@ -1,62 +1,52 @@
-package io.coderf.arklab.gnss.permission;
+package io.coderf.arklab.gnss.permission
 
-import android.content.Context;
-import android.content.pm.PackageManager;
-
-import androidx.core.content.ContextCompat;
-
-import java.util.List;
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 
 /**
  * 检查权限的工具类
- *
- * @author fz
- * @version 1.0
- * @since 1.0
- * @created 2024/10/31
  */
+class PermissionsChecker private constructor() {
 
-public class PermissionsChecker {
-    private PermissionsChecker() {
-    }
-
-    private static final class PermissionsCheckerHolder {
-        private static final PermissionsChecker INSTANCE = new PermissionsChecker();
-    }
-
-    public static PermissionsChecker getInstance() {
-        return PermissionsCheckerHolder.INSTANCE;
+    /**
+     * 判断权限集合
+     */
+    fun lacksPermissions(mContext: Context, vararg permissions: String): Boolean {
+        for (permission in permissions) {
+            if (lacksPermission(mContext, permission)) {
+                return true
+            }
+        }
+        return false
     }
 
     /**
      * 判断权限集合
      */
-    public boolean lacksPermissions(Context mContext, String... permissions) {
-        for (String permission : permissions) {
+    fun lacksPermissions(mContext: Context, permissions: List<String>): Boolean {
+        for (permission in permissions) {
             if (lacksPermission(mContext, permission)) {
-                return true;
+                return true
             }
         }
-        return false;
-    }
-
-    /**
-     * 判断权限集合
-     */
-    public boolean lacksPermissions(Context mContext, List<String> permissions) {
-        for (String permission : permissions) {
-            if (lacksPermission(mContext, permission)) {
-                return true;
-            }
-        }
-        return false;
+        return false
     }
 
     /**
      * 判断是否缺少权限
      */
-    private boolean lacksPermission(Context mContext, String permission) {
+    private fun lacksPermission(mContext: Context, permission: String): Boolean {
         return ContextCompat.checkSelfPermission(mContext, permission) ==
-                PackageManager.PERMISSION_DENIED;
+            PackageManager.PERMISSION_DENIED
+    }
+
+    private object PermissionsCheckerHolder {
+        val INSTANCE = PermissionsChecker()
+    }
+
+    companion object {
+        @JvmStatic
+        fun getInstance(): PermissionsChecker = PermissionsCheckerHolder.INSTANCE
     }
 }

@@ -1,4 +1,5 @@
 package io.coderf.arklab.gnss.location;
+
 import android.location.OnNmeaMessageListener;
 
 /**
@@ -12,12 +13,12 @@ import android.location.OnNmeaMessageListener;
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @updated 2026/12/1
  */
 public class NmeaLocationListener implements OnNmeaMessageListener {
 
-    /** GNSS 定位监听器实例，用于处理 NMEA 消息 */
-    private static GnssLocationListener listener;
+    /** 所属 GNSS 监听器（实例持有，避免 static 被后构造者覆盖） */
+    private final GnssLocationListener listener;
 
     /**
      * 构造函数
@@ -25,7 +26,7 @@ public class NmeaLocationListener implements OnNmeaMessageListener {
      * @param generalLocationListener GNSS 定位监听器实例，用于接收解析后的 NMEA 数据
      */
     public NmeaLocationListener(GnssLocationListener generalLocationListener) {
-        listener = generalLocationListener;
+        this.listener = generalLocationListener;
     }
 
     /**

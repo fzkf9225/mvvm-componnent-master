@@ -1,188 +1,162 @@
-package io.coderf.arklab.gnss.track;
-import android.location.Location;
+package io.coderf.arklab.gnss.track
 
-import java.io.File;
-import java.io.FileWriter;
-import java.io.IOException;
-import java.io.PrintWriter;
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
-
-import io.coderf.arklab.gnss.api.GpsSettingConfig;
-import io.coderf.arklab.gnss.service.GpsService;
-import io.coderf.arklab.gnss.utils.LogUtil;
+import android.location.Location
+import io.coderf.arklab.gnss.api.GpsSettingConfig
+import io.coderf.arklab.gnss.service.GpsService
+import io.coderf.arklab.gnss.utils.LogUtil
+import java.io.File
+import java.io.FileWriter
+import java.io.IOException
+import java.io.PrintWriter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * CSV 格式文件记录器
  * 格式: 时间,纬度,经度,海拔,精度,速度,方向,卫星数,提供者,注解
  *
- * 工作流程：
- * - startLogging() 时创建新文件
- * - 运行期间每次定位追加写入
- * - stopLogging() 时关闭文件
- * - 再次 startLogging() 时创建另一个新文件
- *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @created 2026/4/16 15:52
+ * @created 2026/12/1 10:17
  */
-public class CsvFileLogger implements IFileLogger {
-    private static final String FILE_EXTENSION = ".csv";
-    private static final String DELIMITER = ",";
+class CsvFileLogger : IFileLogger {
 
-    private PrintWriter writer;
-    private String currentFileName;
-    private String currentFilePath;
-    private final SimpleDateFormat dateFormat;
-    private boolean isWriterReady = false;
-
-    public CsvFileLogger() {
-        dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault());
-    }
+    private var writer: PrintWriter? = null
+    private var currentFileName: String? = null
+    private var currentFilePath: String? = null
+    private val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault())
+    private var isWriterReady = false
 
     /**
      * 开始新的日志文件（每次 startLogging 调用时创建新文件）
      */
-    public void startNewLog() {
-        startNewLog(null);
+    fun startNewLog() {
+        startNewLog(null)
     }
 
     /**
      * 开始新的日志文件，指定文件名文件名
      * @param customFileName 自定义文件名（含扩展名），为null时自动生成
      */
-    public void startNewLog(String customFileName) {
+    fun startNewLog(customFileName: String?) {
         try {
-            // 先关闭已有的 writer
-            close();
+            close()
 
-            // 生成文件名 - 使用时间戳确保每次启动都是新文件
-            String fileName;
-            SimpleDateFormat sdf = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault());
-            if (customFileName != null && !customFileName.isEmpty()) {
-                fileName = customFileName;
+            val sdf = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
+            val fileName = if (!customFileName.isNullOrEmpty()) {
+                customFileName
             } else {
-                fileName = "gps_track_" + sdf.format(new Date()) + FILE_EXTENSION;
+                "gps_track_" + sdf.format(Date()) + FILE_EXTENSION
             }
 
-            File folder = Files.storageFolder(GpsSettingConfig.getInstance().getApplication());
+            val folder = Files.storageFolder(GpsSettingConfig.getInstance().application)
             if (!folder.exists()) {
-                boolean isCreated = folder.mkdirs();
+                folder.mkdirs()
             }
 
-            File file = new File(folder, fileName);
-            currentFilePath = file.getAbsolutePath();
-            currentFileName = fileName;
+            val file = File(folder, fileName)
+            currentFilePath = file.absolutePath
+            currentFileName = fileName
 
-            // 创建新文件（false = 覆盖/创建新文件，不是追加模式）
-            // 因为每次 startLogging 都应该是一个全新的文件
-            writer = new PrintWriter(new FileWriter(file, false), true);
-            isWriterReady = true;
+            writer = PrintWriter(FileWriter(file, false), true)
+            isWriterReady = true
 
-            // 写入 CSV 头
-            writeHeader();
+            writeHeader()
 
-            LogUtil.loggerI(GpsService.TAG, "Created new log file: " + currentFilePath);
-        } catch (IOException e) {
-            LogUtil.loggerI(GpsService.TAG, "Failed to start log: " + e.getMessage());
-            isWriterReady = false;
+            LogUtil.loggerI(GpsService.TAG, "Created new log file: $currentFilePath")
+        } catch (e: IOException) {
+            LogUtil.loggerI(GpsService.TAG, "Failed to start log: " + e.message)
+            isWriterReady = false
         }
     }
 
-    /**
-     * 写入 CSV 头
-     */
-    private void writeHeader() {
-        if (writer == null) return;
+    private fun writeHeader() {
+        val w = writer ?: return
 
-        StringBuilder sb = new StringBuilder();
-        sb.append("Time").append(DELIMITER);
-        sb.append("Latitude").append(DELIMITER);
-        sb.append("Longitude").append(DELIMITER);
-        sb.append("Altitude(m)").append(DELIMITER);
-        sb.append("Accuracy(m)").append(DELIMITER);
-        sb.append("Speed(m/s)").append(DELIMITER);
-        sb.append("Bearing(°)").append(DELIMITER);
-        sb.append("Satellites").append(DELIMITER);
-        sb.append("Provider").append(DELIMITER);
-        sb.append("Annotation");
+        val sb = StringBuilder()
+        sb.append("Time").append(DELIMITER)
+        sb.append("Latitude").append(DELIMITER)
+        sb.append("Longitude").append(DELIMITER)
+        sb.append("Altitude(m)").append(DELIMITER)
+        sb.append("Accuracy(m)").append(DELIMITER)
+        sb.append("Speed(m/s)").append(DELIMITER)
+        sb.append("Bearing(°)").append(DELIMITER)
+        sb.append("Satellites").append(DELIMITER)
+        sb.append("Provider").append(DELIMITER)
+        sb.append("Annotation")
 
-        writer.println(sb.toString());
-        writer.flush();
+        w.println(sb.toString())
+        w.flush()
     }
 
-    @Override
-    public void write(Location loc) {
-        if (writer == null || !isWriterReady) {
-            LogUtil.loggerI(GpsService.TAG, "Writer not initialized, cannot write location");
-            return;
+    override fun write(loc: Location) {
+        val w = writer
+        if (w == null || !isWriterReady) {
+            LogUtil.loggerI(GpsService.TAG, "Writer not initialized, cannot write location")
+            return
         }
 
-        String timeStr = dateFormat.format(new Date(loc.getTime()));
+        val timeStr = dateFormat.format(Date(loc.time))
 
-        StringBuilder sb = new StringBuilder();
-        sb.append(timeStr).append(DELIMITER);
-        sb.append(loc.getLatitude()).append(DELIMITER);
-        sb.append(loc.getLongitude()).append(DELIMITER);
-        sb.append(loc.hasAltitude() ? loc.getAltitude() : 0).append(DELIMITER);
-        sb.append(loc.hasAccuracy() ? loc.getAccuracy() : 0).append(DELIMITER);
-        sb.append(loc.hasSpeed() ? loc.getSpeed() : 0).append(DELIMITER);
-        sb.append(loc.hasBearing() ? loc.getBearing() : 0).append(DELIMITER);
+        val sb = StringBuilder()
+        sb.append(timeStr).append(DELIMITER)
+        sb.append(loc.latitude).append(DELIMITER)
+        sb.append(loc.longitude).append(DELIMITER)
+        sb.append(if (loc.hasAltitude()) loc.altitude else 0).append(DELIMITER)
+        sb.append(if (loc.hasAccuracy()) loc.accuracy else 0).append(DELIMITER)
+        sb.append(if (loc.hasSpeed()) loc.speed else 0).append(DELIMITER)
+        sb.append(if (loc.hasBearing()) loc.bearing else 0).append(DELIMITER)
 
-        // 卫星数（从 extras 获取）
-        int satellites = 0;
-        if (loc.getExtras() != null) {
-            satellites = loc.getExtras().getInt("SATELLITES_FIX", 0);
+        var satellites = 0
+        if (loc.extras != null) {
+            satellites = loc.extras!!.getInt("SATELLITES_FIX", 0)
         }
-        sb.append(satellites).append(DELIMITER);
+        sb.append(satellites).append(DELIMITER)
 
-        sb.append(loc.getProvider() != null ? loc.getProvider() : "unknown").append(DELIMITER);
-        sb.append(""); // 注解占位
+        sb.append(if (loc.provider != null) loc.provider else "unknown").append(DELIMITER)
+        sb.append("") // 注解占位
 
-        writer.println(sb.toString());
-        writer.flush();
+        w.println(sb.toString())
+        w.flush()
 
-        LogUtil.loggerI(GpsService.TAG, "Written to CSV: " + timeStr + "," + loc.getLatitude() + "," + loc.getLongitude());
+        LogUtil.loggerI(GpsService.TAG, "Written to CSV: $timeStr,${loc.latitude},${loc.longitude}")
     }
 
-    @Override
-    public void annotate(String description, Location loc) {
-        if (writer == null || !isWriterReady) {
-            LogUtil.loggerI(GpsService.TAG, "Writer not initialized, cannot write annotation");
-            return;
+    override fun annotate(description: String, loc: Location) {
+        val w = writer
+        if (w == null || !isWriterReady) {
+            LogUtil.loggerI(GpsService.TAG, "Writer not initialized, cannot write annotation")
+            return
         }
 
-        if (description == null || description.isEmpty()) return;
+        if (description.isEmpty()) return
 
-        String timeStr = dateFormat.format(new Date());
-        writer.println("# " + timeStr + DELIMITER + "ANNOTATION" + DELIMITER + description);
-        writer.flush();
-        LogUtil.loggerI(GpsService.TAG, "Written annotation: " + description);
+        val timeStr = dateFormat.format(Date())
+        w.println("# $timeStr$DELIMITER" + "ANNOTATION$DELIMITER$description")
+        w.flush()
+        LogUtil.loggerI(GpsService.TAG, "Written annotation: $description")
     }
 
-    @Override
-    public void close() {
+    override fun close() {
         if (writer != null) {
-            writer.flush();
-            writer.close();
-            writer = null;
-            isWriterReady = false;
-            LogUtil.loggerI(GpsService.TAG, "Closed log file: " + currentFilePath);
+            writer!!.flush()
+            writer!!.close()
+            writer = null
+            isWriterReady = false
+            LogUtil.loggerI(GpsService.TAG, "Closed log file: $currentFilePath")
         }
     }
 
-    @Override
-    public String getFileName() {
-        return currentFileName;
-    }
+    override fun getFileName(): String? = currentFileName
 
-    public String getFilePath() {
-        return currentFilePath;
-    }
+    fun getFilePath(): String? = currentFilePath
 
-    public boolean isReady() {
-        return isWriterReady && writer != null;
+    fun isReady(): Boolean = isWriterReady && writer != null
+
+    companion object {
+        private const val FILE_EXTENSION = ".csv"
+        private const val DELIMITER = ","
     }
 }
