@@ -65,6 +65,7 @@ class WsClient @JvmOverloads constructor(
         listener: WsListener? = null,
         onConnected: ((Boolean) -> Unit)? = null,
     ) {
+        requireNotNull(config) { "WsConfig must not be null" }
         onConnected?.let { connectListeners.add(it) }
         if (listener != null) {
             userListener = listener
@@ -80,7 +81,11 @@ class WsClient @JvmOverloads constructor(
         val safeConfig = ensureMainThreadDispatch(config)
         worker.execute {
             try {
-                connection.connect(safeConfig, internalListener)
+                // 配置非法时 connect 返回 false，必须 finishConnect，避免 in-flight 卡住
+                val started = connection.connect(safeConfig, internalListener)
+                if (!started) {
+                    finishConnect(success = false)
+                }
             } catch (e: Exception) {
                 WsLog.logger(tag, "异步连接异常: ${e.message}")
                 finishConnect(success = false)
@@ -133,7 +138,7 @@ class WsClient @JvmOverloads constructor(
 
     /** 异步发送文本；[callback] 在主线程回调是否入队成功 */
     @JvmOverloads
-    fun send(text: String, callback: WsSendCallback? = null) {
+    fun send(text: String?, callback: WsSendCallback? = null) {
         worker.execute {
             val ok = connection.send(text)
             if (callback != null) {
@@ -144,7 +149,7 @@ class WsClient @JvmOverloads constructor(
 
     /** 异步发送二进制 */
     @JvmOverloads
-    fun send(payload: ByteArray, callback: WsSendCallback? = null) {
+    fun send(payload: ByteArray?, callback: WsSendCallback? = null) {
         worker.execute {
             val ok = connection.send(payload)
             if (callback != null) {
@@ -153,24 +158,27 @@ class WsClient @JvmOverloads constructor(
         }
     }
 
-    fun subscribe(channels: Collection<String>) {
-        worker.execute { connection.subscribe(channels) }
+    fun subscribe(channels: Collection<String>?) {
+        val safe = channels ?: emptyList()
+        worker.execute { connection.subscribe(safe) }
     }
 
     fun subscribe(vararg channels: String) {
         subscribe(channels.asList())
     }
 
-    fun unsubscribe(channels: Collection<String>) {
-        worker.execute { connection.unsubscribe(channels) }
+    fun unsubscribe(channels: Collection<String>?) {
+        val safe = channels ?: emptyList()
+        worker.execute { connection.unsubscribe(safe) }
     }
 
     fun unsubscribe(vararg channels: String) {
         unsubscribe(channels.asList())
     }
 
-    fun syncChannels(desiredChannels: Collection<String>) {
-        worker.execute { connection.syncChannels(desiredChannels) }
+    fun syncChannels(desiredChannels: Collection<String>?) {
+        val safe = desiredChannels ?: emptyList()
+        worker.execute { connection.syncChannels(safe) }
     }
 
     fun shutdown() {

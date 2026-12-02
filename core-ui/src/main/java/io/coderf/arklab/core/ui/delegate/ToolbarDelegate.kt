@@ -56,6 +56,10 @@ class ToolbarDelegate(
     private val activity: AppCompatActivity
 ) : ToolbarHost {
 
+    init {
+        requireNotNull(activity) { "ToolbarDelegate activity must not be null" }
+    }
+
     /** 将 [ToolbarSetup] 应用到 MaterialToolbar（标题、返回键、高度）。 */
     override fun setupToolbar(toolbar: MaterialToolbar, setup: ToolbarSetup) {
         toolbar.title = setup.title

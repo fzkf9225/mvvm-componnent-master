@@ -179,11 +179,20 @@ public class RetryServiceImpl implements RetryService {
         UserAccountHelper.saveLoginPast(false);
         return userApiService.refreshToken(UserAccountHelper.getRefreshToken())
                 .flatMap(tokenBean -> {
-                    UserAccountHelper.setToken(tokenBean.getAccess_token());
-                    UserAccountHelper.setRefreshToken(tokenBean.getRefresh_token());
+                    String access = tokenBean.getAccess_token();
+                    String refresh = tokenBean.getRefresh_token();
+                    if (access == null || access.isEmpty() || refresh == null || refresh.isEmpty()) {
+                        return Observable.error(new IllegalStateException(
+                                "refresh token response missing access_token/refresh_token"));
+                    }
+                    UserAccountHelper.setToken(access);
+                    UserAccountHelper.setRefreshToken(refresh);
                     return userApiService.getUserInfo();
                 })
                 .doOnNext(userInfo -> {
+                    if (userInfo == null || userInfo.getId() == null || userInfo.getId().isEmpty()) {
+                        throw new IllegalStateException("refresh userInfo missing id");
+                    }
                     UserAccountHelper.saveLoginState(userInfo, true);
                     resetRetryState();
                 });

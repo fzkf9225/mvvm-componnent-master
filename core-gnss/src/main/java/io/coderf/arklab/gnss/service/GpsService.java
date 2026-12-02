@@ -165,13 +165,6 @@ public class GpsService extends Service {
      */
     private Runnable stopManagerRunnable;
 
-    // ========== 新增：定位监听器引用（用于移除） ==========
-
-    /**
-     * GNSS 状态回调（保留字段，实际回调实现在 {@link GnssLocationListener}）
-     */
-    private android.location.GnssStatus.Callback gnssStatusCallback;
-
     /** 是否已注册 GNSS 状态 / NMEA，避免重复注册 */
     private boolean gnssCallbacksRegistered = false;
 
@@ -541,7 +534,7 @@ public class GpsService extends Service {
         // 停止当前会话；完整字段清理由下一次 startLogging 的 session.reset() 统一处理
         session.setStarted(false);
 
-        stopForeground(true);
+        stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
         removeNotification();
         stopGpsManager();
@@ -766,14 +759,7 @@ public class GpsService extends Service {
             LocationListener listener
     ) {
         // NETWORK 用 BALANCED，避免 HIGH_ACCURACY 在部分 OEM 上偏向 WiFi 扫描周期
-        int quality = gpsCallback.getConfig().isHighPowerModeEnabled()
-                || LocationManager.GPS_PROVIDER.equals(provider)
-                || LocationManager.FUSED_PROVIDER.equals(provider)
-                ? android.location.LocationRequest.QUALITY_HIGH_ACCURACY
-                : android.location.LocationRequest.QUALITY_BALANCED_POWER_ACCURACY;
-        if (LocationManager.NETWORK_PROVIDER.equals(provider)) {
-            quality = android.location.LocationRequest.QUALITY_BALANCED_POWER_ACCURACY;
-        }
+        int quality = getQuality(provider);
         long minUpdate = Math.max(200L, intervalMillis / 2);
         android.location.LocationRequest request = new android.location.LocationRequest.Builder(intervalMillis)
                 .setMinUpdateIntervalMillis(minUpdate)
@@ -796,10 +782,25 @@ public class GpsService extends Service {
                 listener);
     }
 
+    private int getQuality(String provider) {
+        // android.location.LocationRequest.QUALITY_* 仅 API 31+ 可用
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            int quality = gpsCallback.getConfig().isHighPowerModeEnabled()
+                    || LocationManager.GPS_PROVIDER.equals(provider)
+                    || LocationManager.FUSED_PROVIDER.equals(provider)
+                    ? android.location.LocationRequest.QUALITY_HIGH_ACCURACY
+                    : android.location.LocationRequest.QUALITY_BALANCED_POWER_ACCURACY;
+            if (LocationManager.NETWORK_PROVIDER.equals(provider)) {
+                quality = android.location.LocationRequest.QUALITY_BALANCED_POWER_ACCURACY;
+            }
+            return quality;
+        }
+        return 0;
+    }
+
     /**
      * 单次定位优先 getCurrentLocation；成功接管后返回 true，失败/不适用返回 false 走持续请求。
      */
-    @SuppressWarnings("ResourceType")
     private boolean tryGetCurrentLocationForSinglePoint() {
         if (!session.isSinglePointMode() || !gpsCallback.getConfig().isPreferGetCurrentLocation()) {
             return false;

@@ -18,7 +18,7 @@ class OverlayChannelBook {
     private val lock = Any()
     private val overlayMap = linkedMapOf<Any, Set<String>>()
 
-    fun bind(token: Any, channels: Collection<String>): Set<String> {
+    fun bind(token: Any, channels: Collection<String>?): Set<String> {
         val normalized = normalizeChannels(channels)
         synchronized(lock) {
             if (normalized.isEmpty()) {
@@ -75,8 +75,12 @@ class OverlayChannelBook {
 
     companion object {
         @JvmStatic
-        fun normalizeChannels(channels: Collection<String>): Set<String> {
-            return channels.asSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        fun normalizeChannels(channels: Collection<String>?): Set<String> {
+            // Java 可传 null；空频道集合表示无订阅，合法。
+            return channels?.asSequence()
+                ?.mapNotNull { it?.trim()?.takeIf { c -> c.isNotEmpty() } }
+                ?.toSet()
+                ?: emptySet()
         }
 
         @JvmStatic

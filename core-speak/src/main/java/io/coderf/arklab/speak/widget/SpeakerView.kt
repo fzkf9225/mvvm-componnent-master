@@ -105,16 +105,25 @@ class SpeakerView @JvmOverloads constructor(
     /**
      * 播放本地文件（持久文件，播完不删除）。
      */
-    fun start(filePath: String) {
+    fun start(filePath: String?) {
+        if (filePath.isNullOrBlank()) {
+            stopPlaybackUi()
+            return
+        }
         toggleOrPlay(filePath = filePath, deleteOnComplete = false)
     }
 
     /**
      * 兼容旧 API：Base64 写入 cache 临时文件后播放，播完删除。
      */
-    fun start(messageId: String, extension: String?, base64: String?) {
+    fun start(messageId: String?, extension: String?, base64: String?) {
+        if (messageId.isNullOrBlank() || base64.isNullOrBlank()) {
+            stopPlaybackUi()
+            return
+        }
         try {
-            val bytes = Base64Util.decode(base64)
+            // smartDecode：兼容裸 base64 与 data:*;base64,... 前缀
+            val bytes = Base64Util.smartDecode(base64)
             val ext = extension ?: ".amr"
             val temp = File(context.cacheDir, messageId + ext)
             FileOutputStream(temp).use { it.write(bytes) }

@@ -131,22 +131,22 @@ fun Double.divide(other: Double, scale: Int = 2): BigDecimal {
 
 // ==================== String 数值四则 ====================
 
-/** 字符串数值安全加法。 */
-fun String.add(other: String, scale: Int = 2): BigDecimal {
+/** 字符串数值安全加法；缺失数值按 0（与 [toBigDecimalOrZero] 一致）。 */
+fun String?.add(other: String?, scale: Int = 2): BigDecimal {
     return this.toBigDecimalOrZero()
         .add(other.toBigDecimalOrZero())
         .setScale(scale, RoundingMode.HALF_UP)
 }
 
 /** 字符串数值安全减法。 */
-fun String.subtract(other: String, scale: Int = 2): BigDecimal {
+fun String?.subtract(other: String?, scale: Int = 2): BigDecimal {
     return this.toBigDecimalOrZero()
         .subtract(other.toBigDecimalOrZero())
         .setScale(scale, RoundingMode.HALF_UP)
 }
 
 /** 字符串数值安全乘法。 */
-fun String.multiply(other: String, scale: Int = 2): BigDecimal {
+fun String?.multiply(other: String?, scale: Int = 2): BigDecimal {
     return this.toBigDecimalOrZero()
         .multiply(other.toBigDecimalOrZero())
         .setScale(scale, RoundingMode.HALF_UP)
@@ -155,7 +155,7 @@ fun String.multiply(other: String, scale: Int = 2): BigDecimal {
 /**
  * 字符串数值安全除法；除数为 0 时返回 [BigDecimal.ZERO]。
  */
-fun String.divide(other: String, scale: Int = 2): BigDecimal {
+fun String?.divide(other: String?, scale: Int = 2): BigDecimal {
     val b2 = other.toBigDecimalOrZero()
     if (b2.isZero()) return BigDecimal.ZERO
     return this.toBigDecimalOrZero().divide(b2, scale, RoundingMode.HALF_UP)
@@ -168,8 +168,8 @@ infix fun Double.eq(other: Double): Boolean {
     return BigDecimal(this.toString()).compareTo(BigDecimal(other.toString())) == 0
 }
 
-/** 两个字符串数值精确相等。 */
-infix fun String.eq(other: String): Boolean {
+/** 两个字符串数值精确相等；null 按 0。 */
+infix fun String?.eq(other: String?): Boolean {
     return this.toBigDecimalOrZero().compareTo(other.toBigDecimalOrZero()) == 0
 }
 

@@ -27,7 +27,8 @@ class GpsFileParser {
          */
         @JvmStatic
         fun getAllLogFiles(): List<File> {
-            val folder = Files.storageFolder(GpsSettingConfig.getInstance().application)
+            val app = GpsSettingConfig.getInstance().application ?: return emptyList()
+            val folder = Files.storageFolder(app)
             val files = folder.listFiles { _, name ->
                 name.endsWith(".csv") || name.endsWith(".gpx")
             }
@@ -46,11 +47,12 @@ class GpsFileParser {
                 var line: String?
                 var isFirstLine = true
                 while (reader.readLine().also { line = it } != null) {
-                    if (line!!.startsWith("#") || isFirstLine) {
+                    val current = line ?: continue
+                    if (current.startsWith("#") || isFirstLine) {
                         isFirstLine = false
                         continue
                     }
-                    val parts = line!!.split(",")
+                    val parts = current.split(",")
                     if (parts.size >= 3) {
                         val loc = Location("FILE")
                         try {

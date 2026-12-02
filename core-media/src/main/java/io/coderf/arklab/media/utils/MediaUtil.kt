@@ -65,7 +65,8 @@ object MediaUtil {
     }
 
     @JvmStatic
-    fun isImage(uri: Uri, context: Context): Boolean {
+    fun isImage(uri: Uri?, context: Context?): Boolean {
+        if (uri == null || context == null) return false
         try {
             val mimeType = context.contentResolver.getType(uri)
             return mimeType != null && (mimeType.startsWith("image/") || mimeType.startsWith("IMAGE/"))
@@ -76,7 +77,8 @@ object MediaUtil {
     }
 
     @JvmStatic
-    fun isVideo(uri: Uri, context: Context): Boolean {
+    fun isVideo(uri: Uri?, context: Context?): Boolean {
+        if (uri == null || context == null) return false
         try {
             val mimeType = context.contentResolver.getType(uri)
             return mimeType != null && (mimeType.startsWith("video/") || mimeType.startsWith("VIDEO/"))
@@ -87,7 +89,8 @@ object MediaUtil {
     }
 
     @JvmStatic
-    fun isAudio(uri: Uri, context: Context): Boolean {
+    fun isAudio(uri: Uri?, context: Context?): Boolean {
+        if (uri == null || context == null) return false
         try {
             val mimeType = context.contentResolver.getType(uri)
             return mimeType != null && (mimeType.startsWith("audio/") || mimeType.startsWith("AUDIO/"))

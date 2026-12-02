@@ -19,7 +19,7 @@ object RequestErrorMapper {
      * 网络层若需 HttpException errorBody 解析，可先经 ExceptionConverter 再调用本方法。
      */
     @JvmStatic
-    fun toAppError(throwable: Throwable): AppError {
+    fun toAppError(throwable: Throwable?): AppError {
         if (throwable is BaseException) {
             return AppError.from(throwable)
         }

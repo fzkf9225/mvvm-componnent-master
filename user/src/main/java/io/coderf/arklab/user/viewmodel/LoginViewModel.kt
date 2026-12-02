@@ -52,12 +52,13 @@ class LoginViewModel @Inject constructor(
     /** 登录成功后的导航，页面 observe 后消费。 */
     val postLoginRoute: LiveData<PostLoginRoute> = _postLoginRoute
 
-    fun updateUserName(name: String) {
-        _loginState.update { it.copy(userName = name) }
+    fun updateUserName(name: String?) {
+        // 展示字段可缺省：Java 传 null 按空串，不崩在 copy。
+        _loginState.update { it.copy(userName = name.orEmpty()) }
     }
 
-    fun updateCode(code: String) {
-        _loginState.update { it.copy(code = code) }
+    fun updateCode(code: String?) {
+        _loginState.update { it.copy(code = code.orEmpty()) }
     }
 
     /**

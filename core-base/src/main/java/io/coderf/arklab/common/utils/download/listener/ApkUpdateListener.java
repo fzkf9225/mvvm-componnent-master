@@ -87,8 +87,9 @@ public class ApkUpdateListener implements UpdateMessageDialog.OnUpdateListener {
             return;
         }
         if (!DownloadPermissionHelper.hasStoragePermission(mContext)) {
-            DownloadPermissionHelper.requestPermission(mContext, DownloadPermissionHelper.REQUEST_CODE_UPDATE,
-                    this::proceedUpdate, throwable -> Toast.makeText(mContext, throwable.getMessage(), Toast.LENGTH_SHORT).show());
+            DownloadPermissionHelper.requestPermission(mContext,
+                    this::proceedUpdate,
+                    throwable -> Toast.makeText(mContext, throwable.getMessage(), Toast.LENGTH_SHORT).show());
             return;
         }
         proceedUpdate();

@@ -33,8 +33,8 @@ internal object RoomSqlHelper {
      * @param role 用途描述，用于异常信息（如 column、table、orderBy）
      * @throws IllegalArgumentException 名称不合法时抛出
      */
-    fun requireIdentifier(name: String, role: String = "column") {
-        require(name.matches(IDENTIFIER_PATTERN)) {
+    fun requireIdentifier(name: String?, role: String = "column") {
+        require(!name.isNullOrBlank() && name.matches(IDENTIFIER_PATTERN)) {
             "Invalid SQL $role name: $name (only letters, digits and underscore allowed)"
         }
     }
@@ -48,8 +48,8 @@ internal object RoomSqlHelper {
      * @param params 列名 -> 值；key 会做标识符校验
      * @return Pair(Where 子句含前导空格，无则空串；绑定参数数组)
      */
-    fun buildWhereClause(params: Map<String, Any>): Pair<String, Array<Any>> {
-        if (params.isEmpty()) return "" to emptyArray()
+    fun buildWhereClause(params: Map<String, Any>?): Pair<String, Array<Any>> {
+        if (params.isNullOrEmpty()) return "" to emptyArray()
         val args = mutableListOf<Any>()
         val conditions = params.entries.joinToString(" AND ") { (key, value) ->
             requireIdentifier(key)

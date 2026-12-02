@@ -39,6 +39,7 @@ class LoginRepositoryImpl @Inject constructor(
     }
 
     fun login(requestLoginBean: RequestLoginBean): Flow<RequestResult<UserInfo>> {
+        requireNotNull(requestLoginBean) { "login request must not be null" }
         return request(
             RequestOptions.builder()
                 .showLoading(false)
@@ -48,8 +49,12 @@ class LoginRepositoryImpl @Inject constructor(
         ) {
             try {
                 val tokenBean = api.getTokenSuspend(requestLoginBean)
-                UserAccountHelper.setToken(tokenBean.tokenId ?: tokenBean.access_token)
-                UserAccountHelper.setRefreshToken(tokenBean.refresh_token)
+                val token = tokenBean.tokenId ?: tokenBean.access_token
+                require(!token.isNullOrBlank()) { "login token missing" }
+                val refresh = tokenBean.refresh_token
+                require(!refresh.isNullOrBlank()) { "login refresh token missing" }
+                UserAccountHelper.setToken(token)
+                UserAccountHelper.setRefreshToken(refresh)
                 api.getUserInfoSuspend()
             } catch (e: CancellationException) {
                 // 用户取消 Loading 时可能已写入 token，清掉避免「未跳转却已登录」

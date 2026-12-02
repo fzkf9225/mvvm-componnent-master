@@ -151,27 +151,31 @@ class DownloadClient private constructor() {
         options: DownloadOptions = DownloadOptions.defaults(),
         requestUi: RequestUi? = null
     ): Flow<DownloadEvent> {
+        // config / context / url 业务必填：Java 传 null 时明确失败，不做静默空下载。
+        requireNotNull(config.context) { "DownloadConfig.context must not be null" }
         val ui = requestUi ?: NoOpRequestUi
+        @Suppress("SENSELESS_COMPARISON")
+        val opts = options
         return flow {
             var ticket = LoadingTicket.NONE
             var opened = false
             try {
-                if (options.showLoading) {
+                if (opts.showLoading) {
                     ticket = ui.openLoading(
-                        options.loadingMessage,
-                        options.enableDynamicEllipsis,
-                        options.loadingCancelPolicy
+                        opts.loadingMessage,
+                        opts.enableDynamicEllipsis,
+                        opts.loadingCancelPolicy
                     )
                     opened = true
                 }
                 downloadInternal(config).collect { event ->
                     when (event) {
                         is DownloadEvent.Progress -> {
-                            if (opened && options.refreshLoadingOnProgress) {
-                                ui.refreshLoading(ticket, "${options.loadingMessage} ${event.percent}%")
+                            if (opened && opts.refreshLoadingOnProgress) {
+                                ui.refreshLoading(ticket, "${opts.loadingMessage} ${event.percent}%")
                             }
                         }
-                        is DownloadEvent.Failed -> deliverErrorToUi(ui, options, event.error)
+                        is DownloadEvent.Failed -> deliverErrorToUi(ui, opts, event.error)
                         else -> Unit
                     }
                     emit(event)
@@ -316,10 +320,7 @@ class DownloadClient private constructor() {
                 isDownloading(config.fileUrl),
                 config.isVerifyRepeatDownload
             )
-            DownloadPermissionHelperKtx.awaitStoragePermission(
-                config.context,
-                DownloadPermissionHelper.REQUEST_CODE_DOWNLOAD
-            )
+            DownloadPermissionHelper.awaitStoragePermission(config.context)
         } catch (e: CancellationException) {
             trySend(DownloadEvent.Canceled)
             close()

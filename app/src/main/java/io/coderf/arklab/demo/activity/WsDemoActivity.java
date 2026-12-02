@@ -245,8 +245,16 @@ private WsClient wsClient;
         PresenceClient client = presenceClient;
         HeartbeatScheduler scheduler = heartbeatScheduler;
         client.connect(info, (PresenceConnectCallback) reconnect -> {
+            // 已 disconnect / 实例被替换时，忽略迟到的旧连接回调
+            if (presenceClient != client || heartbeatScheduler != scheduler) {
+                return;
+            }
             appendLog(reconnect ? "Presence 重连成功" : "Presence 已连接");
+            // start() 内部会先取消已有调度，重连时不会叠加多个闹钟
             scheduler.start(() -> {
+                if (presenceClient != client) {
+                    return;
+                }
                 boolean ok = client.sendHeartbeat(client.buildHeartbeatPayload(1L));
                 appendLog(ok ? "Presence 心跳已发" : "Presence 心跳失败");
             });
@@ -315,9 +323,11 @@ private WsClient wsClient;
         dismissReconnectDialog();
         if (heartbeatScheduler != null) {
             heartbeatScheduler.stop();
+            heartbeatScheduler = null;
         }
         if (presenceClient != null) {
             presenceClient.disconnect();
+            presenceClient = null;
         }
         if (wsClient != null) {
             wsClient.shutdown();

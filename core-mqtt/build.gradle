@@ -71,12 +71,10 @@ afterEvaluate {
     publishing {
         publications {
             plugin(MavenPublication) {
-                // 发布源码 JAR，确保 classifier 为 'sources'，并且 extension 为 'jar'
-                artifact(androidSourcesJar)
-                artifact("$buildDir/outputs/aar/${artifactId}-release.aar")
+                from components.release
                 groupId = 'io.coderf.arklab.mqtt'
                 artifactId = 'mqtt'
-                version = '1.6.2'
+                version = '1.6.3'
             }
         }
         repositories {

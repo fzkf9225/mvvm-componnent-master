@@ -181,27 +181,31 @@ class WsConfig private constructor(
         /** 每次建连前刷新 Token；由宿主实现 */
         private var authTokenProvider: WsAuthTokenProvider? = null
 
-        fun url(value: String) = apply { url = value }
-        fun authToken(value: String) = apply { authToken = value }
-        fun authHeaderName(value: String) = apply { authHeaderName = value }
+        fun url(value: String) = apply { url = value.orEmpty() }
+        fun authToken(value: String) = apply { authToken = value.orEmpty() }
+        fun authHeaderName(value: String) = apply { authHeaderName = value.orEmpty() }
         fun authInQuery(value: Boolean) = apply { authInQuery = value }
-        fun headers(value: Map<String, String>) = apply {
-            headers = linkedMapOf<String, String>().also { it.putAll(value) }
-        }
-
-        fun header(name: String, value: String) = apply {
-            if (name.isNotBlank()) {
-                headers[name.trim()] = value
+        fun headers(value: Map<String, String>?) = apply {
+            headers = linkedMapOf<String, String>().also { map ->
+                value?.let { map.putAll(it) }
             }
         }
 
-        fun queryParams(value: Map<String, String>) = apply {
-            queryParams = linkedMapOf<String, String>().also { it.putAll(value) }
+        fun header(name: String, value: String) = apply {
+            if (!name.isNullOrBlank()) {
+                headers[name.trim()] = value.orEmpty()
+            }
+        }
+
+        fun queryParams(value: Map<String, String>?) = apply {
+            queryParams = linkedMapOf<String, String>().also { map ->
+                value?.let { map.putAll(it) }
+            }
         }
 
         fun queryParam(name: String, value: String) = apply {
-            if (name.isNotBlank()) {
-                queryParams[name.trim()] = value
+            if (!name.isNullOrBlank()) {
+                queryParams[name.trim()] = value.orEmpty()
             }
         }
 
@@ -225,10 +229,20 @@ class WsConfig private constructor(
         fun authTokenProvider(value: WsAuthTokenProvider?) = apply { authTokenProvider = value }
 
         fun build(): WsConfig {
+            // url 业务必填：Java 可写入平台 null，边界 fail-fast（不做“全可空”）。
+            val resolvedUrl = url
+            require(!resolvedUrl.isNullOrBlank()) {
+                "WsConfig.url must not be null or blank"
+            }
+            require(
+                resolvedUrl.startsWith("ws://") || resolvedUrl.startsWith("wss://")
+            ) {
+                "WsConfig.url must start with ws:// or wss://"
+            }
             return WsConfig(
-                url = url,
-                authToken = authToken,
-                authHeaderName = authHeaderName,
+                url = resolvedUrl.trim(),
+                authToken = authToken.orEmpty(),
+                authHeaderName = authHeaderName.orEmpty().ifBlank { DEFAULT_AUTH_HEADER_NAME },
                 authInQuery = authInQuery,
                 headers = headers.toMap(),
                 queryParams = queryParams.toMap(),

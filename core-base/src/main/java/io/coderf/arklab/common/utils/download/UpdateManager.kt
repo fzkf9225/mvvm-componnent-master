@@ -55,11 +55,15 @@ class UpdateManager private constructor() {
      * @return 可 [Job.cancel] 的任务，用于页面销毁时取消下载
      */
     fun update(config: DownloadConfig): Job {
+        requireNotNull(config) { "DownloadConfig must not be null" }
+        requireNotNull(config.context) { "DownloadConfig.context must not be null" }
         return executeUpdate(resolveUpdateDownloadConfig(config))
     }
 
     /** 显示框架内置更新说明对话框。 */
     fun checkUpdateInfo(config: UpdateConfig) {
+        requireNotNull(config) { "UpdateConfig must not be null" }
+        requireNotNull(config.context) { "UpdateConfig.context must not be null" }
         showUpdateDialog(
             context = config.context,
             apkUrl = config.fileUrl,
@@ -85,6 +89,8 @@ class UpdateManager private constructor() {
         headers: Map<String, String>? = null,
         downloadListener: DownloadListener? = null
     ): Job {
+        requireNotNull(context) { "update context(Activity) must not be null" }
+        require(!apkUrl.isNullOrBlank()) { "update apkUrl must not be null or blank" }
         return executeUpdate(
             DownloadConfig.Builder(context, apkUrl)
                 .setSaveFileName(
@@ -343,6 +349,8 @@ class UpdateManager private constructor() {
         downloadListener: DownloadListener?,
         showToast: Boolean
     ) {
+        requireNotNull(context) { "showUpdateDialog context must not be null" }
+        require(!apkUrl.isNullOrBlank()) { "showUpdateDialog apkUrl must not be null or blank" }
         val resolvedName = if (TextUtils.isEmpty(saveFileName)) {
             UpdateConfig.DEFAULT_APK_FILE_NAME
         } else {
@@ -371,7 +379,11 @@ class UpdateManager private constructor() {
                 || BaseException.ErrorType.DOWNLOAD_NOT_PERMISSION.code == code
                 || BaseException.ErrorType.STORAGE_PERMISSION_DENIED.code == code
             ) {
-                Toast.makeText(context, throwable.errorMsg, Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    throwable.errorMsg.orEmpty().ifBlank { "下载失败" },
+                    Toast.LENGTH_SHORT
+                ).show()
                 return
             }
         }
@@ -379,7 +391,7 @@ class UpdateManager private constructor() {
             throwable.errorMsg
         } else {
             throwable.message
-        }
+        }.orEmpty().ifBlank { "新版本下载失败" }
         DownloadNotificationUtil(context.applicationContext)
             .sendNotificationFullScreen(Random().nextInt(), "新版本下载失败", message, null)
     }

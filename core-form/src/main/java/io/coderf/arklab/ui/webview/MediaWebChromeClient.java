@@ -10,6 +10,8 @@ import android.widget.Toast;
 import androidx.activity.ComponentActivity;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.lifecycle.LifecycleOwner;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +29,9 @@ import io.coderf.arklab.media.dialog.OpenShootDialog;
 
 /**
  * 增强版 WebChromeClient：文件选择走 core-media {@link MediaHelper} 已有能力。
+ *
+ * <p>支持 {@link ComponentActivity} / {@link Fragment} 宿主；Fragment 场景请在 {@code onCreate}
+ * 构造，且 {@link MediaHelper} 须绑定同一 Fragment 生命周期。</p>
  *
  * @author fz
  * @version 1.0
@@ -49,8 +54,28 @@ public class MediaWebChromeClient extends NativeWebChromeClient {
     ) {
         super(activity, dialogsHelper, progressBar, tvBarTitle);
         this.mediaHelper = mediaHelper;
+        bindMediaHelper(activity);
+    }
+
+    /**
+     * Fragment 宿主构造；请在 Fragment {@code onCreate} 中创建，
+     * {@code mediaHelper} 须已 {@code bindLifeCycle(fragment)}。
+     */
+    public MediaWebChromeClient(
+            @NonNull Fragment fragment,
+            @NonNull CordovaDialogsHelper dialogsHelper,
+            @NonNull ProgressBar progressBar,
+            @Nullable TextView tvBarTitle,
+            @NonNull MediaHelper mediaHelper
+    ) {
+        super(fragment, dialogsHelper, progressBar, tvBarTitle);
+        this.mediaHelper = mediaHelper;
+        bindMediaHelper(fragment);
+    }
+
+    private void bindMediaHelper(@NonNull LifecycleOwner lifecycleOwner) {
         mediaHelper.setActionSheetDismissWithoutPicker(this::cancelPendingWebFileChooser);
-        mediaHelper.getMediaResultLiveData().observe(activity, result -> {
+        mediaHelper.getMediaResultLiveData().observe(lifecycleOwner, result -> {
             if (result instanceof MediaResult.Pick) {
                 onMediaHelperResult(result.getMediaBean());
             }
@@ -121,9 +146,7 @@ public class MediaWebChromeClient extends NativeWebChromeClient {
             @NonNull Runnable action
     ) {
         pendingMediaAction = action;
-        WebViewPermissionHelper.request(
-                activity,
-                permissionManager,
+        requestWebPermissions(
                 permissions,
                 PermissionManager.GrantMode.ALL_GRANTED,
                 action,

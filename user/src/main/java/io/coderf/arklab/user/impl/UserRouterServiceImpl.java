@@ -6,6 +6,8 @@ import android.os.Bundle;
 
 import androidx.activity.result.ActivityResultLauncher;
 
+import java.util.Objects;
+
 import javax.inject.Inject;
 
 import io.coderf.arklab.userapi.router.UserRouterService;
@@ -28,12 +30,17 @@ public class UserRouterServiceImpl implements UserRouterService {
 
     @Override
     public void toLogin(Context mContext, ActivityResultLauncher<Intent> activityResultLauncher) {
+        // Context / Launcher 业务必填：Java 传 null 时明确失败。
+        Objects.requireNonNull(mContext, "toLogin Context must not be null");
+        Objects.requireNonNull(activityResultLauncher, "toLogin ActivityResultLauncher must not be null");
         activityResultLauncher.launch(new Intent(mContext, LoginActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
     }
 
     @Override
     public void toLogin(Context mContext, Bundle bundle, ActivityResultLauncher<Intent> activityResultLauncher) {
+        Objects.requireNonNull(mContext, "toLogin Context must not be null");
+        Objects.requireNonNull(activityResultLauncher, "toLogin ActivityResultLauncher must not be null");
         if (bundle == null || bundle.isEmpty()) {
             toLogin(mContext, activityResultLauncher);
             return;
@@ -44,6 +51,7 @@ public class UserRouterServiceImpl implements UserRouterService {
 
     @Override
     public void toLogin(Context context) {
+        Objects.requireNonNull(context, "toLogin Context must not be null");
         Intent intent = new Intent(context, LoginActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         context.startActivity(intent);
@@ -51,6 +59,7 @@ public class UserRouterServiceImpl implements UserRouterService {
 
     @Override
     public void toLogin(Context context, Bundle bundle) {
+        Objects.requireNonNull(context, "toLogin Context must not be null");
         if (bundle == null || bundle.isEmpty()) {
             toLogin(context);
             return;

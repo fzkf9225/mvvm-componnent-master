@@ -53,6 +53,11 @@ import java.io.File
 class SpeakHelper(
     context: Context
 ) {
+    init {
+        // Context 业务必填：Java 传 null 时明确失败。
+        requireNotNull(context) { "SpeakHelper context must not be null" }
+    }
+
     /** Application Context，录音与权限检查避免持有 Activity */
     private val appContext = context.applicationContext
     private val log = ArkLog.channel(VoiceRecorder.MODULE_ID, TAG)
@@ -96,6 +101,7 @@ class SpeakHelper(
      * @param uiStyle 若录音中途更新，会同步到当前 [overlay]
      */
     fun setSpeakUiStyle(uiStyle: SpeakUiStyle): SpeakHelper {
+        requireNotNull(uiStyle) { "SpeakUiStyle must not be null" }
         style = uiStyle
         overlay?.applyStyle(uiStyle)
         return this
@@ -106,6 +112,7 @@ class SpeakHelper(
      * @param config [SpeakPermissionConfig.showRationaleDialog] 为 false 时直接申请系统权限
      */
     fun setPermissionConfig(config: SpeakPermissionConfig): SpeakHelper {
+        requireNotNull(config) { "SpeakPermissionConfig must not be null" }
         permissionConfig = config
         return this
     }
@@ -115,6 +122,7 @@ class SpeakHelper(
      * @param store 创建 / 删除录音文件
      */
     fun setVoiceFileStore(store: VoiceFileStore): SpeakHelper {
+        requireNotNull(store) { "VoiceFileStore must not be null" }
         fileStore = store
         return this
     }
@@ -166,6 +174,7 @@ class SpeakHelper(
      */
     @SuppressLint("ClickableViewAccessibility")
     fun attach(view: View): SpeakHelper {
+        requireNotNull(view) { "SpeakHelper.attach view must not be null" }
         if (target === view) {
             registerPermissionLauncherIfNeeded()
             return this
@@ -528,6 +537,9 @@ class SpeakHelper(
          * @param context 见主构造说明
          */
         @JvmStatic
-        fun create(context: Context): SpeakHelper = SpeakHelper(context)
+        fun create(context: Context): SpeakHelper {
+            requireNotNull(context) { "SpeakHelper.create context must not be null" }
+            return SpeakHelper(context)
+        }
     }
 }

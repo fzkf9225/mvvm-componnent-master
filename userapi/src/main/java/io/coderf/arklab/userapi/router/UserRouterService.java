@@ -5,6 +5,8 @@ import android.content.Intent;
 import android.os.Bundle;
 
 import androidx.activity.result.ActivityResultLauncher;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 /**
  * UserRouterService 接口。
@@ -16,16 +18,19 @@ import androidx.activity.result.ActivityResultLauncher;
  */
 public interface UserRouterService {
     /**
-     * activity跳转登录
+     * activity 跳转登录
      * @param mContext fromActivity
      * @param activityResultLauncher launcher
      */
-    void toLogin(Context mContext,ActivityResultLauncher<Intent> activityResultLauncher);
+    void toLogin(@NonNull Context mContext, @NonNull ActivityResultLauncher<Intent> activityResultLauncher);
 
-    void toLogin(Context mContext, Bundle bundle, ActivityResultLauncher<Intent> activityResultLauncher);
+    void toLogin(
+            @NonNull Context mContext,
+            @Nullable Bundle bundle,
+            @NonNull ActivityResultLauncher<Intent> activityResultLauncher
+    );
 
-    void toLogin(Context context);
+    void toLogin(@NonNull Context context);
 
-    void toLogin(Context context, Bundle bundle);
-
+    void toLogin(@NonNull Context context, @Nullable Bundle bundle);
 }

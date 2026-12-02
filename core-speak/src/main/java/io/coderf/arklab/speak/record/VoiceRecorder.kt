@@ -22,6 +22,10 @@ import kotlin.math.min
 class VoiceRecorder(
     private val context: Context
 ) {
+    init {
+        requireNotNull(context) { "VoiceRecorder context must not be null" }
+    }
+
     private val log = ArkLog.channel(MODULE_ID, TAG)
 
     private var recorder: MediaRecorder? = null
@@ -43,6 +47,7 @@ class VoiceRecorder(
         get() = recorder != null && sampling
 
     fun start(output: File, maxDurationMs: Long = MAX_DURATION_MS): Boolean {
+        requireNotNull(output) { "VoiceRecorder.start output file must not be null" }
         stopInternal(deleteFile = false)
         outputFile = output
         val parent = output.parentFile

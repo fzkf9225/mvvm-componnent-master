@@ -99,6 +99,8 @@ class WsSession @JvmOverloads constructor(
         channelsProvider: WsChannelsProvider,
         unsubscribeOnPause: Boolean = true,
     ): DialogLifecycleOwner {
+        requireNotNull(dialog) { "observeDialog dialog must not be null" }
+        requireNotNull(channelsProvider) { "observeDialog channelsProvider must not be null" }
         val bridge = DialogLifecycleOwner(dialog)
         observe(bridge, channelsProvider, unsubscribeOnPause)
         return bridge
@@ -112,7 +114,8 @@ class WsSession @JvmOverloads constructor(
      *
      * 典型：起飞自检 Dialog 只加临时频道，同时保留详情页 OSD / 直播订阅。
      */
-    fun bindOverlayChannels(token: Any, channels: Collection<String>) {
+    fun bindOverlayChannels(token: Any, channels: Collection<String>?) {
+        requireNotNull(token) { "bindOverlayChannels token must not be null" }
         synchronized(lock) {
             overlayBook.bind(token, channels)
             WsLog.logger(
@@ -178,7 +181,7 @@ class WsSession @JvmOverloads constructor(
      *
      * 之后 pause/resume 仍以本次集合为准，直到再次 [observe] 或调用本方法 / 增量 API。
      */
-    fun updateChannels(owner: LifecycleOwner, channels: Collection<String>) {
+    fun updateChannels(owner: LifecycleOwner, channels: Collection<String>?) {
         synchronized(lock) {
             val session = sessions[owner] ?: return
             session.cachedChannels = OverlayChannelBook.normalizeChannels(channels)
@@ -192,7 +195,7 @@ class WsSession @JvmOverloads constructor(
      *
      * 若尚未手动改过频道，会先用 [WsChannelsProvider] 的结果作为基底再合并。
      */
-    fun addChannels(owner: LifecycleOwner, channels: Collection<String>) {
+    fun addChannels(owner: LifecycleOwner, channels: Collection<String>?) {
         synchronized(lock) {
             val session = sessions[owner] ?: return
             val toAdd = OverlayChannelBook.normalizeChannels(channels)
@@ -215,7 +218,7 @@ class WsSession @JvmOverloads constructor(
      *
      * 若尚未手动改过频道，会先用 [WsChannelsProvider] 的结果作为基底再减去。
      */
-    fun removeChannels(owner: LifecycleOwner, channels: Collection<String>) {
+    fun removeChannels(owner: LifecycleOwner, channels: Collection<String>?) {
         synchronized(lock) {
             val session = sessions[owner] ?: return
             val toRemove = OverlayChannelBook.normalizeChannels(channels)
@@ -437,6 +440,7 @@ class WsSession @JvmOverloads constructor(
 
         /** 安全读取 provider 频道（异常返回空） */
         fun readProviderChannels(): Set<String> {
+            // runCatching 只捕异常；Java SAM 返回 null 由 normalizeChannels 兜底。
             return runCatching { channelsProvider.channels() }
                 .getOrElse {
                     WsLog.logger(TAG, "channelsProvider 异常: ${it.message}")

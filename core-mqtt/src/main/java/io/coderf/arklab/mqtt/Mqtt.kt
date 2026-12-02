@@ -82,6 +82,10 @@ object Mqtt {
         unsubscribeOnPause: Boolean = true,
         subscribePolicy: MqttSubscribePolicy = MqttSubscribePolicy.FOCUS_REPLACE,
     ): MqttSession {
+        // 客户端 / 生命周期宿主 / 主题提供者业务必填，不做静默空绑定。
+        requireNotNull(client) { "Mqtt.bindTopics client must not be null" }
+        requireNotNull(owner) { "Mqtt.bindTopics LifecycleOwner must not be null" }
+        requireNotNull(topicsProvider) { "Mqtt.bindTopics topicsProvider must not be null" }
         val session = MqttSession(client, subscribePolicy)
         session.observe(owner, topicsProvider, unsubscribeOnPause)
         return session

@@ -61,6 +61,10 @@ public class SettingViewModel extends BaseViewModel {
                     "正在检测新版本...", true, LoadingCancelPolicy.None);
             new Handler(Looper.getMainLooper()).postDelayed(() -> {
                 ConstantsHelper.isSuccessRequestUpdate = true;
+                if (!(context instanceof Activity)) {
+                    getNetworkRequestUiHost().closeLoading(ticket);
+                    return;
+                }
                 UpdateManager.getInstance().checkUpdateInfo((Activity) context,
                         "http://softfile.3g.qq.com:8080/msoft/179/24659/43549/qq_hd_mini_1.4.apk",
                         "leakcanary-android-release.apk",

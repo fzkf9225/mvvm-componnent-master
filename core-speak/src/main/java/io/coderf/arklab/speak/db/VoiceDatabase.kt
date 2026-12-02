@@ -27,6 +27,7 @@ abstract class VoiceDatabase : RoomDatabase() {
 
         @JvmStatic
         fun getInstance(context: Context): VoiceDatabase {
+            requireNotNull(context) { "VoiceDatabase.getInstance context must not be null" }
             return instance ?: synchronized(this) {
                 instance ?: RoomLog.attachTo(
                     Room.databaseBuilder(

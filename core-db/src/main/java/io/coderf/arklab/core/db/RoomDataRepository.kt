@@ -32,6 +32,10 @@ open class RoomDataRepository<T : Any, DB : BaseRoomDao<T>>(
     private val roomDao: DB
 ) : BaseRoomRepository() {
 
+    init {
+        requireNotNull(roomDao) { "RoomDataRepository Dao must not be null" }
+    }
+
     fun getRoomDao(): DB = roomDao
 
     private fun <R> runOp(
@@ -47,44 +51,58 @@ open class RoomDataRepository<T : Any, DB : BaseRoomDao<T>>(
     fun insert(
         obj: T,
         options: RoomRequestOptions = RoomRequestOptions.silent()
-    ): Flow<RequestResult<Unit>> =
-        runOp(options, "INSERT", obj) { roomDao.insertSuspend(obj) }
+    ): Flow<RequestResult<Unit>> {
+        requireNotNull(obj) { "insert entity must not be null" }
+        return runOp(options, "INSERT", obj) { roomDao.insertSuspend(obj) }
+    }
 
     fun insert(
         objs: List<T>,
         options: RoomRequestOptions = RoomRequestOptions.silent()
-    ): Flow<RequestResult<Unit>> =
-        runOp(options, "INSERT_LIST", objs) { roomDao.insertSuspend(objs) }
+    ): Flow<RequestResult<Unit>> {
+        requireNotNull(objs) { "insert list must not be null" }
+        return runOp(options, "INSERT_LIST", objs) { roomDao.insertSuspend(objs) }
+    }
 
     fun upsert(
         obj: T,
         options: RoomRequestOptions = RoomRequestOptions.silent()
-    ): Flow<RequestResult<Unit>> =
-        runOp(options, "UPSERT", obj) { roomDao.upsertSuspend(obj) }
+    ): Flow<RequestResult<Unit>> {
+        requireNotNull(obj) { "upsert entity must not be null" }
+        return runOp(options, "UPSERT", obj) { roomDao.upsertSuspend(obj) }
+    }
 
     fun upsert(
         objs: List<T>,
         options: RoomRequestOptions = RoomRequestOptions.silent()
-    ): Flow<RequestResult<Unit>> =
-        runOp(options, "UPSERT_LIST", objs) { roomDao.upsertSuspend(objs) }
+    ): Flow<RequestResult<Unit>> {
+        requireNotNull(objs) { "upsert list must not be null" }
+        return runOp(options, "UPSERT_LIST", objs) { roomDao.upsertSuspend(objs) }
+    }
 
     fun update(
         obj: T,
         options: RoomRequestOptions = RoomRequestOptions.silent()
-    ): Flow<RequestResult<Unit>> =
-        runOp(options, "UPDATE", obj) { roomDao.updateSuspend(obj) }
+    ): Flow<RequestResult<Unit>> {
+        requireNotNull(obj) { "update entity must not be null" }
+        return runOp(options, "UPDATE", obj) { roomDao.updateSuspend(obj) }
+    }
 
     fun update(
         objs: List<T>,
         options: RoomRequestOptions = RoomRequestOptions.silent()
-    ): Flow<RequestResult<Unit>> =
-        runOp(options, "UPDATE_LIST", objs) { roomDao.updateSuspend(objs) }
+    ): Flow<RequestResult<Unit>> {
+        requireNotNull(objs) { "update list must not be null" }
+        return runOp(options, "UPDATE_LIST", objs) { roomDao.updateSuspend(objs) }
+    }
 
     fun delete(
         obj: T,
         options: RoomRequestOptions = RoomRequestOptions.silent()
-    ): Flow<RequestResult<Unit>> =
-        runOp(options, "DELETE", obj) { roomDao.deleteSuspend(obj) }
+    ): Flow<RequestResult<Unit>> {
+        requireNotNull(obj) { "delete entity must not be null" }
+        return runOp(options, "DELETE", obj) { roomDao.deleteSuspend(obj) }
+    }
 
     fun deleteAllCount(
         options: RoomRequestOptions = RoomRequestOptions.silent()
@@ -92,19 +110,27 @@ open class RoomDataRepository<T : Any, DB : BaseRoomDao<T>>(
         runOp(options, "DELETE_ALL") { roomDao.deleteAllRowsSuspend() }
 
     fun deleteByParamsCount(
-        params: Map<String, Any>,
+        params: Map<String, Any>?,
         options: RoomRequestOptions = RoomRequestOptions.silent()
-    ): Flow<RequestResult<Int>> =
-        runOp(options, "DELETE_BY_PARAMS", params) { roomDao.deleteByParamsRowsSuspend(params) }
+    ): Flow<RequestResult<Int>> {
+        // null map 按空条件处理（与 SQL helper 空 map 语义一致），不崩溃。
+        val safeParams = params ?: emptyMap()
+        return runOp(options, "DELETE_BY_PARAMS", safeParams) {
+            roomDao.deleteByParamsRowsSuspend(safeParams)
+        }
+    }
 
     fun deleteByParamsCount(
         column: String,
         value: Any,
         options: RoomRequestOptions = RoomRequestOptions.silent()
-    ): Flow<RequestResult<Int>> =
-        runOp(options, "DELETE_BY_PARAMS", mapOf(column to value)) {
+    ): Flow<RequestResult<Int>> {
+        require(!column.isNullOrBlank()) { "deleteByParamsCount column must not be blank" }
+        requireNotNull(value) { "deleteByParamsCount value must not be null" }
+        return runOp(options, "DELETE_BY_PARAMS", mapOf(column to value)) {
             roomDao.deleteByParamsRowsSuspend(column, value)
         }
+    }
 
     // ==================== 读 ====================
 

@@ -34,9 +34,9 @@ object ChannelDiff {
      * @param desired 期望保持的频道
      */
     @JvmStatic
-    fun diff(current: Collection<String>, desired: Collection<String>): Result {
-        val currentSet = current.filter { it.isNotBlank() }.toSet()
-        val desiredSet = desired.filter { it.isNotBlank() }.toSet()
+    fun diff(current: Collection<String>?, desired: Collection<String>?): Result {
+        val currentSet = current.orEmpty().mapNotNull { it?.trim()?.takeIf { c -> c.isNotEmpty() } }.toSet()
+        val desiredSet = desired.orEmpty().mapNotNull { it?.trim()?.takeIf { c -> c.isNotEmpty() } }.toSet()
         return Result(
             toSubscribe = desiredSet - currentSet,
             toUnsubscribe = currentSet - desiredSet,

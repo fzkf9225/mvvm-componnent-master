@@ -1,180 +1,168 @@
-package io.coderf.arklab.common.utils.download;
+package io.coderf.arklab.common.utils.download
 
-import android.Manifest;
-import android.app.Activity;
-import android.content.Context;
-import android.content.pm.PackageManager;
-import android.os.Build;
-
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
-
-import java.util.HashMap;
-import java.util.Map;
-import java.util.WeakHashMap;
-import java.util.function.Supplier;
-
-import io.coderf.arklab.common.base.BaseException;
-import io.reactivex.rxjava3.core.Observable;
-import io.reactivex.rxjava3.disposables.Disposable;
-import io.reactivex.rxjava3.functions.Consumer;
-
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import io.coderf.arklab.common.base.BaseException
+import io.coderf.arklab.common.utils.log.LogUtil
+import io.reactivex.rxjava3.core.Observable
+import io.reactivex.rxjava3.functions.Consumer
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import java.util.function.Supplier
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
- * 下载/更新模块的存储权限辅助类。
- * <p>
- * Android 10（API 29）及以下写入外部存储需要 {@link Manifest.permission#WRITE_EXTERNAL_STORAGE}，
- * Android 11+ 使用应用专属目录（{@link io.coderf.arklab.core.utils.FileUtil#getDefaultDownloadDir}）无需此权限。
- * <p>
- * <b>自动重试机制</b>：调用 {@link #deferWithStoragePermission} 或 {@link #requestPermission} 时，
- * 若权限尚未授予会先弹出系统授权框；用户同意后 {@link #dispatchPermissionResult} 会执行挂起的下载任务，
- * 无需用户再次点击。继承 {@link io.coderf.arklab.common.base.BaseActivity} 的页面已自动转发权限结果。
- * <p>
- * 协程栈请用 {@link DownloadPermissionHelperKtx#awaitStoragePermission}。
+ * 下载/更新模块的存储权限辅助。
+ *
+ * Android 10（API 29）及以下写入外部存储需要 [Manifest.permission.WRITE_EXTERNAL_STORAGE]，
+ * Android 11+ 使用应用专属目录无需此权限。
+ *
+ * 真正弹窗仅发生在 API ≤29。申请使用 [ComponentActivity.getActivityResultRegistry]
+ * 无 Lifecycle 注册，可在点击下载等 RESUMED 时机按需发起。
+ *
+ * Java：`hasStoragePermission` / `requestPermission` / `deferWithStoragePermission`
+ * 协程：`awaitStoragePermission`
  *
  * @author fz
- * @see DownloadManager
- * @see DownloadClient
- * @see UpdateManager
- * @version 1.0
+ * @version 1.3
  * @since 1.0
- * @updated 2026/11/12
+ * @updated 2026/12/2
  */
-public final class DownloadPermissionHelper {
-    /** 普通文件下载权限请求码，对应 {@link DownloadManager} / {@link DownloadClient} */
-    public static final int REQUEST_CODE_DOWNLOAD = 0x01;
+object DownloadPermissionHelper {
 
-    /** APK 更新权限请求码，对应 {@link io.coderf.arklab.common.utils.download.listener.ApkUpdateListener} 及自定义 Dialog */
-    public static final int REQUEST_CODE_UPDATE = 0x02;
-
-    private static final Object LOCK = new Object();
-
-    /** Activity → (requestCode → 挂起动作)，WeakReference 避免泄漏 */
-    private static final Map<Activity, Map<Integer, PendingAction>> PENDING_ACTIONS = new WeakHashMap<>();
-
-    private DownloadPermissionHelper() {
-    }
+    private const val TAG = "DownloadPermissionHelper"
+    private const val REGISTRY_KEY_PREFIX = "arklab_download_storage_"
+    private val requestSeq = AtomicInteger()
 
     /**
      * 是否已具备写入存储所需权限。
-     * API 30+ 始终返回 {@code true}（使用应用专属目录）。
+     * API 30+ 始终返回 `true`（使用应用专属目录）。
      */
-    public static boolean hasStoragePermission(@NonNull Context context) {
+    @JvmStatic
+    fun hasStoragePermission(context: Context): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            return true;
+            return true
         }
-        return ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                == PackageManager.PERMISSION_GRANTED;
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE
+        ) == PackageManager.PERMISSION_GRANTED
     }
 
     /**
-     * 包装 Observable：无权限时挂起任务，授权后自动订阅 {@code supplier} 提供的下载流。
+     * 包装 Observable：无权限时挂起任务，授权后自动订阅 [supplier] 提供的下载流。
      */
-    public static <T> Observable<T> deferWithStoragePermission(@NonNull Activity activity, int requestCode,
-                                                               @NonNull Supplier<Observable<T>> supplier) {
-        return Observable.defer(() -> {
+    @JvmStatic
+    fun <T : Any> deferWithStoragePermission(
+        activity: Activity,
+        supplier: Supplier<Observable<T>>,
+    ): Observable<T> {
+        return Observable.defer {
             if (hasStoragePermission(activity)) {
-                return supplier.get();
+                supplier.get()
+            } else {
+                Observable.create { emitter ->
+                    requestPermission(
+                        activity,
+                        {
+                            val disposable = supplier.get()
+                                .subscribe(emitter::onNext, emitter::onError, emitter::onComplete)
+                            emitter.setDisposable(disposable)
+                        },
+                        Consumer(emitter::onError),
+                    )
+                }
             }
-            return Observable.create(emitter -> requestPermission(activity, requestCode,
-                    () -> {
-                        Disposable disposable = supplier.get()
-                                .subscribe(emitter::onNext, emitter::onError, emitter::onComplete);
-                        emitter.setDisposable(disposable);
-                    },
-                    emitter::onError));
-        });
+        }
     }
 
     /**
-     * 在 Activity 的 {@code onRequestPermissionsResult} 中调用，触发挂起的下载/更新任务。
-     *
-     * @return {@code true} 表示 requestCode 属于本模块并已处理
-     */
-    public static boolean dispatchPermissionResult(@NonNull Activity activity, int requestCode,
-                                                   @NonNull int[] grantResults) {
-        if (requestCode != REQUEST_CODE_DOWNLOAD && requestCode != REQUEST_CODE_UPDATE) {
-            return false;
-        }
-        PendingAction pending = pollPending(activity, requestCode);
-        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            if (pending != null && pending.onGranted != null) {
-                pending.onGranted.run();
-            }
-        } else if (pending != null && pending.onDenied != null) {
-            try {
-                pending.onDenied.accept(
-                        new BaseException(BaseException.ErrorType.DOWNLOAD_NOT_PERMISSION));
-            } catch (Throwable ignored) {
-            }
-        }
-        return true;
-    }
-
-    /**
-     * 申请存储权限并在授权后执行 {@code onGranted}。
-     * 已有权限时同步执行 {@code onGranted}，不弹窗。
+     * 申请存储权限并在授权后执行 [onGranted]。
+     * 已有权限时同步执行 [onGranted]，不弹窗。
      *
      * @param onDenied 用户拒绝授权时的回调
      */
-    public static void requestPermission(@NonNull Activity activity, int requestCode,
-                                         @NonNull Runnable onGranted,
-                                         @NonNull Consumer<Throwable> onDenied) {
+    @JvmStatic
+    fun requestPermission(
+        activity: Activity,
+        onGranted: Runnable,
+        onDenied: Consumer<Throwable>,
+    ) {
         if (hasStoragePermission(activity)) {
-            onGranted.run();
-            return;
+            onGranted.run()
+            return
         }
-        enqueuePending(activity, requestCode, new PendingAction(onGranted, onDenied));
-        ActivityCompat.requestPermissions(activity,
-                new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, requestCode);
+        val componentActivity = activity as? ComponentActivity
+        if (componentActivity == null) {
+            LogUtil.loggerE(TAG, "Activity 非 ComponentActivity，无法申请存储权限")
+            notifyDenied(onDenied)
+            return
+        }
+
+        val launcherRef = AtomicReference<ActivityResultLauncher<Array<String>>>()
+        val key = REGISTRY_KEY_PREFIX + requestSeq.incrementAndGet()
+        val launcher = componentActivity.activityResultRegistry.register(
+            key,
+            ActivityResultContracts.RequestMultiplePermissions(),
+        ) { result ->
+            launcherRef.getAndSet(null)?.let { registered ->
+                try {
+                    registered.unregister()
+                } catch (_: Exception) {
+                }
+            }
+            val granted = result.isNotEmpty() && result.values.all { it }
+            if (granted) {
+                onGranted.run()
+            } else {
+                notifyDenied(onDenied)
+            }
+        }
+        launcherRef.set(launcher)
+        launcher.launch(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE))
     }
 
-    /** 取消尚未完成的权限等待（协程取消时调用） */
-    public static void clearPending(@NonNull Activity activity, int requestCode) {
-        synchronized (LOCK) {
-            Map<Integer, PendingAction> actions = PENDING_ACTIONS.get(activity);
-            if (actions == null) {
-                return;
-            }
-            actions.remove(requestCode);
-            if (actions.isEmpty()) {
-                PENDING_ACTIONS.remove(activity);
-            }
+    /**
+     * 已有权限立即返回；否则弹窗并挂起，授权后继续，拒绝则抛
+     * [BaseException.ErrorType.DOWNLOAD_NOT_PERMISSION]。
+     */
+    @JvmStatic
+    suspend fun awaitStoragePermission(activity: Activity) {
+        if (hasStoragePermission(activity)) {
+            return
+        }
+        suspendCancellableCoroutine { cont ->
+            requestPermission(
+                activity,
+                {
+                    if (cont.isActive) {
+                        cont.resume(Unit)
+                    }
+                },
+                Consumer { error ->
+                    if (cont.isActive) {
+                        cont.resumeWithException(
+                            error ?: BaseException(BaseException.ErrorType.DOWNLOAD_NOT_PERMISSION)
+                        )
+                    }
+                },
+            )
         }
     }
 
-    private static void enqueuePending(@NonNull Activity activity, int requestCode,
-                                       @NonNull PendingAction action) {
-        synchronized (LOCK) {
-            PENDING_ACTIONS.computeIfAbsent(activity, ignored -> new HashMap<>())
-                    .put(requestCode, action);
-        }
-    }
-
-    @Nullable
-    private static PendingAction pollPending(@NonNull Activity activity, int requestCode) {
-        synchronized (LOCK) {
-            Map<Integer, PendingAction> actions = PENDING_ACTIONS.get(activity);
-            if (actions == null) {
-                return null;
-            }
-            PendingAction pending = actions.remove(requestCode);
-            if (actions.isEmpty()) {
-                PENDING_ACTIONS.remove(activity);
-            }
-            return pending;
-        }
-    }
-
-    private static final class PendingAction {
-        final Runnable onGranted;
-        final Consumer<Throwable> onDenied;
-
-        PendingAction(@NonNull Runnable onGranted, @Nullable Consumer<Throwable> onDenied) {
-            this.onGranted = onGranted;
-            this.onDenied = onDenied;
+    private fun notifyDenied(onDenied: Consumer<Throwable>) {
+        try {
+            onDenied.accept(BaseException(BaseException.ErrorType.DOWNLOAD_NOT_PERMISSION))
+        } catch (_: Throwable) {
         }
     }
 }

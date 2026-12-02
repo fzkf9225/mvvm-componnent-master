@@ -76,6 +76,11 @@ class PresenceClient {
      * 使用完整 Presence 监听建立连接（推荐：可感知断连/重连/错误）。
      */
     fun connect(info: PresenceConfig, listener: PresenceListener) {
+        @Suppress("SENSELESS_COMPARISON")
+        if (info == null) {
+            WsLog.logger(TAG, "PresenceConfig 为 null，跳过连接")
+            return
+        }
         if (!validateConfig(info)) {
             WsLog.logger(TAG, "WebSocket 连接参数不完整，跳过连接")
             return
@@ -148,8 +153,8 @@ class PresenceClient {
      *
      * @return 是否成功入队
      */
-    fun send(text: String): Boolean {
-        if (text.isEmpty()) {
+    fun send(text: String?): Boolean {
+        if (text.isNullOrEmpty()) {
             return false
         }
         return connection.send(text)
@@ -188,13 +193,13 @@ class PresenceClient {
     }
 
     private fun validateConfig(info: PresenceConfig): Boolean {
-        if (info.url.isBlank()) {
+        if (info.url.isNullOrBlank()) {
             return false
         }
         if (!info.requireAuth) {
             return true
         }
-        val hasToken = info.authToken.isNotBlank()
+        val hasToken = !info.authToken.isNullOrBlank()
         val hasHeaders = info.headers.isNotEmpty()
         val hasQuery = info.queryParams.isNotEmpty()
         val hasProvider = info.authTokenProvider != null

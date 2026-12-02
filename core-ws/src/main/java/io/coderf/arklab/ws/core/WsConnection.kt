@@ -92,10 +92,18 @@ class WsConnection @JvmOverloads constructor(
      *
      * 若已连接则直接回调 [WsListener.onConnected](false)。
      */
-    fun connect(config: WsConfig, listener: WsListener) {
+    /**
+     * @return true 表示已启动建连流程；false 表示配置非法已拒绝（调用方应结束 in-flight）
+     */
+    fun connect(config: WsConfig, listener: WsListener): Boolean {
+        @Suppress("SENSELESS_COMPARISON")
+        if (config == null) {
+            WsLog.logger(tag, "WsConfig 为 null，跳过连接")
+            return false
+        }
         val resolved = resolveConfig(config)
         if (!validateConfig(resolved)) {
-            return
+            return false
         }
         synchronized(lock) {
             this.listener = listener
@@ -107,10 +115,11 @@ class WsConnection @JvmOverloads constructor(
             seedChannelsFromConfigLocked(resolved)
             if (isConnected()) {
                 dispatchConnected(resolved, reconnect = false)
-                return
+                return true
             }
             openSocketLocked(resolved, isReconnect = false)
         }
+        return true
     }
 
     /** 主动断开并释放资源；不会触发 [WsListener.onDisconnected] / 重连 */
@@ -133,8 +142,8 @@ class WsConnection @JvmOverloads constructor(
      *
      * @return 是否成功入队
      */
-    fun send(text: String): Boolean {
-        if (text.isEmpty()) {
+    fun send(text: String?): Boolean {
+        if (text.isNullOrEmpty()) {
             return false
         }
         synchronized(lock) {
@@ -164,8 +173,8 @@ class WsConnection @JvmOverloads constructor(
      *
      * @return 是否成功入队
      */
-    fun send(payload: ByteArray): Boolean {
-        if (payload.isEmpty()) {
+    fun send(payload: ByteArray?): Boolean {
+        if (payload == null || payload.isEmpty()) {
             return false
         }
         synchronized(lock) {
@@ -193,8 +202,8 @@ class WsConnection @JvmOverloads constructor(
     /**
      * 追加逻辑频道登记；连上后通过 [WsChannelBinder] 通知宿主发订帧。
      */
-    fun subscribe(channels: Collection<String>): Boolean {
-        val valid = channels.filter { it.isNotBlank() }.map { it.trim() }.distinct()
+    fun subscribe(channels: Collection<String>?): Boolean {
+        val valid = channels.orEmpty().mapNotNull { it?.trim()?.takeIf { c -> c.isNotEmpty() } }.distinct()
         if (valid.isEmpty()) {
             return true
         }
@@ -214,8 +223,8 @@ class WsConnection @JvmOverloads constructor(
     }
 
     /** 从登记中移除频道 */
-    fun unsubscribe(channels: Collection<String>): Boolean {
-        val valid = channels.filter { it.isNotBlank() }.map { it.trim() }.distinct()
+    fun unsubscribe(channels: Collection<String>?): Boolean {
+        val valid = channels.orEmpty().mapNotNull { it?.trim()?.takeIf { c -> c.isNotEmpty() } }.distinct()
         if (valid.isEmpty()) {
             return true
         }
@@ -237,8 +246,10 @@ class WsConnection @JvmOverloads constructor(
     /**
      * 将逻辑频道同步为 [desiredChannels]（diff 后回调 binder）。
      */
-    fun syncChannels(desiredChannels: Collection<String>): ChannelDiff.Result {
-        val desired = desiredChannels.filter { it.isNotBlank() }.map { it.trim() }.toSet()
+    fun syncChannels(desiredChannels: Collection<String>?): ChannelDiff.Result {
+        val desired = desiredChannels.orEmpty()
+            .mapNotNull { it?.trim()?.takeIf { c -> c.isNotEmpty() } }
+            .toSet()
         val current: Set<String>
         val binder: WsChannelBinder?
         val connected: Boolean
@@ -290,7 +301,8 @@ class WsConnection @JvmOverloads constructor(
     }
 
     private fun validateConfig(config: WsConfig): Boolean {
-        val url = config.url.trim()
+        // isNullOrBlank：兼容 Java 写入的平台 null 字符串
+        val url = config.url?.trim().orEmpty()
         if (url.isBlank() || (!url.startsWith("ws://") && !url.startsWith("wss://"))) {
             WsLog.logger(tag, "WS 连接参数不完整（url 须为 ws:// 或 wss://），跳过连接")
             return false
@@ -303,21 +315,23 @@ class WsConnection @JvmOverloads constructor(
     }
 
     private fun hasAuthMaterial(config: WsConfig): Boolean {
-        if (config.authToken.isNotBlank()) {
+        if (!config.authToken.isNullOrBlank()) {
             return true
         }
-        if (config.headers.any { it.key.isNotBlank() && it.value.isNotBlank() }) {
+        if (config.headers.any { !it.key.isNullOrBlank() && !it.value.isNullOrBlank() }) {
             return true
         }
-        if (config.queryParams.any { it.key.isNotBlank() && it.value.isNotBlank() }) {
+        if (config.queryParams.any { !it.key.isNullOrBlank() && !it.value.isNullOrBlank() }) {
             return true
         }
         return false
     }
 
     private fun seedChannelsFromConfigLocked(config: WsConfig) {
-        val channels = config.subscribeChannels?.filter { it.isNotBlank() } ?: return
-        channels.forEach { dynamicChannels.add(it.trim()) }
+        val channels = config.subscribeChannels
+            ?.mapNotNull { it?.trim()?.takeIf { c -> c.isNotEmpty() } }
+            ?: return
+        channels.forEach { dynamicChannels.add(it) }
     }
 
     private fun openSocketLocked(config: WsConfig, isReconnect: Boolean) {

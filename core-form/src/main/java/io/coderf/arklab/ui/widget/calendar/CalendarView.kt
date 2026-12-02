@@ -445,6 +445,7 @@ class CalendarView : ConstraintLayout {
      * @param source Dialog 等构建的草稿
      */
     fun applyAppearance(source: CalendarAppearance) {
+        requireNotNull(source) { "applyAppearance source must not be null" }
         appearance.weekTextColor = source.weekTextColor ?: appearance.weekTextColor
         appearance.workingDayTextColor =
             source.workingDayTextColor ?: appearance.workingDayTextColor

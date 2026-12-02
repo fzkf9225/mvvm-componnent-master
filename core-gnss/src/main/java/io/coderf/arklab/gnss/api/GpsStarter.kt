@@ -8,7 +8,6 @@ import android.location.Location
 import android.os.IBinder
 import androidx.activity.ComponentActivity
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
 import io.coderf.arklab.gnss.permission.GpsLifecycleObserver
@@ -217,19 +216,33 @@ class GpsStarter(
             }
         }
 
-        // 在初始化时就注册 LifecycleObserver，避免生命周期状态问题
-        gpsObserver = GpsLifecycleObserver(
-            activity = lifecycleOwner as? ComponentActivity,
-            fragment = lifecycleOwner as? Fragment,
-            checkBackPermission = true,
-            callback = permissionGpsCallback
-        )
-        // 确保在 STARTED 状态前注册
-        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-            lifecycleOwner.lifecycle.addObserver(gpsObserver!!)
-        } else {
-            lifecycleOwner.lifecycle.addObserver(gpsObserver!!)
+        // 定位权限/弹窗必须挂在 Activity 或 Fragment；否则 Observer 无 Context，只能回调失败。
+        val observer = when (lifecycleOwner) {
+            is Fragment -> GpsLifecycleObserver(
+                fragment = lifecycleOwner,
+                checkBackPermission = true,
+                callback = permissionGpsCallback
+            )
+            is ComponentActivity -> GpsLifecycleObserver(
+                activity = lifecycleOwner,
+                checkBackPermission = true,
+                callback = permissionGpsCallback
+            )
+            else -> {
+                val activity = context as? ComponentActivity
+                    ?: throw IllegalArgumentException(
+                        "GpsStarter requires Fragment or ComponentActivity LifecycleOwner " +
+                            "(or Context as ComponentActivity)"
+                    )
+                GpsLifecycleObserver(
+                    activity = activity,
+                    checkBackPermission = true,
+                    callback = permissionGpsCallback
+                )
+            }
         }
+        gpsObserver = observer
+        lifecycleOwner.lifecycle.addObserver(observer)
     }
 
     /**

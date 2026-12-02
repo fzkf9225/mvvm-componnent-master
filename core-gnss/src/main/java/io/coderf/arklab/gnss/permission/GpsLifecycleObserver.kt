@@ -1,4 +1,5 @@
 package io.coderf.arklab.gnss.permission
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -72,6 +73,8 @@ class GpsLifecycleObserver constructor(
 
     private companion object {
         const val TAG = "GpsLifecycleObserver"
+        const val HOST_CONTEXT_MISSING =
+            "定位宿主无效，请使用 ComponentActivity 或 Fragment 作为 LifecycleOwner"
     }
 
     private var gpsLauncher: ActivityResultLauncher<Intent>? = null
@@ -137,14 +140,30 @@ class GpsLifecycleObserver constructor(
     ) {
         this.checkBackPermission = checkBackPermission
         activeCheckCallback = callback
+        val ctx = requireHostContext { callback(false, HOST_CONTEXT_MISSING) } ?: return
         //检查gps 是否打开
-        val isOpenGps: Boolean = isOpen(context!!)
+        val isOpenGps: Boolean = isOpen(ctx)
         if (!isOpenGps) {
             //未打开GPS
-            val dialog = configuredDialog()
-                .setMessage(configOrDefault(GpsSettingConfig.getInstance().gpsEnableDialogMessage, "GPS未打开，是否前往设置打开"))
-                .setPositiveText(configOrDefault(GpsSettingConfig.getInstance().gpsEnablePositiveText, "前往打开"))
-                .setNegativeText(configOrDefault(GpsSettingConfig.getInstance().gpsEnableNegativeText, "取消"))
+            val dialog = configuredDialog(ctx)
+                .setMessage(
+                    configOrDefault(
+                        GpsSettingConfig.getInstance().gpsEnableDialogMessage,
+                        "GPS未打开，是否前往设置打开"
+                    )
+                )
+                .setPositiveText(
+                    configOrDefault(
+                        GpsSettingConfig.getInstance().gpsEnablePositiveText,
+                        "前往打开"
+                    )
+                )
+                .setNegativeText(
+                    configOrDefault(
+                        GpsSettingConfig.getInstance().gpsEnableNegativeText,
+                        "取消"
+                    )
+                )
                 .setCanOutSide(false)
                 .setOnNegativeClickListener {
                     callback(false, "请先打开GPS")
@@ -164,7 +183,10 @@ class GpsLifecycleObserver constructor(
      */
     private var gpsCallback: ActivityResultCallback<ActivityResult> =
         ActivityResultCallback { result: ActivityResult ->
-            val isOpenGps: Boolean = isOpen(context!!)
+            val ctx = requireHostContext {
+                notifyCheckResult(false, HOST_CONTEXT_MISSING)
+            } ?: return@ActivityResultCallback
+            val isOpenGps: Boolean = isOpen(ctx)
             if (!isOpenGps) {
                 notifyCheckResult(false, "请先打开GPS")
                 return@ActivityResultCallback
@@ -180,16 +202,32 @@ class GpsLifecycleObserver constructor(
         checkBackPermission: Boolean = true,
         callback: (Boolean, String) -> Unit
     ) {
+        val ctx = requireHostContext { callback(false, HOST_CONTEXT_MISSING) } ?: return
         if (PermissionsChecker.getInstance()
                 .lacksPermissions(
-                    context!!,
+                    ctx,
                     *GpsSettingConfig.PERMISSIONS_LOCATION
                 )
         ) {
-            val dialog = configuredDialog()
-                .setMessage(configOrDefault(GpsSettingConfig.getInstance().foregroundPermissionDialogMessage, "使用该功能需要您同意授权定位权限,并建议到系统设置中将“位置信息”修改为“始终允许”,若定位失败可以前往设置中手动开启"))
-                .setPositiveText(configOrDefault(GpsSettingConfig.getInstance().foregroundPermissionPositiveText, "授权"))
-                .setNegativeText(configOrDefault(GpsSettingConfig.getInstance().foregroundPermissionNegativeText, "取消"))
+            val dialog = configuredDialog(ctx)
+                .setMessage(
+                    configOrDefault(
+                        GpsSettingConfig.getInstance().foregroundPermissionDialogMessage,
+                        "使用该功能需要您同意授权定位权限,并建议到系统设置中将“位置信息”修改为“始终允许”,若定位失败可以前往设置中手动开启"
+                    )
+                )
+                .setPositiveText(
+                    configOrDefault(
+                        GpsSettingConfig.getInstance().foregroundPermissionPositiveText,
+                        "授权"
+                    )
+                )
+                .setNegativeText(
+                    configOrDefault(
+                        GpsSettingConfig.getInstance().foregroundPermissionNegativeText,
+                        "取消"
+                    )
+                )
                 .setCanOutSide(false)
                 .setOnNegativeClickListener {
                     callback(false, "请同意定位权限，否则无法获取经纬度信息")
@@ -236,32 +274,41 @@ class GpsLifecycleObserver constructor(
             callback(true, "不请求后台定位权限")
             return
         }
+        val ctx = requireHostContext { callback(false, HOST_CONTEXT_MISSING) } ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             if (PermissionsChecker.getInstance()
                     .lacksPermissions(
-                        context!!,
+                        ctx,
                         Manifest.permission.ACCESS_BACKGROUND_LOCATION
                     )
             ) {
                 val config = GpsSettingConfig.getInstance()
-                val dialog = configuredDialog()
+                val dialog = configuredDialog(ctx)
                     .setThreeButtonMode(true)
-                    .setMessage(configOrDefault(
-                        config.backgroundPermissionDialogMessage,
-                        context!!.getString(R.string.gps_background_permission_message)
-                    ))
-                    .setPositiveText(configOrDefault(
-                        config.backgroundPermissionPositiveText,
-                        context!!.getString(R.string.gps_background_permission_go_settings)
-                    ))
-                    .setNeutralText(configOrDefault(
-                        config.backgroundPermissionNeutralText,
-                        context!!.getString(R.string.gps_background_permission_app_details)
-                    ))
-                    .setNegativeText(configOrDefault(
-                        config.backgroundPermissionNegativeText,
-                        context!!.getString(R.string.gps_background_permission_later)
-                    ))
+                    .setMessage(
+                        configOrDefault(
+                            config.backgroundPermissionDialogMessage,
+                            ctx.getString(R.string.gps_background_permission_message)
+                        )
+                    )
+                    .setPositiveText(
+                        configOrDefault(
+                            config.backgroundPermissionPositiveText,
+                            ctx.getString(R.string.gps_background_permission_go_settings)
+                        )
+                    )
+                    .setNeutralText(
+                        configOrDefault(
+                            config.backgroundPermissionNeutralText,
+                            ctx.getString(R.string.gps_background_permission_app_details)
+                        )
+                    )
+                    .setNegativeText(
+                        configOrDefault(
+                            config.backgroundPermissionNegativeText,
+                            ctx.getString(R.string.gps_background_permission_later)
+                        )
+                    )
                     .setCanOutSide(false)
                     .setOnNegativeClickListener {
                         notifyCheckResult(true, "后台定位权限被拒绝")
@@ -322,8 +369,20 @@ class GpsLifecycleObserver constructor(
         appSettingsLauncher?.launch(intent)
     }
 
-    private fun configuredDialog(): GPSConfirmDialog {
-        return GPSConfirmDialog(context!!).applySettingConfig(GpsSettingConfig.getInstance())
+    /**
+     * 业务上定位流程必须挂在 Activity/Fragment 上；无宿主时走回调失败，禁止 !! 崩溃。
+     */
+    private fun requireHostContext(onMissing: (() -> Unit)? = null): Context? {
+        val ctx = context
+        if (ctx == null) {
+            onMissing?.invoke()
+            return null
+        }
+        return ctx
+    }
+
+    private fun configuredDialog(ctx: Context): GPSConfirmDialog {
+        return GPSConfirmDialog(ctx).applySettingConfig(GpsSettingConfig.getInstance())
     }
 
     /**

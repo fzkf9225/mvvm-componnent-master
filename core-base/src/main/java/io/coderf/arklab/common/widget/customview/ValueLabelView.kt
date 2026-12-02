@@ -458,8 +458,8 @@ class ValueLabelView @JvmOverloads constructor(
         )
 
         // 根据标签位置和是否使用容器设置垂直方向的约束
-        val targetViewId = if (valueUnitAlignment == ALIGNMENT_CENTER && valueUnitContainer != null) {
-            valueUnitContainer!!.id
+        val targetViewId = if (valueUnitAlignment == ALIGNMENT_CENTER) {
+            valueUnitContainer?.id ?: valueTextView.id
         } else {
             valueTextView.id
         }
@@ -531,12 +531,12 @@ class ValueLabelView @JvmOverloads constructor(
     /**
      * 设置标签文本
      */
-    fun setLabel(text: CharSequence) {
-        labelTextView.text = text
+    fun setLabel(text: CharSequence?) {
+        labelTextView.text = text?.toString().orEmpty()
     }
 
-    fun setLabel(text: String) {
-        labelTextView.text = text
+    fun setLabel(text: String?) {
+        labelTextView.text = text.orEmpty()
     }
 
     /**
@@ -567,12 +567,12 @@ class ValueLabelView @JvmOverloads constructor(
     /**
      * 设置数值文本
      */
-    fun setValue(text: CharSequence) {
-        valueTextView.text = text
+    fun setValue(text: CharSequence?) {
+        valueTextView.text = text?.toString().orEmpty()
     }
 
-    fun setValue(text: String) {
-        valueTextView.text = text
+    fun setValue(text: String?) {
+        valueTextView.text = text.orEmpty()
     }
 
     fun setValue(value: Int) {

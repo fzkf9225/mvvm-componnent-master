@@ -97,8 +97,10 @@ class OverlayTopicBook {
     companion object {
         /** 主题规范化：去空白、去空串、去重 */
         @JvmStatic
-        fun normalizeTopics(topics: Collection<String>): Set<String> {
-            return topics.asSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        fun normalizeTopics(topics: Collection<String>?): Set<String> {
+            // Java 可能传入 null；空主题集合表示无订阅，合法。
+            return topics?.asSequence()?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet()
+                ?: emptySet()
         }
 
         /** 页面侧主题 ∪ Overlay */

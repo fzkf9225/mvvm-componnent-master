@@ -324,6 +324,8 @@ class MediaBuilder {
     private var hasCaptureExifPermissionNegativeTextColor: Boolean = false
 
     constructor(context: Context) {
+        // Context 业务必填：Java 传入 null 时明确失败，不改为可空后静默。
+        requireNotNull(context) { "MediaBuilder context must not be null" }
         this.mContext = context
         initDefaultStrings(context)
     }
@@ -358,6 +360,7 @@ class MediaBuilder {
     }
 
     fun setContext(mContext: Context) {
+        requireNotNull(mContext) { "MediaBuilder context must not be null" }
         this.mContext = mContext
     }
 
@@ -679,6 +682,7 @@ class MediaBuilder {
      * @return this
      */
     fun bindLifeCycle(lifecycleOwner: LifecycleOwner): MediaBuilder {
+        requireNotNull(lifecycleOwner) { "MediaBuilder LifecycleOwner must not be null" }
         this.lifecycleOwner = lifecycleOwner
         return this
     }
@@ -1215,6 +1219,7 @@ class MediaBuilder {
      * 将本地文件转为 FileProvider Uri（authority 跟随 {@link #getFileProviderAuthority()}）
      */
     fun fileProviderUri(file: File): Uri {
+        requireNotNull(file) { "fileProviderUri file must not be null" }
         return FileProvider.getUriForFile(mContext, getFileProviderAuthority(), file)
     }
 

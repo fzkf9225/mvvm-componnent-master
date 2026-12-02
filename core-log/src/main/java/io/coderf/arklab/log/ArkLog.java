@@ -45,7 +45,7 @@ public final class ArkLog {
     /** core-ws 通道 id */
     public static final String MODULE_WS = "ws";
     /** core-gnss 通道 id */
-    public static final String MODULE_GPS = "gps";
+    public static final String MODULE_GNSS = "gnss";
     /** core-media 通道 id */
     public static final String MODULE_MEDIA = "media";
     /** core-speak 通道 id */
@@ -89,6 +89,12 @@ public final class ArkLog {
      * @param logConfig 格式与落盘配置
      */
     public static void init(@NonNull Context context, @NonNull LogConfig logConfig) {
+        if (context == null) {
+            throw new IllegalArgumentException("ArkLog.init context must not be null");
+        }
+        if (logConfig == null) {
+            throw new IllegalArgumentException("ArkLog.init logConfig must not be null");
+        }
         appContext = context.getApplicationContext();
         config = logConfig;
         setupLogger(logConfig);
@@ -142,6 +148,9 @@ public final class ArkLog {
      */
     @NonNull
     public static LogChannel channel(@NonNull String moduleId, @Nullable String defaultTag) {
+        if (moduleId == null || moduleId.trim().isEmpty()) {
+            throw new IllegalArgumentException("ArkLog.channel moduleId must not be null or blank");
+        }
         String id = moduleId.trim();
         String tag = (defaultTag == null || defaultTag.trim().isEmpty())
                 ? config.getGlobalTag()
@@ -165,13 +174,13 @@ public final class ArkLog {
     }
 
     /** @return core-gnss 通道 */
-    public static LogChannel gps() {
-        return channel(MODULE_GPS, "ArkLab");
+    public static LogChannel gnss() {
+        return channel(MODULE_GNSS, "ArkLab-GNSS");
     }
 
     /** @return core-media 通道 */
     public static LogChannel media() {
-        return channel(MODULE_MEDIA, "ArkLab");
+        return channel(MODULE_MEDIA, "ArkLab-Media");
     }
 
     /**

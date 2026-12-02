@@ -164,8 +164,9 @@ class Files private constructor() {
                 return ""
             }
 
-            var baseFileName = data.lastPathSegment
-            val pos = baseFileName!!.lastIndexOf(".")
+            // content:// 等 Uri 可能没有 lastPathSegment；返回空串，不做 !!。
+            var baseFileName = data.lastPathSegment ?: return ""
+            val pos = baseFileName.lastIndexOf(".")
             if (pos > 0 && pos < baseFileName.length - 1) {
                 baseFileName = baseFileName.substring(0, pos)
             }
@@ -249,7 +250,7 @@ class Files private constructor() {
 
             for (storageVolume in storageVolumes) {
                 val path = file.absolutePath
-                val volumePath = storageVolume.directory!!.absolutePath
+                val volumePath = storageVolume.directory?.absolutePath ?: continue
                 if (path.startsWith(volumePath)) {
                     volumeName = storageVolume.uuid
                     break

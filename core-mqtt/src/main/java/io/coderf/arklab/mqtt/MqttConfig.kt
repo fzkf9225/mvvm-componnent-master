@@ -152,11 +152,30 @@ class MqttConfig private constructor(
         fun reconnectMaxDelaySeconds(value: Int?) = apply { reconnectMaxDelaySeconds = value }
 
         fun build(): MqttConfig {
+            // Java 可对 Kotlin 非空 String 写入 null；必填字段在边界 fail-fast，不做“全可空”。
+            val broker = brokerAddress
+            val id = clientId
+            require(!broker.isNullOrBlank()) {
+                "MqttConfig.brokerAddress must not be null or blank"
+            }
+            require(!id.isNullOrBlank()) {
+                "MqttConfig.clientId must not be null or blank"
+            }
+            val user = username.orEmpty()
+            val pwd = password.orEmpty()
+            if (requireAuth) {
+                require(user.isNotBlank()) {
+                    "MqttConfig.username must not be null or blank when requireAuth=true"
+                }
+                require(pwd.isNotBlank()) {
+                    "MqttConfig.password must not be null or blank when requireAuth=true"
+                }
+            }
             return MqttConfig(
-                brokerAddress = brokerAddress,
-                clientId = clientId,
-                username = username,
-                password = password,
+                brokerAddress = broker.trim(),
+                clientId = id.trim(),
+                username = user,
+                password = pwd,
                 keepAliveSeconds = keepAliveSeconds,
                 connectionTimeoutSeconds = connectionTimeoutSeconds,
                 cleanStart = cleanStart,

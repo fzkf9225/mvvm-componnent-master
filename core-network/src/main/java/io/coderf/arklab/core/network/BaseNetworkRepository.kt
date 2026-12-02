@@ -76,10 +76,13 @@ open class BaseNetworkRepository(
         options: RequestOptions,
         block: suspend () -> T
     ): Flow<RequestResult<T>> {
-        val policy = options.retryPolicy ?: RetryPolicy.Default
+        // Java 可能传入 null options；配置袋允许默认值，字段本身仍保持业务默认语义。
+        @Suppress("SENSELESS_COMPARISON")
+        val opts = if (options == null) RequestOptions.defaults() else options
+        val policy = opts.retryPolicy ?: RetryPolicy.Default
 
         return flow {
-            val timeout = options.timeoutMs
+            val timeout = opts.timeoutMs
             val data = if (timeout != null && timeout > 0) {
                 withTimeout(timeout.milliseconds) { block() }
             } else {
@@ -94,7 +97,7 @@ open class BaseNetworkRepository(
                 }
 
                 val refresher = resolveTokenRefresher()
-                if (options.enableAuthRetry && refresher != null) {
+                if (opts.enableAuthRetry && refresher != null) {
                     if (refresher.shouldRefresh(cause)) {
                         return@retryWhen try {
                             refresher.refresh()
@@ -138,7 +141,8 @@ open class BaseNetworkRepository(
          * 瞬时失败才走 [RetryPolicy]；业务码 / 解析错误等直接失败。
          */
         @JvmStatic
-        fun isTransientFailure(cause: Throwable): Boolean {
+        fun isTransientFailure(cause: Throwable?): Boolean {
+            if (cause == null) return false
             when (cause) {
                 is TimeoutCancellationException,
                 is SocketTimeoutException,

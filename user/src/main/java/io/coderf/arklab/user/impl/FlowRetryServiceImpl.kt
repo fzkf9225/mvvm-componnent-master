@@ -94,7 +94,7 @@ class FlowRetryServiceImpl @Inject constructor(
             return
         }
 
-        val flight = created!!
+        val flight = checkNotNull(created) { "refresh flight must exist after single-flight create" }
         try {
             LogUtil.logger(ApiRetrofit.TAG, "refresh single-flight: start new refresh")
             doRefreshToken()
@@ -119,10 +119,15 @@ class FlowRetryServiceImpl @Inject constructor(
         UserAccountHelper.saveLoginPast(false)
 
         val tokenBean = userApiService.refreshTokenSuspend(UserAccountHelper.getRefreshToken())
-        UserAccountHelper.setToken(tokenBean.access_token)
-        UserAccountHelper.setRefreshToken(tokenBean.refresh_token)
+        val access = tokenBean.access_token
+        val refresh = tokenBean.refresh_token
+        require(!access.isNullOrBlank()) { "refresh access_token missing" }
+        require(!refresh.isNullOrBlank()) { "refresh refresh_token missing" }
+        UserAccountHelper.setToken(access)
+        UserAccountHelper.setRefreshToken(refresh)
 
         val userInfo = userApiService.getUserInfoSuspend()
+        require(userInfo.id.isNotBlank()) { "refresh userInfo.id missing" }
         UserAccountHelper.saveLoginState(userInfo, true)
         resetRetryState()
         LogUtil.logger(ApiRetrofit.TAG, "Token refreshed successfully")

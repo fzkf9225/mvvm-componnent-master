@@ -47,13 +47,15 @@ object CoordinateConverter {
         }
 
         // 境外点 GeoMapUtil 可能返回 null，保持 WGS84 原样，避免静默丢点
-        if (gps == null || gps.longitude == null || gps.latitude == null) {
+        val lonOut = gps?.longitude
+        val latOut = gps?.latitude
+        if (lonOut == null || latOut == null) {
             return copyWithCoordExtra(src, CoordinateSystem.WGS84)
         }
 
         val out = Location(src)
-        out.longitude = gps.longitude!!
-        out.latitude = gps.latitude!!
+        out.longitude = lonOut
+        out.latitude = latOut
         var extras = out.extras
         extras = if (extras == null) {
             Bundle()

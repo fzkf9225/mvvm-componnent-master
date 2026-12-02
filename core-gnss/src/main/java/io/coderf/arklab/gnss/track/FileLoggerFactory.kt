@@ -78,7 +78,8 @@ class FileLoggerFactory private constructor() {
                 LogUtil.logger(GpsService.TAG, "Logger not initialized, call init() first")
                 return
             }
-            CoreExecutors.serial().execute { currentLogger!!.write(loc) }
+            val logger = currentLogger ?: return
+            CoreExecutors.serial().execute { logger.write(loc) }
         }
 
         /**
@@ -89,11 +90,12 @@ class FileLoggerFactory private constructor() {
          */
         @JvmStatic
         fun annotate(description: String, loc: Location) {
-            if (currentLogger == null) {
+            val logger = currentLogger
+            if (logger == null) {
                 LogUtil.logger(GpsService.TAG, "Logger not initialized")
                 return
             }
-            currentLogger!!.annotate(description, loc)
+            logger.annotate(description, loc)
         }
 
         /**
@@ -102,8 +104,9 @@ class FileLoggerFactory private constructor() {
          */
         @JvmStatic
         fun close() {
-            if (currentLogger != null) {
-                currentLogger!!.close()
+            val logger = currentLogger
+            if (logger != null) {
+                logger.close()
                 currentLogger = null
             }
             currentLogType = null

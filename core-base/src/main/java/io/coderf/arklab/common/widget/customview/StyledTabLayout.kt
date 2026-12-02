@@ -275,17 +275,20 @@ class StyledTabLayout @JvmOverloads constructor(
     }
 
     /** 动态更新指定 Tab 文案。 */
-    fun updateTabText(position: Int, text: String) {
+    fun updateTabText(position: Int, text: String?) {
+        // 空文案合法（清空 Tab）；null 按空串，避免 Java 传 null 崩。
+        val content = text.orEmpty()
         val tab = getTabAt(position) ?: return
-        tab.text = text
-        tabViews[position]?.text = text
+        tab.text = content
+        tabViews[position]?.text = content
         updateTabStyle(position, position == selectedTabPosition)
     }
 
     /** 批量更新 Tab 文案，超出 Tab 数量的项会被忽略。 */
-    fun updateAllTabTexts(texts: List<String>) {
+    fun updateAllTabTexts(texts: List<String>?) {
+        if (texts == null) return
         for (i in 0 until minOf(tabCount, texts.size)) {
-            updateTabText(i, texts[i])
+            updateTabText(i, texts.getOrNull(i))
         }
     }
 

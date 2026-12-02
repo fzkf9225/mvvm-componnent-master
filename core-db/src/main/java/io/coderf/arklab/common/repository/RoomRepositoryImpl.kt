@@ -47,6 +47,10 @@ open class RoomRepositoryImpl<T : Any, DB : BaseRoomDao<T>>(
     private val roomDao: DB
 ) : BaseRepository() {
 
+    init {
+        requireNotNull(roomDao) { "RoomRepositoryImpl Dao must not be null" }
+    }
+
     /**
      * boolean 重载默认不启用动态省略号。
      * 需要自定义 Loading / 省略号时请传 [RoomRequestOptions]。
@@ -61,21 +65,27 @@ open class RoomRepositoryImpl<T : Any, DB : BaseRoomDao<T>>(
     fun insert(obj: T, showLoading: Boolean = false): Completable =
         insert(obj, RoomRequestOptions.insert(showLoading, defaultOptionsEllipsis))
 
-    fun insert(obj: T, options: RoomRequestOptions): Completable =
-        applyWrite(roomDao.insert(obj), options, "INSERT", obj)
+    fun insert(obj: T, options: RoomRequestOptions): Completable {
+        requireNotNull(obj) { "insert entity must not be null" }
+        return applyWrite(roomDao.insert(obj), options, "INSERT", obj)
+    }
 
     fun insert(objs: List<T>, showLoading: Boolean = false): Completable =
         insert(objs, RoomRequestOptions.insert(showLoading, defaultOptionsEllipsis))
 
-    fun insert(objs: List<T>, options: RoomRequestOptions): Completable =
-        applyWrite(roomDao.insert(objs.toList()), options, "INSERT_LIST", objs)
+    fun insert(objs: List<T>, options: RoomRequestOptions): Completable {
+        requireNotNull(objs) { "insert list must not be null" }
+        return applyWrite(roomDao.insert(objs.toList()), options, "INSERT_LIST", objs)
+    }
 
     /** 插入或替换单条（冲突 REPLACE） */
     fun upsert(obj: T, showLoading: Boolean = false): Completable =
         upsert(obj, RoomRequestOptions.insert(showLoading, defaultOptionsEllipsis))
 
-    fun upsert(obj: T, options: RoomRequestOptions): Completable =
-        applyWrite(roomDao.upsert(obj), options, "UPSERT", obj)
+    fun upsert(obj: T, options: RoomRequestOptions): Completable {
+        requireNotNull(obj) { "upsert entity must not be null" }
+        return applyWrite(roomDao.upsert(obj), options, "UPSERT", obj)
+    }
 
     fun upsert(objs: List<T>, showLoading: Boolean = false): Completable =
         upsert(objs, RoomRequestOptions.insert(showLoading, defaultOptionsEllipsis))
@@ -86,14 +96,18 @@ open class RoomRepositoryImpl<T : Any, DB : BaseRoomDao<T>>(
     fun delete(obj: T, showLoading: Boolean = false): Completable =
         delete(obj, RoomRequestOptions.delete(showLoading, defaultOptionsEllipsis))
 
-    fun delete(obj: T, options: RoomRequestOptions): Completable =
-        applyWrite(roomDao.delete(obj), options, "DELETE", obj)
+    fun delete(obj: T, options: RoomRequestOptions): Completable {
+        requireNotNull(obj) { "delete entity must not be null" }
+        return applyWrite(roomDao.delete(obj), options, "DELETE", obj)
+    }
 
     fun update(obj: T, showLoading: Boolean = false): Completable =
         update(obj, RoomRequestOptions.update(showLoading, defaultOptionsEllipsis))
 
-    fun update(obj: T, options: RoomRequestOptions): Completable =
-        applyWrite(roomDao.update(obj), options, "UPDATE", obj)
+    fun update(obj: T, options: RoomRequestOptions): Completable {
+        requireNotNull(obj) { "update entity must not be null" }
+        return applyWrite(roomDao.update(obj), options, "UPDATE", obj)
+    }
 
     fun update(obj: List<T>, showLoading: Boolean = false): Completable =
         update(obj, RoomRequestOptions.update(showLoading, defaultOptionsEllipsis))
@@ -118,8 +132,15 @@ open class RoomRepositoryImpl<T : Any, DB : BaseRoomDao<T>>(
     fun deleteByParamsCount(params: Map<String, Any>, showLoading: Boolean = false): Single<Int> =
         deleteByParamsCount(params, RoomRequestOptions.delete(showLoading, defaultOptionsEllipsis))
 
-    fun deleteByParamsCount(params: Map<String, Any>, options: RoomRequestOptions): Single<Int> =
-        applyRead(roomDao.deleteByParamsCount(params), options, "DELETE_BY_PARAMS", params)
+    fun deleteByParamsCount(params: Map<String, Any>?, options: RoomRequestOptions): Single<Int> {
+        val safeParams = params ?: emptyMap()
+        return applyRead(
+            roomDao.deleteByParamsCount(safeParams),
+            options,
+            "DELETE_BY_PARAMS",
+            safeParams
+        )
+    }
 
     // ==================== count / exists ====================
 

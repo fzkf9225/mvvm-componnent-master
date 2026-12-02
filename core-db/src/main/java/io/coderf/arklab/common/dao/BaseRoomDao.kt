@@ -199,8 +199,9 @@ abstract class BaseRoomDao<T : Any> {
      * 按多列等值 / IN 条件 AND 删除，返回影响行数（同步）。
      * value 为 Collection 时生成 `IN (...)`。
      */
-    fun deleteByParamsRows(params: Map<String, Any>): Int {
-        val (where, args) = RoomSqlHelper.buildWhereClause(params)
+    fun deleteByParamsRows(params: Map<String, Any>?): Int {
+        val safeParams = params ?: emptyMap()
+        val (where, args) = RoomSqlHelper.buildWhereClause(safeParams)
         val query = RoomSqlHelper.delete(getTableName(), where, args)
         logSql(query)
         return doExecute(query)
@@ -226,8 +227,9 @@ abstract class BaseRoomDao<T : Any> {
     }
 
     /** 按多条件删除（suspend），返回影响行数 */
-    suspend fun deleteByParamsRowsSuspend(params: Map<String, Any>): Int {
-        val (where, args) = RoomSqlHelper.buildWhereClause(params)
+    suspend fun deleteByParamsRowsSuspend(params: Map<String, Any>?): Int {
+        val safeParams = params ?: emptyMap()
+        val (where, args) = RoomSqlHelper.buildWhereClause(safeParams)
         val query = RoomSqlHelper.delete(getTableName(), where, args)
         logSql(query)
         return doExecuteSuspend(query)
@@ -249,8 +251,9 @@ abstract class BaseRoomDao<T : Any> {
      * 按条件统计行数（同步）。
      * value 为 Collection 时支持 `IN`。
      */
-    fun count(params: Map<String, Any>): Long {
-        val (where, args) = RoomSqlHelper.buildWhereClause(params)
+    fun count(params: Map<String, Any>?): Long {
+        val safeParams = params ?: emptyMap()
+        val (where, args) = RoomSqlHelper.buildWhereClause(safeParams)
         val query = RoomSqlHelper.count(getTableName(), where, args)
         logSql(query)
         return doCount(query)

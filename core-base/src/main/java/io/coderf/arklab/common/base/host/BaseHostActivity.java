@@ -32,7 +32,6 @@ import io.coderf.arklab.common.helper.LoadingDelegate;
 import io.coderf.arklab.common.helper.ViewModelHelper;
 import io.coderf.arklab.common.inter.ErrorService;
 import io.coderf.arklab.common.toolbar.ActivityToolbarShell;
-import io.coderf.arklab.common.utils.download.DownloadPermissionHelper;
 import io.coderf.arklab.common.utils.theme.EdgeToEdgeHelper;
 import io.coderf.arklab.common.utils.theme.ThemeUtils;
 import io.coderf.arklab.core.request.AppError;
@@ -536,13 +535,5 @@ public abstract class BaseHostActivity<VM extends BaseViewModel> extends AppComp
 
     public void startForResult(ActivityResultLauncher<Intent> activityResultLauncher, Intent intent) {
         activityResultLauncher.launch(intent);
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        if (DownloadPermissionHelper.dispatchPermissionResult(this, requestCode, grantResults)) {
-            return;
-        }
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
 }

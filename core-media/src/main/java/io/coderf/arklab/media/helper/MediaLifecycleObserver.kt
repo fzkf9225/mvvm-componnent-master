@@ -366,6 +366,12 @@ class MediaLifecycleObserver(
         takeVideoUri = null
     }
 
+    /**
+     * Launcher 在 [onCreate] 注册；业务调用选图/拍照前应先确认已就绪。
+     * 未就绪时返回 false，由调用方 log + 中止，避免 UninitializedPropertyAccessException。
+     */
+    fun areLaunchersReady(): Boolean = ::permissionLauncher.isInitialized
+
     fun getTakeCameraUri(): TakeCameraUri? = takeCameraUri
 
     fun getTakeVideoUri(): TakeVideoUri? = takeVideoUri

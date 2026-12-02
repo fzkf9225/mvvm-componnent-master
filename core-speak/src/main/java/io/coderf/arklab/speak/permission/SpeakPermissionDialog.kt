@@ -26,6 +26,8 @@ object SpeakPermissionDialog {
         onPositive: () -> Unit,
         onNegative: () -> Unit = {}
     ) {
+        requireNotNull(context) { "SpeakPermissionDialog context must not be null" }
+        requireNotNull(config) { "SpeakPermissionConfig must not be null" }
         val dialog = ConfirmDialog(context)
             .setMessage(buildMessage(config))
             .setPositiveText(config.positiveText)

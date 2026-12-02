@@ -143,7 +143,8 @@ data class UserInfo(
     )
 
     constructor(parcel: Parcel) : this(
-        parcel.readString()!!,
+        // id 业务必填；损坏 Parcel 用 UUID 兜底，避免 !! 崩溃（登录成功路径另有校验）。
+        parcel.readString()?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString(),
         parcel.readString(),
         parcel.readString(),
         parcel.readString(),

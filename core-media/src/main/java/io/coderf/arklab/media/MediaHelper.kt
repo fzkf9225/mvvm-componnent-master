@@ -42,6 +42,7 @@ import io.coderf.arklab.media.helper.ConstantsHelper
 import io.coderf.arklab.media.helper.MediaLifecycleObserver
 import io.coderf.arklab.media.helper.MediaResultPublisher
 import io.coderf.arklab.media.helper.UIController
+import io.coderf.arklab.media.utils.LogUtil
 
 /**
  * 拍照、拍摄视频、图片视频压缩工具类
@@ -319,7 +320,24 @@ class MediaHelper :
      * 会在默认「去授权」逻辑之前回调，随后仍会 {@code launch(permissions)}，
      * 避免业务只改文案/埋点时漏掉系统授权框。
      */
+    /**
+     * 选图/拍照依赖 Lifecycle ON_CREATE 注册的 Launcher；过早调用直接中止并打日志。
+     */
+    private fun ensureLaunchersReady(): Boolean {
+        if (mediaLifecycleObserver.areLaunchersReady()) {
+            return true
+        }
+        LogUtil.e(
+            TAG,
+            "MediaHelper launchers not ready: call after LifecycleOwner ON_CREATE",
+        )
+        return false
+    }
+
     private fun checkPermission(permissions: Array<String>, continuation: Runnable?) {
+        if (!ensureLaunchersReady()) {
+            return
+        }
         pendingPermissionContinuation = continuation
         if (!mediaBuilder.isShowPermissionDialog()) {
             mediaLifecycleObserver.permissionLauncher.launch(permissions)
@@ -375,6 +393,11 @@ class MediaHelper :
     }
 
     private fun requestCaptureExifLocationPermission() {
+        if (!ensureLaunchersReady()) {
+            pendingCaptureExifPermissionAction?.run()
+            pendingCaptureExifPermissionAction = null
+            return
+        }
         val permissions = ConstantsHelper.PERMISSIONS_CAPTURE_EXIF_LOCATION
         if (!mediaBuilder.isShowCaptureExifPermissionDialog()) {
             mediaLifecycleObserver.captureExifPermissionLauncher.launch(permissions)
@@ -514,6 +537,9 @@ class MediaHelper :
                 return
             }
         }
+        if (!ensureLaunchersReady()) {
+            return
+        }
         val audioType =
             resolveMimeTypes(customAudioType, mediaBuilder.getAudioType(), arrayOf("audio/*"))
         if (mediaBuilder.getAudioMaxSelectedCount() == 1) {
@@ -549,6 +575,9 @@ class MediaHelper :
                 }
                 return
             }
+        }
+        if (!ensureLaunchersReady()) {
+            return
         }
         val fileType = resolveMimeTypes(customFileType, mediaBuilder.getFileType(), arrayOf("*/*"))
         if (mediaBuilder.getFileMaxSelectedCount() == 1) {
@@ -693,6 +722,9 @@ class MediaHelper :
      * 打开相册选择页面
      */
     fun openImg(customImageType: Array<String>? = null) {
+        if (!ensureLaunchersReady()) {
+            return
+        }
         if (mediaBuilder.getChooseType() == MediaPickerTypeEnum.PICK) {
             if (mediaBuilder.getImageMaxSelectedCount() == 1) {
                 mediaLifecycleObserver.pickImageSelectorLauncher.launch(
@@ -740,6 +772,9 @@ class MediaHelper :
      * 打开相册选择页面，包含视频、图片一起
      */
     fun openMedia(customMediaType: Array<String>? = null) {
+        if (!ensureLaunchersReady()) {
+            return
+        }
         if (mediaBuilder.getChooseType() == MediaPickerTypeEnum.PICK) {
             if (mediaBuilder.getMediaMaxSelectedCount() == 1) {
                 mediaLifecycleObserver.pickMediaSelectorLauncher.launch(
@@ -790,6 +825,9 @@ class MediaHelper :
      * 打开摄像机
      */
     fun camera() {
+        if (!ensureLaunchersReady()) {
+            return
+        }
         if (!ensureCameraPermission(Runnable { camera() })) {
             return
         }
@@ -802,6 +840,9 @@ class MediaHelper :
      * 打开摄像机
      */
     fun mediaCamera() {
+        if (!ensureLaunchersReady()) {
+            return
+        }
         if (!ensureCameraPermission(Runnable { mediaCamera() })) {
             return
         }
@@ -855,6 +896,9 @@ class MediaHelper :
      * 打开拍摄
      */
     fun shoot() {
+        if (!ensureLaunchersReady()) {
+            return
+        }
         if (!ensureCameraPermission(this::shoot)) {
             return
         }
@@ -865,6 +909,9 @@ class MediaHelper :
      * 打开拍摄
      */
     fun mediaShoot() {
+        if (!ensureLaunchersReady()) {
+            return
+        }
         if (!ensureCameraPermission(this::mediaShoot)) {
             return
         }
@@ -879,6 +926,9 @@ class MediaHelper :
      * 打开视频资源选择库
      */
     fun openShoot(customVideoType: Array<String>? = null) {
+        if (!ensureLaunchersReady()) {
+            return
+        }
         if (mediaBuilder.getChooseType() == MediaPickerTypeEnum.PICK) {
             if (mediaBuilder.getVideoMaxSelectedCount() == 1) {
                 mediaLifecycleObserver.pickVideoSelectorLauncher.launch(

@@ -19,8 +19,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
+import androidx.activity.result.ActivityResultCaller;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
 
 import com.google.android.material.appbar.MaterialToolbar;
 
@@ -30,6 +34,9 @@ import io.coderf.arklab.common.utils.log.LogUtil;
 
 /**
  * SystemWebChromeClient 类。
+ *
+ * <p>支持 {@link ComponentActivity} / {@link Fragment} 宿主；Activity Result 须在
+ * {@code onCreate}/{@code onCreate}（Fragment）阶段注册。</p>
  *
  * @author fz
  * @version 1.0
@@ -50,18 +57,51 @@ public class SystemWebChromeClient extends WebChromeClient {
     protected ActivityResultLauncher<Intent> fileLauncher;
 
     public SystemWebChromeClient(ComponentActivity activity, CordovaDialogsHelper dialogsHelper, ProgressBar progressBar) {
-        this.mContext = activity;
-        this.dialogsHelper = dialogsHelper;
-        this.progressBar = progressBar;
-        fileLauncher = activity.registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> chooseFileCallback(result.getResultCode(), result.getData()));
+        this(activity, activity, dialogsHelper, progressBar, null);
     }
 
     public SystemWebChromeClient(ComponentActivity activity, CordovaDialogsHelper dialogsHelper, ProgressBar progressBar, TextView tvBarTitle) {
-        this.mContext = activity;
+        this(activity, activity, dialogsHelper, progressBar, tvBarTitle);
+    }
+
+    /**
+     * Fragment 宿主构造；请在 Fragment {@code onCreate} 中创建，以便注册 Activity Result。
+     */
+    public SystemWebChromeClient(
+            @NonNull Fragment fragment,
+            @NonNull CordovaDialogsHelper dialogsHelper,
+            @NonNull ProgressBar progressBar
+    ) {
+        this(fragment.requireContext(), fragment, dialogsHelper, progressBar, null);
+    }
+
+    /**
+     * Fragment 宿主构造（带标题 TextView）。
+     */
+    public SystemWebChromeClient(
+            @NonNull Fragment fragment,
+            @NonNull CordovaDialogsHelper dialogsHelper,
+            @NonNull ProgressBar progressBar,
+            @Nullable TextView tvBarTitle
+    ) {
+        this(fragment.requireContext(), fragment, dialogsHelper, progressBar, tvBarTitle);
+    }
+
+    private SystemWebChromeClient(
+            @NonNull Context context,
+            @NonNull ActivityResultCaller resultCaller,
+            @NonNull CordovaDialogsHelper dialogsHelper,
+            @NonNull ProgressBar progressBar,
+            @Nullable TextView tvBarTitle
+    ) {
+        this.mContext = context;
         this.dialogsHelper = dialogsHelper;
         this.progressBar = progressBar;
         this.tvBarTitle = tvBarTitle;
-        fileLauncher = activity.registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> chooseFileCallback(result.getResultCode(), result.getData()));
+        fileLauncher = resultCaller.registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> chooseFileCallback(result.getResultCode(), result.getData())
+        );
     }
 
     @Override

@@ -1,6 +1,5 @@
 package io.coderf.arklab.common.base
 
-import android.text.TextUtils
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -52,10 +51,8 @@ object NetworkRequestUiBinder {
             if (event == null) {
                 return@observe
             }
-            val msg = event.getContentIfNotHandled()
-            if (!TextUtils.isEmpty(msg)) {
-                ui.showError(AppError.Unknown(msg!!, null))
-            }
+            val msg = event.getContentIfNotHandled()?.takeIf { it.isNotEmpty() } ?: return@observe
+            ui.showError(AppError.Unknown(msg, null))
         }
         host.errorCode.observe(owner) { event ->
             if (event == null) {

@@ -33,6 +33,7 @@ object WebViewUtil {
     @JvmStatic
     @JvmOverloads
     fun setDefaultSetting(webView: WebView, clearCache: Boolean = false) {
+        requireWebView(webView)
         applySpa(webView, clearCache)
     }
 
@@ -49,6 +50,7 @@ object WebViewUtil {
         clearCache: Boolean = false,
         acceptThirdPartyCookies: Boolean = true,
     ) {
+        requireWebView(webView)
         when (profile) {
             PROFILE_WEB_GIS -> applyWebGis(webView, clearCache, acceptThirdPartyCookies)
             PROFILE_BASE -> applyBase(webView, clearCache)
@@ -63,6 +65,7 @@ object WebViewUtil {
     @JvmStatic
     @JvmOverloads
     fun applyBase(webView: WebView, clearCache: Boolean = false) {
+        requireWebView(webView)
         if (clearCache) {
             webView.clearCache(true)
         }
@@ -104,6 +107,7 @@ object WebViewUtil {
         clearCache: Boolean = false,
         acceptThirdPartyCookies: Boolean = true,
     ) {
+        requireWebView(webView)
         applyBase(webView, clearCache)
         applyCookiePolicy(webView, acceptThirdPartyCookies)
     }
@@ -119,6 +123,7 @@ object WebViewUtil {
         clearCache: Boolean = false,
         acceptThirdPartyCookies: Boolean = true,
     ) {
+        requireWebView(webView)
         applySpa(webView, clearCache, acceptThirdPartyCookies)
         webView.settings.apply {
             setSupportZoom(true)
@@ -139,6 +144,7 @@ object WebViewUtil {
     @JvmStatic
     @JvmOverloads
     fun applyCookiePolicy(webView: WebView, acceptThirdPartyCookies: Boolean = true) {
+        requireWebView(webView)
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
         cookieManager.setAcceptThirdPartyCookies(webView, acceptThirdPartyCookies)
@@ -149,7 +155,8 @@ object WebViewUtil {
      */
     @JvmStatic
     fun appendUserAgent(webView: WebView, suffix: String) {
-        if (suffix.isBlank()) return
+        requireWebView(webView)
+        if (suffix.isNullOrBlank()) return
         val settings = webView.settings
         val current = settings.userAgentString.orEmpty()
         val token = suffix.trim()
@@ -161,6 +168,7 @@ object WebViewUtil {
     /** 仅调试：强制下次走网络、不读缓存。 */
     @JvmStatic
     fun forceNoCache(webView: WebView) {
+        requireWebView(webView)
         webView.clearCache(true)
         webView.settings.cacheMode = WebSettings.LOAD_NO_CACHE
     }
@@ -173,15 +181,24 @@ object WebViewUtil {
         webView.requestFocusFromTouch()
     }
 
+    /** WebView 业务必填：无实例无法配置，边界明确失败。 */
+    private fun requireWebView(webView: WebView) {
+        requireNotNull(webView) { "WebView must not be null" }
+    }
+
     @JvmStatic
-    fun postJs(webView: WebView, js: String) {
+    fun postJs(webView: WebView, js: String?) {
+        requireWebView(webView)
+        val script = js ?: return
         webView.post {
-            webView.evaluateJavascript(js, null)
+            webView.evaluateJavascript(script, null)
         }
     }
 
     @JvmStatic
-    fun executeJs(webView: WebView, js: String) {
-        webView.evaluateJavascript(js, null)
+    fun executeJs(webView: WebView, js: String?) {
+        requireWebView(webView)
+        val script = js ?: return
+        webView.evaluateJavascript(script, null)
     }
 }

@@ -68,6 +68,13 @@ public class UserAccountHelper {
      * @param isSuccess 是否登录成功
      */
     public static void saveLoginState(UserInfo userInfo, boolean isSuccess) {
+        // 成功态必须有用户；允许失败态写入 null 用户（清会话）。
+        if (isSuccess) {
+            if (userInfo == null || userInfo.getId() == null || userInfo.getId().isEmpty()) {
+                throw new IllegalArgumentException(
+                        "saveLoginState(success) requires UserInfo with non-blank id");
+            }
+        }
         MMKVHelper.getInstance().put(USER_INFO, userInfo);
         MMKVHelper.getInstance().put(USER_STATE, isSuccess);
     }
@@ -108,8 +115,15 @@ public class UserAccountHelper {
      *
      * @return
      */
+    @androidx.annotation.Nullable
     public static UserInfo getUser() {
-        return (UserInfo) MMKVHelper.getInstance().getParcelable(USER_INFO, UserInfo.class);
+        try {
+            return (UserInfo) MMKVHelper.getInstance().getParcelable(USER_INFO, UserInfo.class);
+        } catch (RuntimeException e) {
+            // 损坏的 MMKV Parcel：清掉脏数据，避免启动后反复崩溃。
+            MMKVHelper.getInstance().removeValueForKey(USER_INFO);
+            return null;
+        }
     }
 
     /**

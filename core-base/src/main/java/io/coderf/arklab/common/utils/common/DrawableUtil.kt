@@ -20,7 +20,6 @@ import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.shapes.OvalShape
 import android.graphics.drawable.shapes.RoundRectShape
-import android.util.Base64
 import android.util.TypedValue
 import android.view.Gravity
 import androidx.annotation.ColorInt
@@ -34,6 +33,7 @@ import com.google.android.material.imageview.ShapeableImageView
 import androidx.annotation.ColorRes
 import androidx.annotation.Px
 import com.google.android.material.appbar.MaterialToolbar
+import io.coderf.arklab.core.utils.encode.Base64Util
 import java.io.ByteArrayOutputStream
 
 /**
@@ -1272,9 +1272,8 @@ object DrawableUtil {
             bitmap?.compress(format, 100, byteArrayOutputStream)
             val byteArray = byteArrayOutputStream.toByteArray()
 
-            // 转换为 Base64
-            val base64 = Base64.encodeToString(byteArray, Base64.DEFAULT)
-            return "data:image/${suffixName ?: "png"};base64,$base64"
+            val mime = "image/${suffixName?.takeIf { it.isNotBlank() } ?: "png"}"
+            return Base64Util.createDataUri(byteArray, mime, true)
         } catch (e: Exception) {
             e.printStackTrace()
             return null
@@ -1421,6 +1420,7 @@ object DrawableUtil {
      */
     @JvmStatic
     fun withSize(drawable: Drawable, @Px width: Int, @Px height: Int): Drawable {
+        requireNotNull(drawable) { "withSize drawable must not be null" }
         val d = drawable.mutate()
         d.setBounds(0, 0, width.coerceAtLeast(0), height.coerceAtLeast(0))
         return d
@@ -1431,6 +1431,8 @@ object DrawableUtil {
      */
     @JvmStatic
     fun withSizeDp(context: Context, drawable: Drawable, widthDp: Float, heightDp: Float): Drawable {
+        requireNotNull(context) { "withSizeDp context must not be null" }
+        requireNotNull(drawable) { "withSizeDp drawable must not be null" }
         val dm = context.resources.displayMetrics
         val w = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, widthDp, dm).toInt()
         val h = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, heightDp, dm).toInt()
@@ -1439,14 +1441,16 @@ object DrawableUtil {
 
     /**
      * 加载 + 着色 + 按 dp 定尺寸（最常用组合）。
+     * context 缺失时返回 null（资源加载失败同类语义），不崩溃。
      */
     @JvmStatic
     fun icon(
-        context: Context,
+        context: Context?,
         @DrawableRes resId: Int,
         @ColorInt color: Int,
         sizeDp: Float
     ): Drawable? {
+        if (context == null) return null
         val dm = context.resources.displayMetrics
         val px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, sizeDp, dm).toInt()
         return withTint(context, resId, color, px, px)
@@ -1457,11 +1461,12 @@ object DrawableUtil {
      */
     @JvmStatic
     fun iconRes(
-        context: Context,
+        context: Context?,
         @DrawableRes resId: Int,
         @ColorRes colorRes: Int,
         sizeDp: Float
     ): Drawable? {
+        if (context == null) return null
         return icon(context, resId, ContextCompat.getColor(context, colorRes), sizeDp)
     }
 
@@ -1470,6 +1475,7 @@ object DrawableUtil {
      */
     @JvmStatic
     fun clearTint(drawable: Drawable): Drawable {
+        requireNotNull(drawable) { "clearTint drawable must not be null" }
         val wrapped = DrawableCompat.wrap(drawable.mutate())
         DrawableCompat.setTintList(wrapped, null)
         return wrapped

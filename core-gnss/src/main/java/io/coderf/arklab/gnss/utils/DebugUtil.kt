@@ -36,14 +36,14 @@ object DebugUtil {
     fun enableDebug(application: Application, enableDebug: Boolean, fileLogLevel: FileLogLevel) {
         DebugUtil.application = application
         DebugUtil.enableDebug = enableDebug
-        ArkLog.gps().setEnableDebug(enableDebug)
+        ArkLog.gnss().isEnableDebug = enableDebug
         if (application != null && fileLogLevel != FileLogLevel.NONE) {
             ArkLog.startFileLog(application, fileLogLevel)
         }
     }
 
     @JvmStatic
-    fun isEnableDebug(): Boolean = ArkLog.gps().isEnableDebug
+    fun isEnableDebug(): Boolean = ArkLog.gnss().isEnableDebug
 
     @JvmStatic
     fun getApplication(): Application? = application

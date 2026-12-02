@@ -110,9 +110,7 @@ class CsvFileLogger : IFileLogger {
         sb.append(if (loc.hasBearing()) loc.bearing else 0).append(DELIMITER)
 
         var satellites = 0
-        if (loc.extras != null) {
-            satellites = loc.extras!!.getInt("SATELLITES_FIX", 0)
-        }
+        loc.extras?.let { satellites = it.getInt("SATELLITES_FIX", 0) }
         sb.append(satellites).append(DELIMITER)
 
         sb.append(if (loc.provider != null) loc.provider else "unknown").append(DELIMITER)
@@ -140,9 +138,10 @@ class CsvFileLogger : IFileLogger {
     }
 
     override fun close() {
-        if (writer != null) {
-            writer!!.flush()
-            writer!!.close()
+        val w = writer
+        if (w != null) {
+            w.flush()
+            w.close()
             writer = null
             isWriterReady = false
             LogUtil.loggerI(GpsService.TAG, "Closed log file: $currentFilePath")

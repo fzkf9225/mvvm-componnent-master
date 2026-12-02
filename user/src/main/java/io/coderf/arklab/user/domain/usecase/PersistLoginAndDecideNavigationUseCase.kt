@@ -22,7 +22,10 @@ class PersistLoginAndDecideNavigationUseCase @Inject constructor() {
         activityStackSize: Int,
         hasTarget: Boolean
     ): PostLoginRoute {
-        UserAccountHelper.saveLoginState(userInfo, true)
+        // 登录成功必须有用户；禁止「已登录 + 空用户」脏状态。
+        val user = requireNotNull(userInfo) { "login userInfo must not be null" }
+        require(user.id.isNotBlank()) { "login userInfo.id must not be blank" }
+        UserAccountHelper.saveLoginState(user, true)
         UserAccountHelper.setAgreement(true)
 
         if (TextUtils.isEmpty(userName) ||
@@ -30,12 +33,12 @@ class PersistLoginAndDecideNavigationUseCase @Inject constructor() {
             activityStackSize == 1
         ) {
             UserAccountHelper.saveAccount(userName)
-            UserAccountHelper.savePassword(userInfo?.password)
+            UserAccountHelper.savePassword(user.password)
             return PostLoginRoute.OPEN_MAIN
         }
 
         UserAccountHelper.saveAccount(userName)
-        UserAccountHelper.savePassword(userInfo?.password)
+        UserAccountHelper.savePassword(user.password)
 
         return if (hasTarget) {
             PostLoginRoute.OPEN_TARGET

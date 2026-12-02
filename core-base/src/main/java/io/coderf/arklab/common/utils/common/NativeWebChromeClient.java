@@ -14,11 +14,13 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
+import androidx.activity.result.ActivityResultCaller;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.FileProvider;
+import androidx.fragment.app.Fragment;
 
 import java.io.File;
 import java.io.IOException;
@@ -34,6 +36,7 @@ import io.coderf.arklab.common.utils.permission.WebViewPermissionHelper;
  * 纯原生 {@link WebChromeClient} 实现，不依赖 core-media / core-gnss。
  * <p>
  * 能力：系统文件选择器（图/视频/任意文件）、拍照、录像、Geolocation 与 Web 相机/麦克风权限。
+ * 支持 {@link ComponentActivity} / {@link Fragment} 宿主；Fragment 场景请在 {@code onCreate} 构造。
  * </p>
  *
  * @author fz
@@ -46,6 +49,8 @@ public class NativeWebChromeClient extends SystemWebChromeClient {
     private static final String TAG = "NativeWebChromeClient";
 
     protected final ComponentActivity activity;
+    @Nullable
+    protected final Fragment hostFragment;
     protected final PermissionManager permissionManager;
 
     @Nullable
@@ -80,19 +85,50 @@ public class NativeWebChromeClient extends SystemWebChromeClient {
     ) {
         super(activity, dialogsHelper, progressBar, tvBarTitle);
         this.activity = activity;
+        this.hostFragment = null;
         this.permissionManager = new PermissionManager(activity);
+        documentLauncher = registerDocumentLauncher(activity);
+        takePictureLauncher = registerTakePictureLauncher(activity);
+        takeVideoLauncher = registerTakeVideoLauncher(activity);
+    }
 
-        documentLauncher = activity.registerForActivityResult(
+    /**
+     * Fragment 宿主构造；请在 Fragment {@code onCreate} 中创建。
+     */
+    public NativeWebChromeClient(
+            @NonNull Fragment fragment,
+            @NonNull CordovaDialogsHelper dialogsHelper,
+            @NonNull ProgressBar progressBar,
+            @Nullable TextView tvBarTitle
+    ) {
+        super(fragment, dialogsHelper, progressBar, tvBarTitle);
+        this.activity = fragment.requireActivity();
+        this.hostFragment = fragment;
+        this.permissionManager = new PermissionManager(fragment);
+        documentLauncher = registerDocumentLauncher(fragment);
+        takePictureLauncher = registerTakePictureLauncher(fragment);
+        takeVideoLauncher = registerTakeVideoLauncher(fragment);
+    }
+
+    @NonNull
+    private ActivityResultLauncher<Intent> registerDocumentLauncher(@NonNull ActivityResultCaller caller) {
+        return caller.registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(),
                 result -> deliverFileChooserResult(result.getResultCode(), result.getData())
         );
+    }
 
-        takePictureLauncher = activity.registerForActivityResult(
+    @NonNull
+    private ActivityResultLauncher<Uri> registerTakePictureLauncher(@NonNull ActivityResultCaller caller) {
+        return caller.registerForActivityResult(
                 new ActivityResultContracts.TakePicture(),
                 success -> deliverCaptureResult(Boolean.TRUE.equals(success), cameraOutputUri)
         );
+    }
 
-        takeVideoLauncher = activity.registerForActivityResult(
+    @NonNull
+    private ActivityResultLauncher<Uri> registerTakeVideoLauncher(@NonNull ActivityResultCaller caller) {
+        return caller.registerForActivityResult(
                 new ActivityResultContracts.CaptureVideo(),
                 success -> deliverCaptureResult(Boolean.TRUE.equals(success), videoOutputUri)
         );
@@ -135,9 +171,7 @@ public class NativeWebChromeClient extends SystemWebChromeClient {
         if (WebViewPermissionHelper.hasReadStorageForFileChooser(activity)) {
             return launchSystemFileChooser(fileChooserParams);
         }
-        WebViewPermissionHelper.request(
-                activity,
-                permissionManager,
+        requestWebPermissions(
                 WebViewPermissionHelper.readStorageForFileChooser(),
                 PermissionManager.GrantMode.ALL_GRANTED,
                 () -> {
@@ -154,6 +188,24 @@ public class NativeWebChromeClient extends SystemWebChromeClient {
                 this::cancelPendingFileChooser
         );
         return true;
+    }
+
+    /**
+     * 按宿主（Activity / Fragment）申请 WebView 相关运行时权限。
+     */
+    protected void requestWebPermissions(
+            @NonNull String[] permissions,
+            @NonNull PermissionManager.GrantMode grantMode,
+            @NonNull Runnable onGranted,
+            @NonNull Runnable onDenied
+    ) {
+        if (hostFragment != null) {
+            WebViewPermissionHelper.request(
+                    hostFragment, permissionManager, permissions, grantMode, onGranted, onDenied);
+        } else {
+            WebViewPermissionHelper.request(
+                    activity, permissionManager, permissions, grantMode, onGranted, onDenied);
+        }
     }
 
     protected boolean launchSystemFileChooser(@NonNull FileChooserParams fileChooserParams) {
@@ -183,9 +235,7 @@ public class NativeWebChromeClient extends SystemWebChromeClient {
     }
 
     protected boolean launchCameraCapture() {
-        WebViewPermissionHelper.request(
-                activity,
-                permissionManager,
+        requestWebPermissions(
                 WebViewPermissionHelper.cameraPermissions(false),
                 PermissionManager.GrantMode.ALL_GRANTED,
                 this::launchCameraCaptureInternal,
@@ -195,9 +245,7 @@ public class NativeWebChromeClient extends SystemWebChromeClient {
     }
 
     protected boolean launchVideoCapture() {
-        WebViewPermissionHelper.request(
-                activity,
-                permissionManager,
+        requestWebPermissions(
                 WebViewPermissionHelper.cameraPermissions(true),
                 PermissionManager.GrantMode.ALL_GRANTED,
                 this::launchVideoCaptureInternal,
@@ -351,9 +399,7 @@ public class NativeWebChromeClient extends SystemWebChromeClient {
             clearPendingGeo();
             return;
         }
-        WebViewPermissionHelper.request(
-                activity,
-                permissionManager,
+        requestWebPermissions(
                 WebViewPermissionHelper.locationPermissions(),
                 PermissionManager.GrantMode.ANY_GRANTED,
                 () -> {
@@ -390,9 +436,7 @@ public class NativeWebChromeClient extends SystemWebChromeClient {
             return;
         }
         pendingPermissionRequest = request;
-        WebViewPermissionHelper.request(
-                activity,
-                permissionManager,
+        requestWebPermissions(
                 androidPerms,
                 PermissionManager.GrantMode.ALL_GRANTED,
                 () -> {

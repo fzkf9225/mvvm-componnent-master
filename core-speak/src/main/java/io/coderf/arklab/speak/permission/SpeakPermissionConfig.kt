@@ -38,6 +38,7 @@ data class SpeakPermissionConfig(
         @JvmStatic
         @JvmOverloads
         fun defaults(context: Context, customize: (Builder.() -> Unit)? = null): SpeakPermissionConfig {
+            requireNotNull(context) { "SpeakPermissionConfig.defaults context must not be null" }
             val builder = Builder(context)
             customize?.invoke(builder)
             return builder.build()
@@ -45,6 +46,9 @@ data class SpeakPermissionConfig(
     }
 
     class Builder(private val context: Context) {
+        init {
+            requireNotNull(context) { "SpeakPermissionConfig.Builder context must not be null" }
+        }
         var showRationaleDialog: Boolean = true
         var title: String = context.getString(R.string.speak_permission_title)
         var message: String = context.getString(R.string.speak_permission_message)
@@ -60,10 +64,10 @@ data class SpeakPermissionConfig(
 
         fun build(): SpeakPermissionConfig = SpeakPermissionConfig(
             showRationaleDialog = showRationaleDialog,
-            title = title,
-            message = message,
-            positiveText = positiveText,
-            negativeText = negativeText,
+            title = title.orEmpty(),
+            message = message.orEmpty(),
+            positiveText = positiveText.orEmpty(),
+            negativeText = negativeText.orEmpty(),
             titleTextColor = titleTextColor,
             messageTextColor = messageTextColor,
             positiveTextColor = positiveTextColor,

@@ -146,7 +146,11 @@ private var bundle: Bundle? = null
             }
         }
         mViewModel.imageLiveData.observe(this) { data ->
-            Glide.with(this).load(data.imageBase64).apply(
+            val image = data?.imageBase64
+            if (image.isNullOrBlank()) {
+                return@observe
+            }
+            Glide.with(this).load(image).apply(
                 RequestOptions()
                     .error(Config.getInstance().defaultErrorImageRes)
                     .placeholder(Config.getInstance().defaultPlaceholderRes)
@@ -158,7 +162,7 @@ private var bundle: Bundle? = null
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             // Loading 可取消时先交给 Dialog / OnBackPressed（取消请求），不要直接回桌面
-            if (loadingDelegate != null && loadingDelegate!!.isLoading()) {
+            if (loadingDelegate?.isLoading() == true) {
                 return super.onKeyDown(keyCode, event)
             }
             val mIntent = Intent(Intent.ACTION_MAIN)
@@ -196,19 +200,24 @@ private var bundle: Bundle? = null
     @SuppressLint("UnsafeIntentLaunch")
     private fun navigateToLast() {
         showToast("登录成功！")
-        setResult(RESULT_OK, intent.putExtras(bundle!!))
+        // 普通 toLogin(context) 无 extras；有 bundle 再回传，禁止 bundle!!。
+        val result = Intent().also { out ->
+            bundle?.let { out.putExtras(it) }
+        }
+        setResult(RESULT_OK, result)
         finish()
     }
 
     private fun navigateToTarget() {
-        val targetActivity = bundle?.getString(ConstantsHelper.TARGET_ACTIVITY)
-        if (TextUtils.isEmpty(targetActivity)) {
+        val extras = bundle
+        val targetActivity = extras?.getString(ConstantsHelper.TARGET_ACTIVITY)
+        if (TextUtils.isEmpty(targetActivity) || extras == null) {
             navigateToLast()
             return
         }
         try {
             val intent = Intent(this, Class.forName(targetActivity))
-            intent.putExtras(bundle!!)
+            intent.putExtras(extras)
             startActivity(intent)
             finish()
         } catch (e: ClassNotFoundException) {

@@ -20,6 +20,10 @@ class VoiceMessageRepository(
     private val fileStore: VoiceFileStore
 ) : RoomDataRepository<VoiceMessage, VoiceMessageDao>(dao) {
 
+    init {
+        requireNotNull(fileStore) { "VoiceMessageRepository fileStore must not be null" }
+    }
+
     /**
      * 根据录音结果插入一条元数据。
      */
@@ -27,6 +31,7 @@ class VoiceMessageRepository(
         result: VoiceRecordResult,
         options: RoomRequestOptions = RoomRequestOptions.silent()
     ): Flow<RequestResult<Unit>> {
+        requireNotNull(result) { "insertRecord result must not be null" }
         val entity = VoiceMessage().apply {
             id = result.id
             filePath = result.filePath

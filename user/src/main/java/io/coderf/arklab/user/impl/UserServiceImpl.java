@@ -2,8 +2,9 @@ package io.coderf.arklab.user.impl;
 
 import javax.inject.Inject;
 
-import io.coderf.arklab.userapi.UserService;
 import io.coderf.arklab.user.api.UserAccountHelper;
+import io.coderf.arklab.userapi.UserService;
+import io.coderf.arklab.userapi.bean.UserInfo;
 
 
 /**
@@ -26,11 +27,17 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public boolean isLoginPast(String code) {
+        if (code == null) {
+            return false;
+        }
         return UserAccountHelper.isLoginPast(code);
     }
 
     @Override
     public boolean isNoPermission(String code) {
+        if (code == null) {
+            return false;
+        }
         return UserAccountHelper.isNoPermission(code);
     }
 
@@ -64,7 +71,9 @@ public class UserServiceImpl implements UserService {
         if (!UserAccountHelper.isLogin()) {
             return null;
         }
-        return UserAccountHelper.getUser().getId();
+        // isLogin 后仍可能竞态/脏数据导致 getUser() 为空。
+        UserInfo user = UserAccountHelper.getUser();
+        return user != null ? user.getId() : null;
     }
 
 

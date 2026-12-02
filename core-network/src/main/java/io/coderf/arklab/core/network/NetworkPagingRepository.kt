@@ -44,7 +44,8 @@ abstract class NetworkPagingRepository<T : Any, Q : PagingQuery>(
         return request(pagingRequestOptions) { fetchPage(page, pageSize, query) }
             .map { result ->
                 when (result) {
-                    is RequestResult.Success -> result.data
+                    // Java 实现偶发返回 null 列表；分页空页合法，用 emptyList 兜底。
+                    is RequestResult.Success -> result.data ?: emptyList()
                     is RequestResult.Error -> throw AppErrorThrowable(result.error)
                 }
             }

@@ -54,7 +54,10 @@ object Ws {
     fun createSession(
         client: WsClient,
         subscribePolicy: WsSubscribePolicy = WsSubscribePolicy.FOCUS_REPLACE,
-    ): WsSession = WsSession(client, subscribePolicy)
+    ): WsSession {
+        requireNotNull(client) { "Ws.createSession client must not be null" }
+        return WsSession(client, subscribePolicy)
+    }
 
     /**
      * 一站式：创建 session 并绑定 Owner（仍需自行 [WsClient.connect] + [WsSession.flushPendingSubscriptions]）。
@@ -68,6 +71,9 @@ object Ws {
         unsubscribeOnPause: Boolean = true,
         subscribePolicy: WsSubscribePolicy = WsSubscribePolicy.FOCUS_REPLACE,
     ): WsSession {
+        requireNotNull(client) { "Ws.bindChannels client must not be null" }
+        requireNotNull(owner) { "Ws.bindChannels LifecycleOwner must not be null" }
+        requireNotNull(channelsProvider) { "Ws.bindChannels channelsProvider must not be null" }
         val session = WsSession(client, subscribePolicy)
         session.observe(owner, channelsProvider, unsubscribeOnPause)
         return session
@@ -84,10 +90,12 @@ object Ws {
         authToken: String = "",
         vararg subscribeChannels: String,
     ): WsConfig {
+        require(!url.isNullOrBlank()) { "Ws.simpleConfig url must not be blank" }
+        val token = authToken.orEmpty()
         val builder = WsConfig.builder()
             .url(url)
-            .authToken(authToken)
-            .requireAuth(authToken.isNotBlank())
+            .authToken(token)
+            .requireAuth(token.isNotBlank())
         if (subscribeChannels.isNotEmpty()) {
             builder.subscribeChannels(*subscribeChannels)
         }
@@ -103,6 +111,7 @@ object Ws {
         url: String,
         vararg subscribeChannels: String,
     ): WsConfig {
+        require(!url.isNullOrBlank()) { "Ws.anonymousConfig url must not be blank" }
         val builder = WsConfig.builder()
             .url(url)
             .requireAuth(false)
@@ -125,10 +134,11 @@ object Ws {
         authQueryKey: String = "Blade-Auth",
         vararg subscribeChannels: String,
     ): WsConfig {
+        require(!url.isNullOrBlank()) { "Ws.queryAuthConfig url must not be blank" }
         val builder = WsConfig.builder()
             .url(url)
-            .authToken(authToken)
-            .authHeaderName(authQueryKey)
+            .authToken(authToken.orEmpty())
+            .authHeaderName(authQueryKey.orEmpty().ifBlank { "Blade-Auth" })
             .authInQuery(true)
             .requireAuth(true)
         if (subscribeChannels.isNotEmpty()) {
@@ -149,10 +159,12 @@ object Ws {
         reconnectIntervalSeconds: Int = 5,
         vararg subscribeChannels: String,
     ): WsConfig {
+        require(!url.isNullOrBlank()) { "Ws.reconnectConfig url must not be blank" }
+        val token = authToken.orEmpty()
         val builder = WsConfig.builder()
             .url(url)
-            .authToken(authToken)
-            .requireAuth(authToken.isNotBlank())
+            .authToken(token)
+            .requireAuth(token.isNotBlank())
             .maxReconnectAttempts(maxReconnectAttempts)
             .reconnectIntervalSeconds(reconnectIntervalSeconds)
         if (subscribeChannels.isNotEmpty()) {
@@ -171,6 +183,7 @@ object Ws {
         enable: Boolean = true,
         fileLogLevel: FileLogLevel = FileLogLevel.NONE,
     ) {
+        requireNotNull(application) { "Ws.enableDebug Application must not be null" }
         WsLog.setEnableDebug(enable)
         if (fileLogLevel != FileLogLevel.NONE) {
             ArkLog.startFileLog(application, fileLogLevel)

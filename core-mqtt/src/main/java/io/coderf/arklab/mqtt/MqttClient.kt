@@ -161,27 +161,31 @@ class MqttClient @JvmOverloads constructor(
 
     /** 异步订阅 */
     @JvmOverloads
-    fun subscribe(topics: Array<String>, qos: IntArray? = null) {
+    fun subscribe(topics: Array<String>?, qos: IntArray? = null) {
+        // 空集合表示不订阅，合法；null（Java）按空数组处理，不崩溃。
+        val safeTopics = topics ?: emptyArray()
         worker.execute {
-            connection.subscribe(topics, qos)
+            connection.subscribe(safeTopics, qos)
         }
     }
 
     /** 异步退订 */
-    fun unsubscribe(topics: Array<String>) {
+    fun unsubscribe(topics: Array<String>?) {
+        val safeTopics = topics ?: emptyArray()
         worker.execute {
-            connection.unsubscribe(topics)
+            connection.unsubscribe(safeTopics)
         }
     }
 
     /** 异步按目标集合 diff 同步订阅 */
     @JvmOverloads
     fun syncTopics(
-        desiredTopics: Collection<String>,
+        desiredTopics: Collection<String>?,
         qos: Int = MqttConfig.DEFAULT_SUBSCRIBE_QOS,
     ) {
+        val safeTopics = desiredTopics ?: emptyList()
         worker.execute {
-            connection.syncTopics(desiredTopics, qos)
+            connection.syncTopics(safeTopics, qos)
         }
     }
 

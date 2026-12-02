@@ -246,7 +246,6 @@ public class DownloadManager {
         Activity activity = config.getContext();
         return DownloadPermissionHelper.deferWithStoragePermission(
                 activity,
-                DownloadPermissionHelper.REQUEST_CODE_DOWNLOAD,
                 () -> enqueueDownload(config));
     }
 

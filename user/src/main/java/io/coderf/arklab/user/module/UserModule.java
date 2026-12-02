@@ -35,7 +35,16 @@ public class UserModule {
             AppPropertiesConfig config,
             ErrorService errorService
     ) {
+        if (application == null) {
+            throw new IllegalArgumentException("UserModule Application must not be null");
+        }
+        if (config == null) {
+            throw new IllegalArgumentException("UserModule AppPropertiesConfig must not be null");
+        }
         String baseUrl = config.getBaseUrl();
+        if (baseUrl == null || baseUrl.trim().isEmpty()) {
+            throw new IllegalArgumentException("UserModule baseUrl must not be null or blank");
+        }
         LogUtil.logger(ApiRetrofit.TAG, "登录baseUrl:" + baseUrl);
         return new ApiRetrofit
                 .Builder(application)

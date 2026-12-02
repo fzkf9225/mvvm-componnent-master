@@ -8,6 +8,7 @@ import android.os.Build;
 import androidx.activity.ComponentActivity;
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.fragment.app.Fragment;
 
 /**
  * WebView 场景下的运行时权限分组与申请。
@@ -115,11 +116,44 @@ public final class WebViewPermissionHelper {
             @NonNull Runnable onGranted,
             @NonNull Runnable onDenied
     ) {
+        requestWithContext(activity, permissionManager, permissions, grantMode, onGranted, onDenied);
+    }
+
+    /**
+     * Fragment 宿主申请权限；{@code permissionManager} 须用 {@link PermissionManager#PermissionManager(Fragment)}
+     * 在 Fragment {@code onCreate} 创建并复用。
+     */
+    public static void request(
+            @NonNull Fragment fragment,
+            @NonNull PermissionManager permissionManager,
+            @NonNull String[] permissions,
+            @NonNull PermissionManager.GrantMode grantMode,
+            @NonNull Runnable onGranted,
+            @NonNull Runnable onDenied
+    ) {
+        requestWithContext(
+                fragment.requireContext(),
+                permissionManager,
+                permissions,
+                grantMode,
+                onGranted,
+                onDenied
+        );
+    }
+
+    private static void requestWithContext(
+            @NonNull Context context,
+            @NonNull PermissionManager permissionManager,
+            @NonNull String[] permissions,
+            @NonNull PermissionManager.GrantMode grantMode,
+            @NonNull Runnable onGranted,
+            @NonNull Runnable onDenied
+    ) {
         permissionManager.setGrantMode(grantMode);
         permissionManager.setNotifyDeniedToast(false);
         permissionManager.setOnGrantedCallback(map -> onGranted.run());
         permissionManager.setOnDeniedCallback(map -> onDenied.run());
-        if (isGranted(activity, permissions, grantMode)) {
+        if (isGranted(context, permissions, grantMode)) {
             onGranted.run();
             return;
         }

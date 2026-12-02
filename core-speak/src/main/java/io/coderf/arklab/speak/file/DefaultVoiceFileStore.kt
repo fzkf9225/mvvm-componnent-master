@@ -20,6 +20,10 @@ class DefaultVoiceFileStore(
     private val extension: String = ".amr"
 ) : VoiceFileStore {
 
+    init {
+        requireNotNull(context) { "DefaultVoiceFileStore context must not be null" }
+    }
+
     private val appContext = context.applicationContext
 
     override fun createRecordingFile(userId: String?): File {

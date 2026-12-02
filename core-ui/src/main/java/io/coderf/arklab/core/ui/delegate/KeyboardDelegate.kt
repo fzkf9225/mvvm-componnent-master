@@ -38,6 +38,10 @@ class HideKeyboardOnTouchOutsideDelegate(
     private val policy: HideKeyboardOnTouchOutsidePolicy = EnabledHideKeyboardOnTouchOutside
 ) {
 
+    init {
+        requireNotNull(activity) { "HideKeyboardOnTouchOutsideDelegate activity must not be null" }
+    }
+
     /**
      * @return 始终 false，不消费事件，保持原有分发。
      */
@@ -52,7 +56,9 @@ class HideKeyboardOnTouchOutsideDelegate(
          * [BaseActivity] 在 `hideKeyboardOnTouchOutside()` 为 true 时调用本方法。
          */
         @JvmStatic
-        fun handleTouch(activity: Activity, ev: MotionEvent): Boolean {
+        fun handleTouch(activity: Activity?, ev: MotionEvent?): Boolean {
+            // Activity/事件缺失时视为未处理，对齐 UiSafety 软失败。
+            if (activity == null || ev == null) return false
             if (ev.action != MotionEvent.ACTION_UP) return false
 
             val focus = activity.currentFocus

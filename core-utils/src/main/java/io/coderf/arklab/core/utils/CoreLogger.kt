@@ -14,27 +14,29 @@ object CoreLogger {
     var enabled: Boolean = true
 
     @JvmStatic
-    fun d(tag: String, message: String) {
+    fun d(tag: String?, message: String?) {
         if (enabled) {
-            android.util.Log.d(tag, message)
+            android.util.Log.d(tag.orEmpty(), message.orEmpty())
         }
     }
 
     @JvmStatic
-    fun e(tag: String, message: String, throwable: Throwable? = null) {
+    fun e(tag: String?, message: String?, throwable: Throwable? = null) {
         if (enabled) {
+            val safeTag = tag.orEmpty()
+            val safeMsg = message.orEmpty()
             if (throwable != null) {
-                android.util.Log.e(tag, message, throwable)
+                android.util.Log.e(safeTag, safeMsg, throwable)
             } else {
-                android.util.Log.e(tag, message)
+                android.util.Log.e(safeTag, safeMsg)
             }
         }
     }
 
     @JvmStatic
-    fun w(tag: String, message: String) {
+    fun w(tag: String?, message: String?) {
         if (enabled) {
-            android.util.Log.w(tag, message)
+            android.util.Log.w(tag.orEmpty(), message.orEmpty())
         }
     }
 }

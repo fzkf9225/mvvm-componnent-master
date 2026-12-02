@@ -24,8 +24,8 @@ object PageArguments {
 
     /** Activity：Intent.extras，无则空 Bundle。 */
     @JvmStatic
-    fun fromActivity(activity: Activity): PageArgumentsResolver = PageArgumentsResolver {
-        val extras: Bundle? = activity.intent?.extras
+    fun fromActivity(activity: Activity?): PageArgumentsResolver = PageArgumentsResolver {
+        val extras: Bundle? = activity?.intent?.extras
         extras ?: Bundle()
     }
 
@@ -37,13 +37,15 @@ object PageArguments {
 
     /** Fragment：getArguments()，无则空 Bundle。 */
     @JvmStatic
-    fun fromFragment(fragment: Fragment): PageArgumentsResolver = PageArgumentsResolver {
-        fragment.arguments ?: Bundle()
+    fun fromFragment(fragment: Fragment?): PageArgumentsResolver = PageArgumentsResolver {
+        fragment?.arguments ?: Bundle()
     }
 
     /** 固定参数（测试或预构造）。 */
     @JvmStatic
-    fun of(bundle: Bundle): PageArgumentsResolver = PageArgumentsResolver { Bundle(bundle) }
+    fun of(bundle: Bundle?): PageArgumentsResolver = PageArgumentsResolver {
+        if (bundle == null) Bundle() else Bundle(bundle)
+    }
 
     /** 合并多个来源：后者覆盖前者同名 key。 */
     @JvmStatic

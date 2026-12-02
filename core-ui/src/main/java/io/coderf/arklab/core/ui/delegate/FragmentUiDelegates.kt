@@ -27,6 +27,9 @@ class FragmentUiKit(
     /** UI 安全校验（弹窗前判断），默认按 Fragment 状态。 */
     var uiSafety: UiSafetyChecker = UiSafety.forFragment(fragment)
 ) {
+    init {
+        requireNotNull(fragment) { "FragmentUiKit fragment must not be null" }
+    }
     /** initData 是否应执行（转交 [initDataPolicy] 判断）。 */
     fun shouldRunInitData(savedInstanceState: Bundle?): Boolean =
         initDataPolicy.shouldRunInitData(savedInstanceState)
@@ -57,6 +60,10 @@ class ActivityUiKit(
     /** 系统栏 / 键盘 inset 策略集，默认 [SystemUiPolicies.DEFAULT]。 */
     var systemUi: SystemUiPolicies = SystemUiPolicies.DEFAULT
 ) {
+    init {
+        requireNotNull(activity) { "ActivityUiKit activity must not be null" }
+    }
+
     /** 懒创建的键盘委托，按 [hideKeyboardPolicy] 生效。 */
     val hideKeyboardDelegate: HideKeyboardOnTouchOutsideDelegate by lazy {
         HideKeyboardOnTouchOutsideDelegate(activity, hideKeyboardPolicy)

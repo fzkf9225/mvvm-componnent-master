@@ -80,7 +80,11 @@ sealed class AppError(
          * [java.net.SocketTimeoutException] 与 [java.net.SocketException] 都视为 [Timeout]。
          */
         @JvmStatic
-        fun from(throwable: Throwable): AppError {
+        fun from(throwable: Throwable?): AppError {
+            // Java 可能传入 null；无异常信息时归为 Unknown，保持返回值非空。
+            if (throwable == null) {
+                return Unknown(message = ErrorType.OTHER.msg, cause = null)
+            }
             return when (throwable) {
                 is AppErrorThrowable -> throwable.appError
                 is BaseException -> fromBaseException(throwable)

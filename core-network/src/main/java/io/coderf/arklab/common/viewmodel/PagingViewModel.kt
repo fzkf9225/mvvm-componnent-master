@@ -64,12 +64,22 @@ abstract class PagingViewModel<T : Any, Q : PagingQuery>(
      */
     var pagingQuery: Q
         get() {
-            if (_pagingQuery == null) {
-                _pagingQuery = createPagingQuery()
+            val cached = _pagingQuery
+            if (cached != null) return cached
+            // 对齐 NetworkFlowPagingViewModel：避免 !!；Java 子类若返回 null 则明确失败。
+            @Suppress("SENSELESS_COMPARISON")
+            val created = createPagingQuery()
+            if (created == null) {
+                error("createPagingQuery() must not return null")
             }
-            return _pagingQuery!!
+            _pagingQuery = created
+            return created
         }
         set(value) {
+            @Suppress("SENSELESS_COMPARISON")
+            if (value == null) {
+                throw IllegalArgumentException("pagingQuery must not be null")
+            }
             _pagingQuery = value
         }
 
@@ -77,6 +87,10 @@ abstract class PagingViewModel<T : Any, Q : PagingQuery>(
 
     @JvmOverloads
     fun updatePagingQuery(query: Q, refresh: Boolean = false) {
+        @Suppress("SENSELESS_COMPARISON")
+        if (query == null) {
+            throw IllegalArgumentException("paging query must not be null")
+        }
         pagingQuery = query
         if (refresh) {
             refreshData()

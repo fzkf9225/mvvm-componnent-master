@@ -30,6 +30,7 @@ class DialogLifecycleOwner(
     private val registry = LifecycleRegistry(this)
 
     init {
+        requireNotNull(dialog) { "DialogLifecycleOwner dialog must not be null" }
         registry.currentState = Lifecycle.State.INITIALIZED
         dialog.setOnShowListener { moveToResumed() }
         dialog.setOnDismissListener { moveToCreated() }

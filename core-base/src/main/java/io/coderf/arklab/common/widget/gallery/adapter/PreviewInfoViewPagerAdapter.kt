@@ -1,318 +1,282 @@
-package io.coderf.arklab.common.widget.gallery.adapter;
+package io.coderf.arklab.common.widget.gallery.adapter
 
-import android.content.Context;
-import android.graphics.Color;
-import android.graphics.drawable.Drawable;
-import android.os.Handler;
-import android.os.Looper;
-import android.text.TextUtils;
-import android.view.LayoutInflater;
-import android.view.ViewGroup;
-import android.widget.Toast;
-
-import androidx.annotation.NonNull;
-import androidx.databinding.DataBindingUtil;
-import androidx.databinding.ViewDataBinding;
-import androidx.recyclerview.widget.RecyclerView;
-
-import org.jetbrains.annotations.NotNull;
-
-import java.io.File;
-
-import io.coderf.arklab.common.R;
-import io.coderf.arklab.common.api.Config;
-import io.coderf.arklab.common.base.BaseRecyclerViewAdapter;
-import io.coderf.arklab.common.base.BaseViewHolder;
-import io.coderf.arklab.common.databinding.ItemPicShowBinding;
-import io.coderf.arklab.common.databinding.ItemPreviewVideoBinding;
-import io.coderf.arklab.common.utils.common.LivePhotoInfo;
-import io.coderf.arklab.common.utils.download.DownLoadImageService;
-import io.coderf.arklab.common.utils.download.ImageDownLoadCallBack;
-import io.coderf.arklab.common.widget.gallery.PreviewInfoMetaBinder;
-import io.coderf.arklab.common.widget.gallery.PreviewInfoPhotoDialog;
-import io.coderf.arklab.common.widget.gallery.PreviewMediaBinder;
-import io.coderf.arklab.common.widget.gallery.PreviewItemActionBinder;
-import io.coderf.arklab.common.widget.gallery.bean.PreviewInfoBean;
-import io.coderf.arklab.common.widget.video.ArkVideoPlayerView;
-import io.coderf.arklab.core.utils.CoreExecutors;
+import android.graphics.Color
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import android.widget.Toast
+import androidx.databinding.DataBindingUtil
+import androidx.databinding.ViewDataBinding
+import androidx.recyclerview.widget.RecyclerView
+import io.coderf.arklab.common.R
+import io.coderf.arklab.common.api.Config
+import io.coderf.arklab.common.base.BaseRecyclerViewAdapter
+import io.coderf.arklab.common.base.BaseViewHolder
+import io.coderf.arklab.common.databinding.ItemPicShowBinding
+import io.coderf.arklab.common.databinding.ItemPreviewVideoBinding
+import io.coderf.arklab.common.utils.common.LivePhotoInfo
+import io.coderf.arklab.common.utils.download.GalleryMediaSaver
+import io.coderf.arklab.common.widget.dialog.ImageSaveDialog
+import io.coderf.arklab.common.widget.gallery.PreviewInfoMetaBinder
+import io.coderf.arklab.common.widget.gallery.PreviewInfoPhotoDialog
+import io.coderf.arklab.common.widget.gallery.PreviewItemActionBinder
+import io.coderf.arklab.common.widget.gallery.PreviewMediaBinder
+import io.coderf.arklab.common.widget.gallery.bean.PreviewInfoBean
+import io.coderf.arklab.common.widget.video.ArkVideoPlayerView
+import kotlin.math.max
 
 /**
  * 信息大图预览 ViewPager 适配器。
- * <p>
- * 与 {@link PreviewViewPagerAdapter} 对称：图片/实况与视频分 layout；
+ *
+ * 与 [PreviewViewPagerAdapter] 对称：图片/实况与视频分 layout；
  * 预览中实况仅胶囊播放，视频页内播且左上角关闭。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2026/9/11
- * @updated 2026/11/25 视频页内播 + 实况预览手势拆分
+ * @updated 2026/12/2 Kotlin + GalleryMediaSaver
  */
-public class PreviewInfoViewPagerAdapter extends BaseRecyclerViewAdapter<PreviewInfoBean, ViewDataBinding> {
+class PreviewInfoViewPagerAdapter(
+    private val previewInfoPhotoDialog: PreviewInfoPhotoDialog,
+) : BaseRecyclerViewAdapter<PreviewInfoBean, ViewDataBinding>() {
 
-    private final PreviewInfoPhotoDialog previewInfoPhotoDialog;
-    private final Handler handler = new Handler(Looper.getMainLooper());
+    private var currentPage = 0
+    private var recyclerView: RecyclerView? = null
 
-    private int currentPage = 0;
-    private RecyclerView recyclerView;
-
-    public PreviewInfoViewPagerAdapter(PreviewInfoPhotoDialog previewInfoPhotoDialog) {
-        this.previewInfoPhotoDialog = previewInfoPhotoDialog;
+    fun setCurrentPage(currentPage: Int) {
+        this.currentPage = max(0, currentPage)
     }
 
-    public void setCurrentPage(int currentPage) {
-        this.currentPage = Math.max(0, currentPage);
-    }
-
-    public void onPreviewPageSelected(int position) {
-        int old = currentPage;
-        currentPage = position;
+    fun onPreviewPageSelected(position: Int) {
+        val old = currentPage
+        currentPage = position
         if (recyclerView == null) {
-            return;
+            return
         }
-        if (old >= 0 && old < getItemCount() && old != position) {
-            pausePlayerAt(old);
+        if (old in 0 until itemCount && old != position) {
+            pausePlayerAt(old)
         }
-        if (position >= 0 && position < getItemCount()) {
-            startPlayerAt(position);
+        if (position in 0 until itemCount) {
+            startPlayerAt(position)
         }
     }
 
-    public void releaseAllPlayers() {
+    fun releaseAllPlayers() {
         if (recyclerView != null) {
-            for (int i = 0; i < getItemCount(); i++) {
-                releasePlayerAt(i);
+            for (i in 0 until itemCount) {
+                releasePlayerAt(i)
             }
         }
-        PreviewMediaBinder.releaseAllGsyVideos();
+        PreviewMediaBinder.releaseAllGsyVideos()
     }
 
-    @Override
-    public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
-        super.onAttachedToRecyclerView(recyclerView);
-        this.recyclerView = recyclerView;
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        this.recyclerView = recyclerView
     }
 
-    @Override
-    public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {
-        super.onDetachedFromRecyclerView(recyclerView);
-        this.recyclerView = null;
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        super.onDetachedFromRecyclerView(recyclerView)
+        this.recyclerView = null
     }
 
-    @Override
-    public int getItemViewType(int position) {
+    override fun getItemViewType(position: Int): Int {
         if (hasHeaderView() && position == 0) {
-            return TYPE_HEAD;
+            return TYPE_HEAD
         }
-        int dataPos = hasHeaderView() ? position - 1 : position;
-        if (dataPos < 0 || dataPos >= mList.size()) {
-            return PreviewMediaBinder.VIEW_TYPE_IMAGE;
+        val dataPos = if (hasHeaderView()) position - 1 else position
+        if (dataPos < 0 || dataPos >= mList.size) {
+            return PreviewMediaBinder.VIEW_TYPE_IMAGE
         }
-        PreviewInfoBean item = mList.get(dataPos);
-        Context ctx = recyclerView != null ? recyclerView.getContext() : previewInfoPhotoDialog.getContext();
-        if (PreviewMediaBinder.isVideo(ctx, item.getFileType(), item.getPath())) {
-            return PreviewMediaBinder.VIEW_TYPE_VIDEO;
+        val item = mList[dataPos]
+        val ctx = recyclerView?.context ?: previewInfoPhotoDialog.context
+        return if (PreviewMediaBinder.isVideo(ctx, item.fileType, item.path)) {
+            PreviewMediaBinder.VIEW_TYPE_VIDEO
+        } else {
+            PreviewMediaBinder.VIEW_TYPE_IMAGE
         }
-        return PreviewMediaBinder.VIEW_TYPE_IMAGE;
     }
 
-    @Override
-    protected int getLayoutId() {
-        return R.layout.item_pic_show;
-    }
+    override fun getLayoutId(): Int = R.layout.item_pic_show
 
-    @NotNull
-    @Override
-    public BaseViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+    override fun onCreateViewHolder(
+        parent: ViewGroup,
+        viewType: Int
+    ): BaseViewHolder<ViewDataBinding> {
         if (viewType == TYPE_HEAD) {
-            return super.onCreateViewHolder(parent, viewType);
+            @Suppress("UNCHECKED_CAST")
+            return super.onCreateViewHolder(parent, viewType) as BaseViewHolder<ViewDataBinding>
         }
-        LayoutInflater inflater = LayoutInflater.from(parent.getContext());
-        if (viewType == PreviewMediaBinder.VIEW_TYPE_VIDEO) {
-            ItemPreviewVideoBinding binding = DataBindingUtil.inflate(
-                    inflater, R.layout.item_preview_video, parent, false);
-            return new VideoViewHolder(binding, this);
-        }
-        ItemPicShowBinding binding = DataBindingUtil.inflate(
-                inflater, R.layout.item_pic_show, parent, false);
-        return new ImageViewHolder(binding, this);
-    }
-
-    @Override
-    protected BaseViewHolder<ViewDataBinding> createViewHold(ViewDataBinding binding) {
-        return new BaseViewHolder<>(binding, this);
-    }
-
-    @Override
-    public void onBindHolder(BaseViewHolder<ViewDataBinding> holder, int pos) {
-        PreviewInfoBean item = mList.get(pos);
-        if (holder instanceof VideoViewHolder videoHolder) {
-            bindVideo(videoHolder, item, pos);
-        } else if (holder instanceof ImageViewHolder imageHolder) {
-            bindImage(imageHolder, item, pos);
+        val inflater = LayoutInflater.from(parent.context)
+        return if (viewType == PreviewMediaBinder.VIEW_TYPE_VIDEO) {
+            val binding = DataBindingUtil.inflate<ItemPreviewVideoBinding>(
+                inflater,
+                R.layout.item_preview_video,
+                parent,
+                false,
+            )
+            VideoViewHolder(binding, this)
+        } else {
+            val binding = DataBindingUtil.inflate<ItemPicShowBinding>(
+                inflater,
+                R.layout.item_pic_show,
+                parent,
+                false,
+            )
+            ImageViewHolder(binding, this)
         }
     }
 
-    private void bindImage(ImageViewHolder holder, PreviewInfoBean item, int pos) {
-        ItemPicShowBinding binding = holder.imageBinding;
-        binding.clPic.setBackgroundColor(Color.TRANSPARENT);
-        Drawable placeholder = previewInfoPhotoDialog.getPlaceholderImage() == null
-                ? Config.getInstance().getDefaultPlaceholderDrawable(holder.itemView.getContext())
-                : previewInfoPhotoDialog.getPlaceholderImage();
-        Drawable error = previewInfoPhotoDialog.getErrorImage() == null
-                ? Config.getInstance().getDefaultErrorImageDrawable(holder.itemView.getContext())
-                : previewInfoPhotoDialog.getErrorImage();
+    override fun createViewHold(binding: ViewDataBinding): BaseViewHolder<ViewDataBinding> {
+        return BaseViewHolder(binding, this)
+    }
+
+    override fun onBindHolder(holder: BaseViewHolder<ViewDataBinding>, pos: Int) {
+        val item = mList[pos]
+        when (holder) {
+            is VideoViewHolder -> bindVideo(holder, item, pos)
+            is ImageViewHolder -> bindImage(holder, item, pos)
+        }
+    }
+
+    private fun bindImage(holder: ImageViewHolder, item: PreviewInfoBean, pos: Int) {
+        val binding = holder.imageBinding
+        binding.clPic.setBackgroundColor(Color.TRANSPARENT)
+        val placeholder = previewInfoPhotoDialog.placeholderImage
+            ?: Config.getInstance().getDefaultPlaceholderDrawable(holder.itemView.context)
+        val error = previewInfoPhotoDialog.errorImage
+            ?: Config.getInstance().getDefaultErrorImageDrawable(holder.itemView.context)
 
         PreviewMediaBinder.bindImageOrLive(
-                binding.livePhoto,
-                item.getPath(),
-                LivePhotoInfo.from(item),
-                placeholder,
-                error,
-                previewInfoPhotoDialog.getEffectiveZoomConfig(),
-                previewInfoPhotoDialog.isCanSaveImage(),
-                previewInfoPhotoDialog.getEffectiveImageSaveDialogConfig(),
-                () -> {
-                    int adapterPos = holder.getAbsoluteAdapterPosition();
-                    if (adapterPos < 0 || adapterPos >= mList.size()) {
-                        return;
-                    }
-                    PreviewInfoBean current = mList.get(adapterPos);
-                    downloadImage(holder.itemView.getContext(), current.getPath(), current.getFileType());
-                },
-                (v, x, y) -> previewInfoPhotoDialog.dismiss());
-        PreviewInfoMetaBinder.bind(holder.itemView, previewInfoPhotoDialog, item, pos);
-        PreviewItemActionBinder.bind(holder.itemView, previewInfoPhotoDialog, pos);
+            binding.livePhoto,
+            item.path,
+            LivePhotoInfo.from(item),
+            placeholder,
+            error,
+            previewInfoPhotoDialog.effectiveZoomConfig,
+            previewInfoPhotoDialog.isCanSaveImage,
+            previewInfoPhotoDialog.effectiveImageSaveDialogConfig,
+            {
+                val adapterPos = holder.absoluteAdapterPosition
+                if (adapterPos < 0 || adapterPos >= mList.size) {
+                    return@bindImageOrLive
+                }
+                val current = mList[adapterPos]
+                saveMedia(holder.itemView.context, current.path, current.fileType)
+            },
+            { _, _, _ -> previewInfoPhotoDialog.dismiss() },
+        )
+        PreviewInfoMetaBinder.bind(holder.itemView, previewInfoPhotoDialog, item, pos)
+        PreviewItemActionBinder.bind(holder.itemView, previewInfoPhotoDialog, pos)
     }
 
-    private void bindVideo(VideoViewHolder holder, PreviewInfoBean item, int pos) {
-        ItemPreviewVideoBinding binding = holder.videoBinding;
-        binding.clPreviewVideo.setBackgroundColor(Color.BLACK);
-        boolean autoPlay = pos == currentPage && previewInfoPhotoDialog.isVideoAutoPlayEnabled();
+    private fun bindVideo(holder: VideoViewHolder, item: PreviewInfoBean, pos: Int) {
+        val binding = holder.videoBinding
+        binding.clPreviewVideo.setBackgroundColor(Color.BLACK)
+        val autoPlay = pos == currentPage && previewInfoPhotoDialog.isVideoAutoPlayEnabled
         PreviewMediaBinder.bindVideoPlayer(
-                binding.previewVideoPlayer,
-                item.getPath(),
-                item.getFileName(),
-                autoPlay);
+            binding.previewVideoPlayer,
+            item.path,
+            item.fileName,
+            autoPlay,
+        )
         PreviewMediaBinder.bindVideoCloseButton(
-                binding.btnPreviewVideoClose,
-                previewInfoPhotoDialog::dismiss);
-        PreviewInfoMetaBinder.bind(holder.itemView, previewInfoPhotoDialog, item, pos);
-        PreviewItemActionBinder.bind(holder.itemView, previewInfoPhotoDialog, pos);
+            binding.btnPreviewVideoClose,
+        ) { previewInfoPhotoDialog.dismiss() }
+        PreviewInfoMetaBinder.bind(holder.itemView, previewInfoPhotoDialog, item, pos)
+        PreviewItemActionBinder.bind(holder.itemView, previewInfoPhotoDialog, pos)
     }
 
-    @Override
-    public void onViewRecycled(@NonNull BaseViewHolder<ViewDataBinding> holder) {
-        if (holder instanceof ImageViewHolder imageHolder) {
-            imageHolder.imageBinding.livePhoto.release();
-        } else if (holder instanceof VideoViewHolder videoHolder) {
-            PreviewMediaBinder.releaseVideoPlayer(videoHolder.videoBinding.previewVideoPlayer);
+    override fun onViewRecycled(holder: BaseViewHolder<ViewDataBinding>) {
+        when (holder) {
+            is ImageViewHolder -> holder.imageBinding.livePhoto.release()
+            is VideoViewHolder ->
+                PreviewMediaBinder.releaseVideoPlayer(holder.videoBinding.previewVideoPlayer)
         }
-        super.onViewRecycled(holder);
+        super.onViewRecycled(holder)
     }
 
-    private void pausePlayerAt(int position) {
-        if (recyclerView == null) {
-            return;
-        }
-        RecyclerView.ViewHolder vh = recyclerView.findViewHolderForAdapterPosition(position);
-        if (vh instanceof VideoViewHolder videoHolder) {
-            PreviewMediaBinder.pauseVideoPlayer(videoHolder.videoBinding.previewVideoPlayer);
-        } else if (vh instanceof ImageViewHolder imageHolder) {
-            imageHolder.imageBinding.livePhoto.stopMotion();
+    private fun pausePlayerAt(position: Int) {
+        val rv = recyclerView ?: return
+        when (val vh = rv.findViewHolderForAdapterPosition(position)) {
+            is VideoViewHolder ->
+                PreviewMediaBinder.pauseVideoPlayer(vh.videoBinding.previewVideoPlayer)
+
+            is ImageViewHolder -> vh.imageBinding.livePhoto.stopMotion()
         }
     }
 
-    private void startPlayerAt(int position) {
-        if (recyclerView == null || !previewInfoPhotoDialog.isVideoAutoPlayEnabled()) {
-            return;
+    private fun startPlayerAt(position: Int) {
+        val rv = recyclerView ?: return
+        if (!previewInfoPhotoDialog.isVideoAutoPlayEnabled) {
+            return
         }
-        RecyclerView.ViewHolder vh = recyclerView.findViewHolderForAdapterPosition(position);
-        if (vh instanceof VideoViewHolder videoHolder) {
-            ArkVideoPlayerView player = videoHolder.videoBinding.previewVideoPlayer;
-            try {
-                player.startPlayLogic();
-            } catch (Exception ignore) {
-            }
-        }
-    }
-
-    private void releasePlayerAt(int position) {
-        if (recyclerView == null) {
-            return;
-        }
-        RecyclerView.ViewHolder vh = recyclerView.findViewHolderForAdapterPosition(position);
-        if (vh instanceof VideoViewHolder videoHolder) {
-            PreviewMediaBinder.releaseVideoPlayer(videoHolder.videoBinding.previewVideoPlayer);
-        } else if (vh instanceof ImageViewHolder imageHolder) {
-            imageHolder.imageBinding.livePhoto.release();
+        val vh = rv.findViewHolderForAdapterPosition(position) as? VideoViewHolder ?: return
+        val player: ArkVideoPlayerView = vh.videoBinding.previewVideoPlayer
+        try {
+            player.startPlayLogic()
+        } catch (_: Exception) {
         }
     }
 
-    private static class ImageViewHolder extends BaseViewHolder<ViewDataBinding> {
-        final ItemPicShowBinding imageBinding;
+    private fun releasePlayerAt(position: Int) {
+        val rv = recyclerView ?: return
+        when (val vh = rv.findViewHolderForAdapterPosition(position)) {
+            is VideoViewHolder ->
+                PreviewMediaBinder.releaseVideoPlayer(vh.videoBinding.previewVideoPlayer)
 
-        ImageViewHolder(@NotNull ItemPicShowBinding binding, PreviewInfoViewPagerAdapter adapter) {
-            super(binding, adapter);
-            this.imageBinding = binding;
+            is ImageViewHolder -> vh.imageBinding.livePhoto.release()
         }
     }
 
-    private static class VideoViewHolder extends BaseViewHolder<ViewDataBinding> {
-        final ItemPreviewVideoBinding videoBinding;
+    private class ImageViewHolder(
+        val imageBinding: ItemPicShowBinding,
+        adapter: PreviewInfoViewPagerAdapter,
+    ) : BaseViewHolder<ViewDataBinding>(imageBinding, adapter)
 
-        VideoViewHolder(@NotNull ItemPreviewVideoBinding binding, PreviewInfoViewPagerAdapter adapter) {
-            super(binding, adapter);
-            this.videoBinding = binding;
-        }
-    }
+    private class VideoViewHolder(
+        val videoBinding: ItemPreviewVideoBinding,
+        adapter: PreviewInfoViewPagerAdapter,
+    ) : BaseViewHolder<ViewDataBinding>(videoBinding, adapter)
 
     /**
      * 右下角下载 / 外部触发。
      *
-     * @param position    当前页下标
-     * @param showConfirm true 先弹 ImageSaveDialog；false 直接下载（默认）
+     * @param position 当前页下标
+     * @param showConfirm true 先弹 ImageSaveDialog；false 直接保存
      */
-    public void saveCurrentItem(int position, boolean showConfirm) {
-        if (position < 0 || position >= mList.size()) {
-            return;
+    @JvmOverloads
+    fun saveCurrentItem(position: Int, showConfirm: Boolean = true) {
+        if (position < 0 || position >= mList.size) {
+            return
         }
-        if (recyclerView == null) {
-            return;
-        }
-        Context ctx = recyclerView.getContext();
-        PreviewInfoBean item = mList.get(position);
+        val ctx = recyclerView?.context ?: return
+        val item = mList[position]
         if (showConfirm) {
-            new io.coderf.arklab.common.widget.dialog.ImageSaveDialog(ctx)
-                    .setConfig(previewInfoPhotoDialog.getEffectiveImageSaveDialogConfig())
-                    .setOnImageSaveListener(dialog -> {
-                        dialog.dismiss();
-                        downloadImage(ctx, item.getPath(), item.getFileType());
-                    })
-                    .build()
-                    .show();
+            ImageSaveDialog(ctx)
+                .setConfig(previewInfoPhotoDialog.effectiveImageSaveDialogConfig)
+                .setOnImageSaveListener { dialog ->
+                    dialog.dismiss()
+                    saveMedia(ctx, item.path, item.fileType)
+                }
+                .build()
+                .show()
         } else {
-            downloadImage(ctx, item.getPath(), item.getFileType());
+            saveMedia(ctx, item.path, item.fileType)
         }
     }
 
-    /** 兼容：默认按确认弹窗逻辑（一般给外部旧调用） */
-    public void saveCurrentItem(int position) {
-        saveCurrentItem(position, true);
-    }
-
-    private void downloadImage(Context context, String path, String fileType) {
-        CoreExecutors.bounded().execute(new DownLoadImageService(context, path,
-                TextUtils.isEmpty(fileType) ? "image" : fileType, new ImageDownLoadCallBack() {
-            @Override
-            public void onDownLoadSuccess(File file) {
-                handler.post(() -> Toast.makeText(context, "文件已保存至" + file.getAbsolutePath(), Toast.LENGTH_SHORT).show());
-            }
-
-            @Override
-            public void onDownLoadFailed(String errorMsg) {
-                handler.post(() -> Toast.makeText(context, TextUtils.isEmpty(errorMsg) ? "保存失败" : errorMsg, Toast.LENGTH_SHORT).show());
-            }
-        }));
+    private fun saveMedia(context: android.content.Context, path: String?, fileType: String?) {
+        GalleryMediaSaver.saveAsync(
+            context = context,
+            source = path,
+            fileType = fileType,
+            onSuccess = { file ->
+                Toast.makeText(context, "文件已保存至${file.absolutePath}", Toast.LENGTH_SHORT).show()
+            },
+            onFailed = { errorMsg ->
+                Toast.makeText(context, errorMsg.ifBlank { "保存失败" }, Toast.LENGTH_SHORT,).show()
+            },
+        )
     }
 }

@@ -163,10 +163,11 @@ class GpxFileLogger : IFileLogger {
     }
 
     override fun close() {
-        if (writer != null) {
+        val w = writer
+        if (w != null) {
             writeFooter()
-            writer!!.flush()
-            writer!!.close()
+            w.flush()
+            w.close()
             writer = null
             isWriterReady = false
             LogUtil.loggerI(TAG, "Closed GPX file: $currentFilePath")

@@ -55,7 +55,8 @@ fun View.visibleOrInvisible(visible: Boolean) {
  * @param intervalMs 最小间隔，默认 600ms
  * @param onClick    真正触发的点击回调
  */
-fun View.setOnSingleClickListener(intervalMs: Long = 600L, onClick: (View) -> Unit) {
+fun View.setOnSingleClickListener(intervalMs: Long = 600L, onClick: ((View) -> Unit)?) {
+    requireNotNull(onClick) { "setOnSingleClickListener onClick must not be null" }
     var lastClickTime = 0L
     setOnClickListener { v ->
         val now = System.currentTimeMillis()

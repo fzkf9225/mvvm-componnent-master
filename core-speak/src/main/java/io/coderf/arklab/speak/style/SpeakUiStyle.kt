@@ -71,6 +71,7 @@ data class SpeakUiStyle(
         @JvmStatic
         @JvmOverloads
         fun defaults(context: Context, customize: (Builder.() -> Unit)? = null): SpeakUiStyle {
+            requireNotNull(context) { "SpeakUiStyle.defaults context must not be null" }
             val builder = Builder(context)
             customize?.invoke(builder)
             return builder.build()
@@ -78,6 +79,9 @@ data class SpeakUiStyle(
     }
 
     class Builder(private val context: Context) {
+        init {
+            requireNotNull(context) { "SpeakUiStyle.Builder context must not be null" }
+        }
         @ColorInt var waveformColor: Int = DEFAULT_ACCENT
         @ColorInt var accentColor: Int = DEFAULT_ACCENT
         @ColorInt var hintTextColor: Int = DEFAULT_HINT
@@ -126,16 +130,17 @@ data class SpeakUiStyle(
             editArcHeightPx = editArcHeightPx,
             editEnabled = editEnabled,
             showEditArc = showEditArc,
-            hintRecording = hintRecording,
-            hintEdit = hintEdit,
-            hintSend = hintSend,
-            hintCancel = hintCancel,
-            actionEdit = actionEdit,
-            actionSend = actionSend,
-            actionCancel = actionCancel,
-            tooShort = tooShort,
-            saveFailed = saveFailed,
-            startFailed = startFailed
+            // 文案可缺省：Java 写入 null 时回落空串，避免 Toast NPE。
+            hintRecording = hintRecording.orEmpty(),
+            hintEdit = hintEdit.orEmpty(),
+            hintSend = hintSend.orEmpty(),
+            hintCancel = hintCancel.orEmpty(),
+            actionEdit = actionEdit.orEmpty(),
+            actionSend = actionSend.orEmpty(),
+            actionCancel = actionCancel.orEmpty(),
+            tooShort = tooShort.orEmpty(),
+            saveFailed = saveFailed.orEmpty(),
+            startFailed = startFailed.orEmpty()
         )
     }
 }

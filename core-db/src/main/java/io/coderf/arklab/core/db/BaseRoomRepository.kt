@@ -52,9 +52,12 @@ open class BaseRoomRepository : RoomRepository {
         payload: Any? = null,
         block: suspend () -> R
     ): Flow<RequestResult<R>> {
+        // Java 可能传入 null options；静默默认与 RoomRepository 接口默认值一致。
+        @Suppress("SENSELESS_COMPARISON")
+        val opts = if (options == null) RoomRequestOptions.silent() else options
         val sessionHolder = arrayOfNulls<RoomLog.Session>(1)
         return flow {
-            val timeoutSec = options.timeoutSeconds
+            val timeoutSec = opts.timeoutSeconds
             val raw = if (timeoutSec > 0) {
                 withTimeout(timeoutSec.seconds) { block() }
             } else {
@@ -62,7 +65,7 @@ open class BaseRoomRepository : RoomRepository {
             }
             @Suppress("UNCHECKED_CAST")
             val data = raw as R
-            if (options.isThrowOnEmptyList && data is List<*> && data.isEmpty()) {
+            if (opts.isThrowOnEmptyList && data is List<*> && data.isEmpty()) {
                 throw BaseException(BaseException.ErrorType.NOT_FOUND)
             }
             sessionHolder[0]?.success(data)
@@ -74,7 +77,7 @@ open class BaseRoomRepository : RoomRepository {
                     this@BaseRoomRepository.javaClass.simpleName,
                     operation,
                     tableName,
-                    options,
+                    opts,
                     payload
                 )
             }

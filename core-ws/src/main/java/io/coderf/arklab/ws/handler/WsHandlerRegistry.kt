@@ -27,6 +27,8 @@ class WsHandlerRegistry {
 
     /** 注册处理器；重复注册同一实例会被忽略 */
     fun register(handler: WsMessageHandler) {
+        @Suppress("SENSELESS_COMPARISON")
+        if (handler == null) return
         if (!handlers.contains(handler)) {
             handlers.add(handler)
         }
@@ -34,6 +36,8 @@ class WsHandlerRegistry {
 
     /** 取消注册 */
     fun unregister(handler: WsMessageHandler) {
+        @Suppress("SENSELESS_COMPARISON")
+        if (handler == null) return
         handlers.remove(handler)
     }
 
@@ -54,22 +58,23 @@ class WsHandlerRegistry {
      * @param payload 文本载荷
      * @return 实际命中并调用的 handler 数量
      */
-    fun dispatch(key: String, payload: String): Int {
-        if (key.isBlank()) {
+    fun dispatch(key: String?, payload: String?): Int {
+        if (key.isNullOrBlank()) {
             return 0
         }
+        val safePayload = payload.orEmpty()
         var hit = 0
         for (handler in handlers) {
             val keys = runCatching { handler.supportedKeys() }.getOrElse {
                 WsLog.logger(TAG, "读取 supportedKeys 失败: ${it.message}")
                 emptySet()
-            }
+            }.orEmpty()
             if (!keys.contains(key)) {
                 continue
             }
             hit++
             runCatching {
-                handler.onMessage(key, payload)
+                handler.onMessage(key, safePayload)
             }.onFailure {
                 WsLog.logger(TAG, "handler 处理失败 key=$key: ${it.message}")
             }

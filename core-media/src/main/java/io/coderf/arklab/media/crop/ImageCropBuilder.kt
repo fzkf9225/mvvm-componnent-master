@@ -22,7 +22,8 @@ import kotlin.math.min
 class ImageCropBuilder(context: Context) {
 
     private val mContext: Context =
-        context.applicationContext ?: context
+        requireNotNull(context) { "ImageCropBuilder context must not be null" }
+            .let { it.applicationContext ?: it }
 
     private var sourceUri: Uri? = null
     private var sourceFile: File? = null

@@ -63,18 +63,21 @@ fun String?.toDoubleOrDefault(default: Double = 0.0): Double {
  * 例：`"13812345678".mask(3, 4)` → `"138****5678"`
  * 长度不足时原样返回。
  */
-fun String.mask(prefix: Int = 3, suffix: Int = 4, mask: Char = '*'): String {
-    if (length <= prefix + suffix) return this
-    val middle = mask.toString().repeat(length - prefix - suffix)
-    return take(prefix) + middle + takeLast(suffix)
+fun String?.mask(prefix: Int = 3, suffix: Int = 4, mask: Char = '*'): String {
+    // 空串/null 按空处理，避免 Java 传 null 崩在 receiver。
+    val src = this ?: return ""
+    if (src.length <= prefix + suffix) return src
+    val middle = mask.toString().repeat(src.length - prefix - suffix)
+    return src.take(prefix) + middle + src.takeLast(suffix)
 }
 
 /**
  * 按最大长度截断，超出部分追加 [ellipsis]（默认 `"..."`）。
  */
-fun String.ellipsis(maxLength: Int, ellipsis: String = "..."): String {
+fun String?.ellipsis(maxLength: Int, ellipsis: String = "..."): String {
+    val src = this ?: return ""
     if (maxLength <= 0) return ""
-    if (length <= maxLength) return this
-    if (maxLength <= ellipsis.length) return take(maxLength)
-    return take(maxLength - ellipsis.length) + ellipsis
+    if (src.length <= maxLength) return src
+    if (maxLength <= ellipsis.length) return src.take(maxLength)
+    return src.take(maxLength - ellipsis.length) + ellipsis
 }

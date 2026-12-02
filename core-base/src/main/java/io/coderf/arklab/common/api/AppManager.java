@@ -1271,43 +1271,4 @@ public class AppManager {
         }
     }
 
-    /**
-     * 增强的卸载方法（带回调）
-     */
-    @SuppressLint("QueryPermissionsNeeded")
-    public boolean uninstallAppForResult(Activity activity, String packageName, int requestCode) {
-        if (activity == null || TextUtils.isEmpty(packageName)) {
-            return false;
-        }
-
-        // 首先检查应用是否安装
-        if (!isAppInstalled(activity, packageName)) {
-            LogUtil.logger(TAG, "应用未安装: " + packageName);
-            return false;
-        }
-
-        try {
-            // 优先使用DELETE action
-            Uri packageUri = Uri.parse("package:" + packageName);
-            Intent uninstallIntent = new Intent(Intent.ACTION_DELETE, packageUri);
-
-            // 添加额外flags
-            uninstallIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-
-            activity.startActivityForResult(uninstallIntent, requestCode);
-            LogUtil.i(TAG, "成功调起卸载界面(带回调): " + packageName);
-            return true;
-
-        } catch (SecurityException e) {
-            LogUtil.e(TAG, "权限不足(带回调): " + e.getMessage());
-            return uninstallApp(activity, packageName);
-        } catch (android.content.ActivityNotFoundException e) {
-            LogUtil.e(TAG, "没有找到卸载应用(带回调): " + e.getMessage());
-            return uninstallApp(activity, packageName);
-        } catch (Exception e) {
-            LogUtil.e(TAG, "卸载异常(带回调): " + e.getMessage());
-            return uninstallApp(activity, packageName);
-        }
-    }
-
 }

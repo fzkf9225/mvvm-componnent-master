@@ -182,8 +182,9 @@ class MonthPageAdapter(
                 .selectionProvider { position -> dayAdapter.isSelectedPosition(position) }
             appearance.itemGapColorUnselected?.let { builder.unselectedGapColor(it) }
             appearance.itemGapColorSelected?.let { builder.selectedGapColor(it) }
-            itemDecoration = builder.build()
-            recyclerView.addItemDecoration(itemDecoration!!)
+            val decoration = builder.build()
+            itemDecoration = decoration
+            recyclerView.addItemDecoration(decoration)
             invalidateDecorations()
         }
 

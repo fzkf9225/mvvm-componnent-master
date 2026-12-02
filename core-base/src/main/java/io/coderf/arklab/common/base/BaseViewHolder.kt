@@ -23,9 +23,8 @@ open class BaseViewHolder<VB : ViewBinding>(itemView: View) : RecyclerView.ViewH
     private var bindingOrNull: VB? = null
 
     var binding: VB
-        get() {
-            @Suppress("UNCHECKED_CAST")
-            return bindingOrNull as VB
+        get() = requireNotNull(bindingOrNull) {
+            "ViewBinding unavailable: Header ViewHolder created with raw View has no binding"
         }
         private set(value) {
             bindingOrNull = value

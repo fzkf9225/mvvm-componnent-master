@@ -294,12 +294,12 @@ class ValueDisplayView @JvmOverloads constructor(
     /**
      * 设置标签文本
      */
-    fun setLabel(text: CharSequence) {
-        labelTextView.text = text
+    fun setLabel(text: CharSequence?) {
+        labelTextView.text = text?.toString().orEmpty()
     }
 
-    fun setLabel(text: String) {
-        labelTextView.text = text
+    fun setLabel(text: String?) {
+        labelTextView.text = text.orEmpty()
     }
 
     /**
@@ -330,12 +330,12 @@ class ValueDisplayView @JvmOverloads constructor(
     /**
      * 设置数值文本
      */
-    fun setValue(text: CharSequence) {
-        valueTextView.text = text
+    fun setValue(text: CharSequence?) {
+        valueTextView.text = text?.toString().orEmpty()
     }
 
-    fun setValue(text: String) {
-        valueTextView.text = text
+    fun setValue(text: String?) {
+        valueTextView.text = text.orEmpty()
     }
 
     fun setValue(value: Int) {

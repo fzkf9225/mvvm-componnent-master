@@ -27,6 +27,7 @@ class ImageCropHelper private constructor(
     fun getImageCropBuilder(): ImageCropBuilder = imageCropBuilder
 
     fun start(context: Context) {
+        requireNotNull(context) { "ImageCropHelper.start context must not be null" }
         listenerRef = WeakReference(imageCropBuilder.getOnImageCropListener())
         val intent = Intent(context, ImageCropActivity::class.java)
         val sourceUri = imageCropBuilder.getSourceUri()

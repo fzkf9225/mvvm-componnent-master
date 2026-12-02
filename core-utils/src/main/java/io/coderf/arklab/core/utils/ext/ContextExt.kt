@@ -15,8 +15,10 @@ import androidx.annotation.StringRes
  * @since 1.0
  * @updated 2026/9/1 22:51
  */
-fun Context.showToast(message: String, duration: Int = Toast.LENGTH_SHORT) {
-    Toast.makeText(this, message, duration).show()
+fun Context?.showToast(message: String?, duration: Int = Toast.LENGTH_SHORT) {
+    // Toast 可缺省：无 Context / 空文案时直接跳过，不崩溃。
+    val ctx = this ?: return
+    Toast.makeText(ctx, message.orEmpty(), duration).show()
 }
 
 /**
@@ -25,8 +27,9 @@ fun Context.showToast(message: String, duration: Int = Toast.LENGTH_SHORT) {
  * @param resId    字符串资源 ID
  * @param duration 显示时长，默认 [Toast.LENGTH_SHORT]
  */
-fun Context.showToast(@StringRes resId: Int, duration: Int = Toast.LENGTH_SHORT) {
-    Toast.makeText(this, resId, duration).show()
+fun Context?.showToast(@StringRes resId: Int, duration: Int = Toast.LENGTH_SHORT) {
+    val ctx = this ?: return
+    Toast.makeText(ctx, resId, duration).show()
 }
 
 /**
@@ -36,5 +39,7 @@ fun Context.showToast(@StringRes resId: Int, duration: Int = Toast.LENGTH_SHORT)
  * @return 文件全文；调用方需自行处理 IO 异常场景（本方法在 open 失败时会抛出）
  */
 fun Context.readAssetsFile(fileName: String): String {
+    requireNotNull(this) { "readAssetsFile Context must not be null" }
+    require(fileName.isNotBlank()) { "readAssetsFile fileName must not be blank" }
     return assets.open(fileName).bufferedReader().use { it.readText() }
 }

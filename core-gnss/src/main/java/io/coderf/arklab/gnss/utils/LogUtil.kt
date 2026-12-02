@@ -13,7 +13,7 @@ import io.coderf.arklab.log.LogChannel
  */
 object LogUtil {
 
-    private val LOG: LogChannel = ArkLog.gps()
+    private val LOG: LogChannel = ArkLog.gnss()
 
     @JvmStatic
     fun init() {

@@ -98,12 +98,18 @@ class MqttConnection @JvmOverloads constructor(
      * **注意**：本方法同步阻塞，请勿在主线程直接调用；可用 [MqttClient.connect]。
      */
     fun connect(config: MqttConfig, listener: MqttListener) {
+        @Suppress("SENSELESS_COMPARISON")
+        if (config == null) {
+            MqttLog.logger(tag, "MQTT config 为 null，跳过连接")
+            return
+        }
         val address = normalizeAddress(config.brokerAddress)
-        if (address.isNullOrBlank() || config.clientId.isBlank()) {
+        // 使用 isNullOrBlank：Java 写入的“假非空 String”在校验前仍可能为 null。
+        if (address.isNullOrBlank() || config.clientId.isNullOrBlank()) {
             MqttLog.logger(tag, "MQTT 连接参数不完整（address/clientId），跳过连接")
             return
         }
-        if (config.requireAuth && (config.username.isBlank() || config.password.isBlank())) {
+        if (config.requireAuth && (config.username.isNullOrBlank() || config.password.isNullOrBlank())) {
             MqttLog.logger(tag, "MQTT 鉴权参数不完整（username/password），跳过连接")
             return
         }

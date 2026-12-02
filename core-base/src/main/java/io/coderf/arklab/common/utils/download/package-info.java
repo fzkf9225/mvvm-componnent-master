@@ -11,8 +11,8 @@
  * <p>
  * <b>模块结构</b>
  * <ul>
- *   <li>{@link io.coderf.arklab.common.utils.download.DownloadPermissionHelper} — 存储权限；协程用
- *       {@link io.coderf.arklab.common.utils.download.DownloadPermissionHelperKtx}</li>
+ *   <li>{@link io.coderf.arklab.common.utils.download.DownloadPermissionHelper} — 存储权限（按需 Activity Result；
+ *       含协程 {@code awaitStoragePermission}）</li>
  *   <li>{@link io.coderf.arklab.common.utils.download.core} — 配置、任务模型、HttpClients、Rx/协程引擎</li>
  *   <li>{@link io.coderf.arklab.common.utils.download.listener} — 下载进度 / 更新按钮监听</li>
  *   <li>{@link io.coderf.arklab.common.utils.download.util} — 安装 APK、通知栏等工具</li>

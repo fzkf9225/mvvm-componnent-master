@@ -261,31 +261,44 @@ public class MqttDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityMqt
                 heartbeatTopic
         );
 
-        presenceClient = new PresenceClient();
+        PresenceClient client = new PresenceClient();
+        presenceClient = client;
         appendLog("Presence 通道连接中 clientId=" + presenceClientId);
 
-        presenceClient.connect(info, new PresenceConnectCallback() {
+        client.connect(info, new PresenceConnectCallback() {
             @Override
             public void onConnected(boolean reconnect) {
+                // 已 stop / 被新实例替换时，忽略迟到的旧连接回调
+                if (presenceClient != client) {
+                    return;
+                }
                 appendLog("Presence 连接成功 reconnect=" + reconnect);
-                startPresenceHeartbeat(info);
+                startPresenceHeartbeat(client, info);
             }
         });
     }
 
-    private void startPresenceHeartbeat(PresenceConfig info) {
-        if (presenceClient == null) {
+    private void startPresenceHeartbeat(@NonNull PresenceClient client, PresenceConfig info) {
+        if (presenceClient != client) {
             return;
         }
-        heartbeatScheduler = new HeartbeatScheduler();
+        if (heartbeatScheduler == null) {
+            heartbeatScheduler = new HeartbeatScheduler();
+        }
+        HeartbeatScheduler scheduler = heartbeatScheduler;
         HeartbeatAction action = () -> {
-            String payload = presenceClient.buildHeartbeatPayload(10001L);
-            boolean ok = presenceClient.publishHeartbeat(info.heartbeatTopic, payload);
+            // stopPresenceDemo 后字段已清空；复用本地 client 仍需判空字段，避免迟到 tick NPE
+            if (presenceClient != client) {
+                return;
+            }
+            String payload = client.buildHeartbeatPayload(10001L);
+            boolean ok = client.publishHeartbeat(info.heartbeatTopic, payload);
             runOnUiThread(() -> appendLog(ok
                     ? "Presence 心跳已发送: " + payload
                     : "Presence 心跳发送失败"));
         };
-        heartbeatScheduler.start(action);
+        // start() 内部会先取消已有调度，重连时不会叠加多个闹钟
+        scheduler.start(action);
         action.run();
         appendLog("Presence 心跳调度已启动（30s 间隔）");
     }

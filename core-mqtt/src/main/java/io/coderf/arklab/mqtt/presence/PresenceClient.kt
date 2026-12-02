@@ -83,8 +83,14 @@ class PresenceClient {
      * 使用完整 Presence 监听建立连接（推荐：可感知断连/重连/错误）。
      */
     fun connect(info: PresenceConfig, listener: PresenceListener) {
-        if (info.brokerAddress.isBlank() || info.clientId.isBlank()
-            || info.username.isBlank() || info.password.isBlank()
+        @Suppress("SENSELESS_COMPARISON")
+        if (info == null) {
+            MqttLog.logger(TAG, "PresenceConfig 为 null，跳过连接")
+            return
+        }
+        // isNullOrBlank：兼容 Java 写入的平台 null 字符串
+        if (info.brokerAddress.isNullOrBlank() || info.clientId.isNullOrBlank()
+            || info.username.isNullOrBlank() || info.password.isNullOrBlank()
         ) {
             MqttLog.logger(TAG, "MQTT 连接参数不完整，跳过连接")
             return
@@ -92,10 +98,12 @@ class PresenceClient {
         currentInfo = info
         val keepAlive = info.keepAliveSeconds.takeIf { it > 0 }
             ?: PresenceConfig.DEFAULT_KEEP_ALIVE_SECONDS
-        val lwt = if (!info.lwtTopic.isNullOrBlank() && !info.lwtMessage.isNullOrBlank()) {
+        val lwtTopic = info.lwtTopic
+        val lwtMessage = info.lwtMessage
+        val lwt = if (!lwtTopic.isNullOrBlank() && !lwtMessage.isNullOrBlank()) {
             MqttLwt(
-                topic = info.lwtTopic!!,
-                message = info.lwtMessage!!,
+                topic = lwtTopic,
+                message = lwtMessage,
             )
         } else {
             null
