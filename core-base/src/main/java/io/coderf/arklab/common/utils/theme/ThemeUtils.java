@@ -28,9 +28,9 @@ import io.coderf.arklab.common.utils.log.LogUtil;
  * </ul>
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
- * @updated 2026/8/27 14:15
+ * @updated 2026/12/3
  */
 public final class ThemeUtils {
 
@@ -59,9 +59,8 @@ public final class ThemeUtils {
             if (window == null) {
                 return;
             }
-            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-            window.setStatusBarColor(color);
+            ensureDrawsStatusBarBackground(window);
+            applyStatusBarColor(window, color);
             applyStatusBarAppearance(window, darkIcons);
         } catch (Exception e) {
             LogUtil.loggerE(TAG, "setStatusBar: " + e);
@@ -93,9 +92,8 @@ public final class ThemeUtils {
             if (window == null) {
                 return;
             }
-            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-            window.setStatusBarColor(Color.TRANSPARENT);
+            ensureDrawsStatusBarBackground(window);
+            applyStatusBarColor(window, Color.TRANSPARENT);
             applyStatusBarAppearance(window, darkIcons);
         } catch (Exception e) {
             LogUtil.loggerE(TAG, "setupStatusBar: " + e);
@@ -132,7 +130,7 @@ public final class ThemeUtils {
                 return;
             }
             window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-            window.setNavigationBarColor(color);
+            applyNavigationBarColor(window, color);
             applyNavigationBarAppearance(window, darkIcons);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 window.setNavigationBarContrastEnforced(false);
@@ -233,8 +231,8 @@ public final class ThemeUtils {
                 return;
             }
             window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-            window.setStatusBarColor(Color.TRANSPARENT);
-            window.setNavigationBarColor(Color.BLACK);
+            applyStatusBarColor(window, Color.TRANSPARENT);
+            applyNavigationBarColor(window, Color.BLACK);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 WindowManager.LayoutParams lp = window.getAttributes();
                 lp.layoutInDisplayCutoutMode =
@@ -291,7 +289,7 @@ public final class ThemeUtils {
                         | WindowInsetsCompat.Type.navigationBars());
                 controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_DEFAULT);
             }
-            window.setStatusBarColor(statusColor);
+            applyStatusBarColor(window, statusColor);
             applyStatusBarAppearance(window, darkStatusIcons);
         } catch (Exception e) {
             LogUtil.loggerE(TAG, "restoreSystemBarsAfterImmersive: " + e);
@@ -301,6 +299,37 @@ public final class ThemeUtils {
     // -------------------------------------------------------------------------
     // internal
     // -------------------------------------------------------------------------
+
+    /**
+     * 退出旧「半透明状态栏」模式，改为可绘制系统栏背景。
+     * <p>
+     * {@code FLAG_TRANSLUCENT_STATUS} 已废弃，但仍需清除，避免主题/旧代码残留半透明导致
+     * 后续着色或透明状态栏表现异常；语义与原先 {@code clearFlags + addFlags} 一致。
+     */
+    @SuppressWarnings("deprecation")
+    private static void ensureDrawsStatusBarBackground(@NonNull Window window) {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+    }
+
+    /**
+     * 写入状态栏颜色。
+     * <p>
+     * API 35+ 平台将 {@link Window#setStatusBarColor(int)} 标为废弃（推动 Edge-to-Edge），
+     * 在业务未改为「内容区自绘」前仍调用，以保持既有着色 / 透明行为不变。
+     */
+    @SuppressWarnings("deprecation")
+    private static void applyStatusBarColor(@NonNull Window window, @ColorInt int color) {
+        window.setStatusBarColor(color);
+    }
+
+    /**
+     * 写入导航栏颜色（API 35+ 同状态栏废弃说明，行为保持不变）。
+     */
+    @SuppressWarnings("deprecation")
+    private static void applyNavigationBarColor(@NonNull Window window, @ColorInt int color) {
+        window.setNavigationBarColor(color);
+    }
 
     private static void applyStatusBarAppearance(@NonNull Window window, boolean darkIcons) {
         WindowInsetsControllerCompat controller =

@@ -1,7 +1,6 @@
 package io.coderf.arklab.demo.repository
 
 import io.coderf.arklab.common.bean.AttachmentBean
-import io.coderf.arklab.common.bean.RoomRequestOptions
 import io.coderf.arklab.common.repository.AttachmentRepositoryImpl
 import io.coderf.arklab.core.bean.RequestResult
 import io.coderf.arklab.core.db.RoomDataRepository
@@ -14,12 +13,12 @@ import kotlinx.coroutines.flow.Flow
  * Demo：人员表仓库（协程栈），可联合保存附件。
  *
  * Loading / 错误 UI 由 ViewModel [io.coderf.arklab.common.base.BaseViewModel.launchRequest] 处理；
- * 此处 [RoomRequestOptions] 只保留超时等数据面选项。
+ * 仓库仅配置超时等数据面参数。
  *
  * @author fz
- * @version 1.1
+ * @version 1.2
  * @since 1.0
- * @updated 2026/11/13
+ * @updated 2026/12/3
  */
 class RoomPagingRepositoryImpl : RoomDataRepository<Person, PersonDao> {
 
@@ -44,12 +43,7 @@ class RoomPagingRepositoryImpl : RoomDataRepository<Person, PersonDao> {
         media: List<AttachmentBean>? = null,
         files: List<AttachmentBean>? = null
     ): Flow<RequestResult<Unit>> {
-        val options = RoomRequestOptions.Builder()
-            .setShowDialog(false)
-            .setDeliverErrorToUi(false)
-            .setTimeoutSeconds(30)
-            .build()
-        return execute(options) {
+        return execute(timeoutSeconds = 30) {
             val attachmentRepo = attachmentRepositoryImpl
             if (attachmentRepo != null) {
                 person.imageIds = attachmentRepo.replaceByMobileIds(images, person.imageIds)
@@ -65,11 +59,7 @@ class RoomPagingRepositoryImpl : RoomDataRepository<Person, PersonDao> {
      * 按主键加载人员及其关联的多类型附件，供编辑页回显。
      */
     fun loadEditModel(personId: String): Flow<RequestResult<PersonEditModel>> {
-        val options = RoomRequestOptions.Builder()
-            .setShowDialog(false)
-            .setDeliverErrorToUi(false)
-            .build()
-        return execute(options) {
+        return execute {
             val person = getRoomDao().findInfoByIdSuspend(personId)
             val attachmentRepo = attachmentRepositoryImpl
             PersonEditModel(

@@ -1,6 +1,5 @@
 package io.coderf.arklab.core.network
 
-import io.coderf.arklab.core.bean.RequestOptions
 import io.coderf.arklab.core.bean.RequestResult
 import io.coderf.arklab.core.bean.RetryPolicy
 import kotlinx.coroutines.flow.Flow
@@ -20,16 +19,23 @@ import kotlinx.coroutines.flow.Flow
  * [io.coderf.arklab.common.base.BaseConverterFactory] 完成。
  *
  * @author fz
- * @version 2.0
+ * @version 3.0
  * @since 1.0
- * @updated 2026/11/13
+ * @updated 2026/12/3
  */
 interface NetworkRepository {
     /**
      * 发起请求，返回 [RequestResult] Flow；不含 Loading / 错误 UI。
+     *
+     * @param enableAuthRetry 是否走 [TokenRefresher] 鉴权刷新重试；登录 / 验证码 / refresh 自身传 `false`
+     * @param retryPolicy 瞬时网络失败退避；`null` → [RetryPolicy.Default]；失败即停用 [RetryPolicy.None]
+     * @param timeoutMs 协程层单次 attempt 超时（毫秒）；`null` 不额外限制（不改 OkHttp 超时）
+     * @param block suspend API 调用体
      */
     fun <T> request(
-        options: RequestOptions = RequestOptions.defaults(),
+        enableAuthRetry: Boolean = true,
+        retryPolicy: RetryPolicy? = null,
+        timeoutMs: Long? = null,
         block: suspend () -> T
     ): Flow<RequestResult<T>>
 }

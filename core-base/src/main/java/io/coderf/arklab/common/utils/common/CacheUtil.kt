@@ -1,384 +1,193 @@
-package io.coderf.arklab.common.utils.common;
+package io.coderf.arklab.common.utils.common
 
-import android.content.Context;
-import android.os.Environment;
-import android.text.TextUtils;
-
-import androidx.annotation.Nullable;
-
-import com.bumptech.glide.Glide;
-import com.bumptech.glide.load.engine.cache.ExternalPreferredCacheDiskCacheFactory;
-import com.bumptech.glide.load.engine.cache.InternalCacheDiskCacheFactory;
-
-import java.io.File;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-
-import io.coderf.arklab.core.request.LoadingCancelPolicy;
-import io.coderf.arklab.core.request.LoadingTicket;
-import io.coderf.arklab.core.request.RequestUi;
-import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
-import io.reactivex.rxjava3.core.Completable;
-import io.reactivex.rxjava3.core.Single;
-import io.reactivex.rxjava3.core.SingleOnSubscribe;
-import io.reactivex.rxjava3.schedulers.Schedulers;
+import android.content.Context
+import android.os.Environment
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.engine.cache.ExternalPreferredCacheDiskCacheFactory
+import com.bumptech.glide.load.engine.cache.InternalCacheDiskCacheFactory
+import io.coderf.arklab.core.utils.FileUtil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
- * updated by fz on 202/12/09.
- * 缓存工具类，包含Glide图片缓存和通用应用缓存管理
- * <p>
- * 带加载框的异步 API 使用 {@link RequestUi}。
+ * 缓存工具：Glide 图片缓存 + 应用内外 cache 目录。
+ *
+ * 耗时操作请用协程 API；Loading / Toast 由 ViewModel `launchRequest` 配置，本类不碰 UI。
+ *
+ * ```
+ * launchRequest(RequestOptions(loadingMessage = "缓存清理中，请稍后...")) {
+ *     CacheUtil.getInstance().clearCache(context)
+ *     val size = CacheUtil.getInstance().calculateCacheSize(context)
+ * }
+ * ```
  *
  * @author fz
- * @version 1.0
+ * @version 2.0
  * @since 1.0
- * @updated 2026/9/12
+ * @updated 2026/12/3
  */
-public class CacheUtil {
-
-    private static final class InstHolder {
-        private static final CacheUtil INSTANCE = new CacheUtil();
-    }
-
-    public static CacheUtil getInstance() {
-        return InstHolder.INSTANCE;
-    }
+class CacheUtil private constructor() {
 
     /**
-     * 清除图片磁盘缓存
+     * 清除图片磁盘缓存（须在后台线程；[clearCache] 内部已切换）。
      */
-    public void clearImageDiskCache(final Context context) {
+    fun clearImageDiskCache(context: Context) {
         try {
-            Glide.get(context).clearDiskCache();
-        } catch (Exception e) {
-            e.printStackTrace();
+            Glide.get(context).clearDiskCache()
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 
     /**
-     * 清除图片内存缓存
+     * 清除图片内存缓存（须在主线程）。
      */
-    public void clearImageMemoryCache(Context context) {
+    fun clearImageMemoryCache(context: Context) {
         try {
-            Glide.get(context).clearMemory();
-        } catch (Exception e) {
-            e.printStackTrace();
+            Glide.get(context).clearMemory()
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 
     /**
-     * 清除图片所有缓存
+     * 清除图片磁盘 + 外部 Glide 目录；内存缓存在 [clearCache] 中于主线程清理。
      */
-    public void clearImageAllCache(Context context) {
-        clearImageDiskCache(context);
-        clearImageMemoryCache(context);
-        String ImageExternalCatchDir = context.getExternalCacheDir() + ExternalPreferredCacheDiskCacheFactory.DEFAULT_DISK_CACHE_DIR;
-        deleteFolderFile(ImageExternalCatchDir, true);
+    private fun clearImageDiskAndExternal(context: Context) {
+        clearImageDiskCache(context)
+        val imageExternalCatchDir =
+            context.externalCacheDir?.toString() + ExternalPreferredCacheDiskCacheFactory.DEFAULT_DISK_CACHE_DIR
+        deleteFolderFile(imageExternalCatchDir, true)
     }
 
     /**
-     * 获取Glide造成的缓存大小
-     * @return CacheSize
+     * 获取 Glide 内部磁盘缓存大小（格式化字符串）。
      */
-    public String getGlideCacheSize(Context context) {
-        try {
-            return getFormatSize(getFolderSize(new File(context.getCacheDir() + File.separator + InternalCacheDiskCacheFactory.DEFAULT_DISK_CACHE_DIR)));
-        } catch (Exception e) {
-            e.printStackTrace();
+    fun getGlideCacheSize(context: Context): String {
+        return try {
+            FileUtil.formatFileSize(
+                getFolderSize(
+                    File(
+                        context.cacheDir.toString() + File.separator +
+                            InternalCacheDiskCacheFactory.DEFAULT_DISK_CACHE_DIR
+                    )
+                )
+            )
+        } catch (e: Exception) {
+            e.printStackTrace()
+            ""
         }
-        return "";
-    }
-
-    // ==================== calculateCacheSize：无 UI / RequestUi（推荐） ====================
-
-    /**
-     * 获取应用总缓存大小（包括内部缓存和外部缓存），无加载框。
-     * @param context 上下文
-     * @return 格式化后的缓存大小字符串
-     */
-    public Single<String> calculateCacheSizeRxJava(Context context) {
-        return calculateCacheSize(context, (RequestUi) null, null, false);
     }
 
     /**
-     * 获取应用总缓存大小（包括内部缓存和外部缓存）
-     * @param context 上下文
-     * @param requestUi 请求 UI 回调（可为 null，表示不展示加载框）
-     * @return 格式化后的缓存大小字符串
+     * 计算应用总缓存大小（内部 + 外部 + Glide 目录），挂起，默认 [Dispatchers.IO]。
      */
-    public Single<String> calculateCacheSize(Context context, @Nullable RequestUi requestUi) {
-        return calculateCacheSize(context, requestUi, null, false);
-    }
+    suspend fun calculateCacheSize(context: Context): String =
+        withContext(Dispatchers.IO) {
+            calculateCacheSizeSync(context)
+        }
 
     /**
-     * 获取应用总缓存大小（包括内部缓存和外部缓存）
-     * @param context 上下文
-     * @param requestUi 请求 UI 回调（可为 null，表示不展示加载框）
-     * @param message 提示信息
-     * @return 格式化后的缓存大小字符串
+     * 同步计算缓存大小。供 DataBinding 等无法 suspend 的场景；勿在主线程扫超大目录。
      */
-    public Single<String> calculateCacheSize(Context context, @Nullable RequestUi requestUi, String message) {
-        return calculateCacheSize(context, requestUi, message, false);
-    }
-
-    /**
-     * 获取应用总缓存大小（包括内部缓存和外部缓存）
-     * @param context 上下文
-     * @param requestUi 请求 UI 回调（可为 null，表示不展示加载框）
-     * @param message 提示信息
-     * @param enableDynamicEllipsis 动态播放省略号
-     * @return 格式化后的缓存大小字符串
-     */
-    public Single<String> calculateCacheSize(Context context, @Nullable RequestUi requestUi,
-                                             String message, boolean enableDynamicEllipsis) {
-        LoadingLease lease = new LoadingLease();
-        String loadingMessage = TextUtils.isEmpty(message) ? "正在计算缓存，请稍后..." : message;
-        return Single.create((SingleOnSubscribe<String>) emitter -> {
-                    long cacheSize = 0;
-                    // 内部缓存
-                    cacheSize += getFolderSize(context.getCacheDir());
-
-                    // 外部缓存（如果可用）
-                    if (Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) {
-                        File externalCacheDir = context.getExternalCacheDir();
-                        if (externalCacheDir != null) {
-                            cacheSize += getFolderSize(externalCacheDir);
-                        }
-                    }
-
-                    // Glide专用缓存（避免重复计算，但为了完整性可以加上）
-                    File glideInternalCache = new File(context.getCacheDir() + File.separator + InternalCacheDiskCacheFactory.DEFAULT_DISK_CACHE_DIR);
-                    if (glideInternalCache.exists()) {
-                        cacheSize += getFolderSize(glideInternalCache);
-                    }
-                    emitter.onSuccess(getFormatSize(cacheSize));
-                })
-                .subscribeOn(Schedulers.io())
-                .doOnSubscribe(disposable -> lease.open(requestUi, loadingMessage, enableDynamicEllipsis))
-                .doFinally(() -> lease.close(requestUi))
-                .observeOn(AndroidSchedulers.mainThread());
-    }
-
-    /**
-     * 获取应用总缓存大小（包括内部缓存和外部缓存），同步方法。
-     * @param context 上下文
-     * @return 格式化后的缓存大小字符串
-     */
-    public String calculateCacheSize(Context context) {
-        long cacheSize = 0;
+    fun calculateCacheSizeSync(context: Context): String {
+        var cacheSize = 0L
         try {
-            // 内部缓存
-            cacheSize += getFolderSize(context.getCacheDir());
-
-            // 外部缓存（如果可用）
-            if (Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) {
-                File externalCacheDir = context.getExternalCacheDir();
-                if (externalCacheDir != null) {
-                    cacheSize += getFolderSize(externalCacheDir);
-                }
+            cacheSize += getFolderSize(context.cacheDir)
+            if (Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED) {
+                context.externalCacheDir?.let { cacheSize += getFolderSize(it) }
             }
-
-            // Glide专用缓存（避免重复计算，但为了完整性可以加上）
-            File glideInternalCache = new File(context.getCacheDir() + File.separator + InternalCacheDiskCacheFactory.DEFAULT_DISK_CACHE_DIR);
+            val glideInternalCache = File(
+                context.cacheDir.toString() + File.separator +
+                    InternalCacheDiskCacheFactory.DEFAULT_DISK_CACHE_DIR
+            )
             if (glideInternalCache.exists()) {
-                cacheSize += getFolderSize(glideInternalCache);
+                cacheSize += getFolderSize(glideInternalCache)
             }
-
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return getFormatSize(cacheSize);
-    }
-
-    // ==================== clearCache：无 UI / RequestUi（推荐） ====================
-
-    /**
-     * 清理所有应用缓存（包括内部和外部），无加载框。
-     * @param context 上下文
-     */
-    public Completable clearCacheCompletable(Context context) {
-        return clearCache(context, (RequestUi) null, null, false);
+        return FileUtil.formatFileSize(cacheSize)
     }
 
     /**
-     * 清理所有应用缓存（包括内部和外部）
-     * @param context 上下文
-     * @param requestUi 请求 UI 回调（可为 null，表示不展示加载框）
+     * 清理应用内外 cache + Glide（磁盘在 IO，内存回主线程），无 UI。
      */
-    public Completable clearCache(Context context, @Nullable RequestUi requestUi) {
-        return clearCache(context, requestUi, null, false);
-    }
-
-    /**
-     * 清理所有应用缓存（包括内部和外部）
-     * @param context 上下文
-     * @param requestUi 请求 UI 回调（可为 null，表示不展示加载框）
-     * @param message 提示信息
-     */
-    public Completable clearCache(Context context, @Nullable RequestUi requestUi, String message) {
-        return clearCache(context, requestUi, message, false);
-    }
-
-    /**
-     * 清理所有应用缓存（包括内部和外部）
-     * @param context 上下文
-     * @param requestUi 请求 UI 回调（可为 null，表示不展示加载框）
-     * @param message 提示信息
-     * @param enableDynamicEllipsis 动态播放省略号
-     */
-    public Completable clearCache(Context context, @Nullable RequestUi requestUi,
-                                  String message, boolean enableDynamicEllipsis) {
-        LoadingLease lease = new LoadingLease();
-        String loadingMessage = TextUtils.isEmpty(message) ? "缓存清理中，请稍后..." : message;
-        return Completable.create(emitter -> {
-                    // 清理内部缓存
-                    deleteFolderFile(context.getCacheDir().getAbsolutePath(), false);
-
-                    // 清理外部缓存（如果可用）
-                    if (Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) {
-                        File externalCacheDir = context.getExternalCacheDir();
-                        if (externalCacheDir != null) {
-                            deleteFolderFile(externalCacheDir.getAbsolutePath(), false);
-                        }
-                    }
-
-                    // 额外清理Glide缓存（确保完全清除）
-                    clearImageAllCache(context);
-                    emitter.onComplete();
-                }).subscribeOn(Schedulers.io())
-                .doOnSubscribe(disposable -> lease.open(requestUi, loadingMessage, enableDynamicEllipsis))
-                .doFinally(() -> lease.close(requestUi))
-                .observeOn(AndroidSchedulers.mainThread());
-    }
-
-    /**
-     * 清理所有应用缓存（包括内部和外部），同步方法。
-     * @param context 上下文
-     */
-    public void clearCache(Context context) {
-        // 清理内部缓存
-        deleteFolderFile(context.getCacheDir().getAbsolutePath(), false);
-
-        // 清理外部缓存（如果可用）
-        if (Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) {
-            File externalCacheDir = context.getExternalCacheDir();
-            if (externalCacheDir != null) {
-                deleteFolderFile(externalCacheDir.getAbsolutePath(), false);
+    suspend fun clearCache(context: Context) {
+        withContext(Dispatchers.IO) {
+            deleteFolderFile(context.cacheDir.absolutePath, false)
+            if (Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED) {
+                context.externalCacheDir?.absolutePath?.let { deleteFolderFile(it, false) }
             }
+            clearImageDiskAndExternal(context)
         }
-
-        // 额外清理Glide缓存（确保完全清除）
-        clearImageAllCache(context);
+        withContext(Dispatchers.Main.immediate) {
+            clearImageMemoryCache(context)
+        }
     }
 
     /**
-     * 获取指定文件夹内所有文件大小的和
-     * @param file 文件夹
-     * @return 文件夹大小（字节）
-     * @throws Exception
+     * 指定目录递归大小（字节）。
      */
-    public long getFolderSize(File file) throws Exception {
-        long size = 0;
+    @Throws(Exception::class)
+    fun getFolderSize(file: File?): Long {
+        if (file == null) return 0L
+        var size = 0L
         try {
-            File[] fileList = file.listFiles();
-            if (fileList == null || fileList.length == 0) {
-                return 0;
-            }
-            for (File aFileList : fileList) {
-                if (aFileList.isDirectory()) {
-                    size += getFolderSize(aFileList);
+            val fileList = file.listFiles() ?: return 0L
+            for (child in fileList) {
+                size += if (child.isDirectory) {
+                    getFolderSize(child)
                 } else {
-                    size += aFileList.length();
+                    child.length()
                 }
             }
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        return size;
+        return size
     }
 
     /**
-     * 删除指定目录下的文件，这里用于缓存的删除
-     * @param filePath 文件路径
-     * @param deleteThisPath 是否删除传入的路径本身
+     * 删除目录下文件；[deleteThisPath] 为 true 时再删路径自身。
      */
-    public void deleteFolderFile(String filePath, boolean deleteThisPath) {
-        if (!TextUtils.isEmpty(filePath)) {
-            try {
-                File file = new File(filePath);
-                if (file.isDirectory()) {
-                    File[] files = file.listFiles();
-                    if (files != null) {
-                        for (File file1 : files) {
-                            deleteFolderFile(file1.getAbsolutePath(), true);
-                        }
-                    }
+    fun deleteFolderFile(filePath: String?, deleteThisPath: Boolean) {
+        if (filePath.isNullOrEmpty()) return
+        try {
+            val file = File(filePath)
+            if (file.isDirectory) {
+                file.listFiles()?.forEach { child ->
+                    deleteFolderFile(child.absolutePath, true)
                 }
-                if (deleteThisPath && file.exists()) {
-                    file.delete();
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
             }
+            if (deleteThisPath && file.exists()) {
+                file.delete()
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 
-    /**
-     * 格式化单位
-     * @param size 大小（字节）
-     * @return 格式化后的字符串
-     */
-    public static String getFormatSize(double size) {
-        double kiloByte = size / 1024;
-        if (kiloByte < 1) {
-            return size + "Byte";
-        }
+    companion object {
+        @JvmStatic
+        fun getInstance(): CacheUtil = Holder.INSTANCE
 
-        double megaByte = kiloByte / 1024;
-        if (megaByte < 1) {
-            BigDecimal result1 = new BigDecimal(Double.toString(kiloByte));
-            return result1.setScale(2, RoundingMode.HALF_UP).toPlainString() + "KB";
-        }
+        /**
+         * @deprecated 请用 [FileUtil.formatFileSize]；保留仅为二进制兼容旧调用。
+         */
+        @JvmStatic
+        @Deprecated(
+            message = "Use FileUtil.formatFileSize",
+            replaceWith = ReplaceWith(
+                "FileUtil.formatFileSize(size.toLong())",
+                "io.coderf.arklab.core.utils.FileUtil"
+            )
+        )
+        fun getFormatSize(size: Double): String = FileUtil.formatFileSize(size.toLong())
 
-        double gigaByte = megaByte / 1024;
-        if (gigaByte < 1) {
-            BigDecimal result2 = new BigDecimal(Double.toString(megaByte));
-            return result2.setScale(2, RoundingMode.HALF_UP).toPlainString() + "MB";
-        }
-
-        double teraBytes = gigaByte / 1024;
-        if (teraBytes < 1) {
-            BigDecimal result3 = new BigDecimal(Double.toString(gigaByte));
-            return result3.setScale(2, RoundingMode.HALF_UP).toPlainString() + "GB";
-        }
-        BigDecimal result4 = new BigDecimal(teraBytes);
-
-        return result4.setScale(2, RoundingMode.HALF_UP).toPlainString() + "TB";
-    }
-
-    /** 同一次缓存任务的 Loading 票据。 */
-    private static final class LoadingLease {
-        private volatile LoadingTicket ticket = LoadingTicket.NONE;
-        private volatile boolean opened;
-
-        void open(@Nullable RequestUi requestUi, String message, boolean enableDynamicEllipsis) {
-            if (requestUi == null || opened) {
-                return;
-            }
-            ticket = requestUi.openLoading(
-                    message != null ? message : "",
-                    enableDynamicEllipsis,
-                    LoadingCancelPolicy.None
-            );
-            opened = true;
-        }
-
-        void close(@Nullable RequestUi requestUi) {
-            if (requestUi == null || !opened) {
-                return;
-            }
-            opened = false;
-            requestUi.closeLoading(ticket != null ? ticket : LoadingTicket.NONE);
+        private object Holder {
+            val INSTANCE = CacheUtil()
         }
     }
 }

@@ -3,20 +3,19 @@ package io.coderf.arklab.core.bean
 import io.coderf.arklab.core.request.LoadingCancelPolicy
 
 /**
- * 统一请求选项。
+ * ViewModel 请求 UI 选项。
  *
- * **UI 相关字段**（[showLoading] / [loadingMessage] / [enableDynamicEllipsis] /
- * [loadingCancelPolicy] / [deliverErrorToUi] / [showErrorToast] / [errorToastMessage]）
- * **仅**供 ViewModel [io.coderf.arklab.common.base.BaseViewModel.launchRequest] /
- * `collectSuccess` 使用；传入 [io.coderf.arklab.core.network.BaseNetworkRepository.request]
- * 或 Room `execute` **会被忽略**（仓库层不负责 UI）。
+ * 仅供 [io.coderf.arklab.common.base.BaseViewModel.launchRequest] /
+ * `collectSuccess` / `collectRequest` 使用。
  *
- * 仓库侧仍生效：[retryPolicy] / [timeoutMs] / [enableAuthRetry]。
+ * 仓库数据面（鉴权重试 / 退避 / 超时）请在
+ * [io.coderf.arklab.core.network.BaseNetworkRepository.request] 上直接传参，
+ * **不要**再塞进本类。
  *
  * @author fz
- * @version 1.2
+ * @version 2.0
  * @since 1.0
- * @updated 2026/11/13
+ * @updated 2026/12/3
  */
 data class RequestOptions(
     /**
@@ -36,15 +35,6 @@ data class RequestOptions(
      */
     val loadingCancelPolicy: LoadingCancelPolicy = LoadingCancelPolicy.None,
     /**
-     * null 表示使用全局默认重试策略（仓库 request 生效）。
-     */
-    val retryPolicy: RetryPolicy? = null,
-    /**
-     * 协程层单次 attempt 超时（毫秒）。null 表示不额外限制（仓库 request 生效）。
-     * 注意：不改写 OkHttp connect/read/write，长连接仍以 [io.coderf.arklab.common.api.ApiRetrofit.Builder] 超时为准。
-     */
-    val timeoutMs: Long? = null,
-    /**
      * 是否把业务错误交给 Host 展示（仅 `collectSuccess` / `collectRequest` 生效）。
      */
     val deliverErrorToUi: Boolean = true,
@@ -56,12 +46,7 @@ data class RequestOptions(
     /**
      * 覆盖错误 Toast 文案；null / 空则用服务端或转换后的原文（仅 Host 路径生效）。
      */
-    val errorToastMessage: String? = null,
-    /**
-     * 是否启用 [io.coderf.arklab.core.network.TokenRefresher] 鉴权刷新重试。
-     * 登录 / 验证码 / 刷新 token 自身等请求应设为 false，避免递归。
-     */
-    val enableAuthRetry: Boolean = true
+    val errorToastMessage: String? = null
 ) {
     class Builder {
         /** 是否展示加载 dialog */
@@ -72,49 +57,35 @@ data class RequestOptions(
         private var enableDynamicEllipsis: Boolean = true
         /** Loading 用户取消策略 */
         private var loadingCancelPolicy: LoadingCancelPolicy = LoadingCancelPolicy.None
-        /** null 表示使用全局默认重试策略 */
-        private var retryPolicy: RetryPolicy? = null
-        /**
-         * 协程层单次 attempt 超时（毫秒）。null 表示不额外限制。
-         */
-        private var timeoutMs: Long? = null
         /** 是否把业务错误交给 RequestUi 展示 */
         private var deliverErrorToUi: Boolean = true
         /** 是否弹出错误 Toast */
         private var showErrorToast: Boolean = true
         /** 覆盖错误 Toast 文案 */
         private var errorToastMessage: String? = null
-        /** 是否启用鉴权刷新重试 */
-        private var enableAuthRetry: Boolean = true
 
         fun showLoading(value: Boolean) = apply { showLoading = value }
         fun loadingMessage(value: String) = apply { loadingMessage = value }
         fun enableDynamicEllipsis(value: Boolean) = apply { enableDynamicEllipsis = value }
         /** @param value Loading 用户取消策略 */
         fun loadingCancelPolicy(value: LoadingCancelPolicy) = apply { loadingCancelPolicy = value }
-        fun retryPolicy(value: RetryPolicy?) = apply { retryPolicy = value }
-        fun timeoutMs(value: Long?) = apply { timeoutMs = value }
         fun deliverErrorToUi(value: Boolean) = apply { deliverErrorToUi = value }
         fun showErrorToast(value: Boolean) = apply { showErrorToast = value }
         fun errorToastMessage(value: String?) = apply { errorToastMessage = value }
-        fun enableAuthRetry(value: Boolean) = apply { enableAuthRetry = value }
 
         fun build() = RequestOptions(
             showLoading = showLoading,
             loadingMessage = loadingMessage,
             enableDynamicEllipsis = enableDynamicEllipsis,
             loadingCancelPolicy = loadingCancelPolicy,
-            retryPolicy = retryPolicy,
-            timeoutMs = timeoutMs,
             deliverErrorToUi = deliverErrorToUi,
             showErrorToast = showErrorToast,
-            errorToastMessage = errorToastMessage,
-            enableAuthRetry = enableAuthRetry
+            errorToastMessage = errorToastMessage
         )
     }
 
     companion object {
-        /** 全部字段走默认值：有 loading、错误进 UI、可鉴权刷新、Loading 不可取消。 */
+        /** 全部字段走默认值：有 loading、错误进 UI、Loading 不可取消。 */
         @JvmStatic
         fun defaults() = RequestOptions()
 
@@ -125,13 +96,6 @@ data class RequestOptions(
         /** 保留 loading / 错误回调，但不弹 Toast（对齐旧版 setShowToast(false)）。 */
         @JvmStatic
         fun noToast() = RequestOptions(showErrorToast = false)
-
-        /**
-         * 关闭鉴权刷新重试，避免登录 / 验证码 / 刷新 token 等请求触发 TokenRefresher 递归。
-         * 其余选项仍为默认（含 loading，不可取消）。
-         */
-        @JvmStatic
-        fun noAuthRetry() = RequestOptions(enableAuthRetry = false)
 
         /**
          * 可取消 Loading：取消请求后留在当前页。
@@ -159,6 +123,7 @@ data class RequestOptions(
 
 /**
  * 重试策略（仅用于瞬时网络失败的通用退避；业务 BaseException 不会走本策略）。
+ * 配置入口： [io.coderf.arklab.core.network.BaseNetworkRepository] 。
  */
 data class RetryPolicy(
     /** 最大重试次数（不含首次请求）；0 表示不重试。 */

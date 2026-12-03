@@ -1,7 +1,6 @@
 package io.coderf.arklab.core.db
 
 import io.coderf.arklab.common.base.BaseException
-import io.coderf.arklab.common.bean.RoomRequestOptions
 import io.coderf.arklab.core.bean.RequestResult
 import io.coderf.arklab.core.request.AppError
 import kotlinx.coroutines.Dispatchers
@@ -18,54 +17,54 @@ import kotlin.time.Duration.Companion.seconds
  * Room 协程仓库基类（对齐 [io.coderf.arklab.core.network.BaseNetworkRepository]）。
  *
  * **不负责 UI**：Loading / Toast / 业务错误由 ViewModel
- * [io.coderf.arklab.common.base.BaseViewModel.launchRequest] + collectSuccess 处理；
- * [RoomRequestOptions.isShowDialog] / [RoomRequestOptions.isDeliverErrorToUi] 对本类无效。
+ * [io.coderf.arklab.common.base.BaseViewModel.launchRequest] + collectSuccess 处理。
  *
- * `
- * class PersonRoomRepository(private val dao: PersonDao) : DefaultRoomRepository() {
- *     fun loadAll() = execute(RoomRequestOptions.query(false)) {
- *         dao.findAllSuspend()
- *     }
+ * 本类只接受数据面参数：[timeoutSeconds] / [throwOnEmptyList]。
+ * Rx 栈请继续使用 [io.coderf.arklab.common.bean.RoomRequestOptions]。
+ *
+ * ```kotlin
+ * class PersonRoomRepository(private val dao: PersonDao) : BaseRoomRepository() {
+ *     fun loadAll() = execute { dao.findAllSuspend() }
+ *     fun loadRequired() = execute(throwOnEmptyList = true) { dao.findAllSuspend() }
  * }
  * // ViewModel:
  * launchRequest(RequestOptions.cancellable()) {
  *     repository.loadAll().collectSuccess { ... }
  * }
- * `
+ * ```
  *
  * @author fz
- * @version 2.0
+ * @version 3.0
  * @since 1.0
- * @updated 2026/11/13
+ * @updated 2026/12/3
  */
 open class BaseRoomRepository : RoomRepository {
 
     /**
+     * @param timeoutSeconds 超时秒数；`<=0` 不额外限制
+     * @param throwOnEmptyList 空 List 是否按 NOT_FOUND 处理
      * @param tableName 表名（日志用，可取 Dao 名）
      * @param operation 操作名
-     * @param payload   可选载荷
+     * @param payload 可选载荷
      */
     protected open fun <R> executeInternal(
-        options: RoomRequestOptions,
+        timeoutSeconds: Long = 15L,
+        throwOnEmptyList: Boolean = false,
         tableName: String,
         operation: String,
         payload: Any? = null,
         block: suspend () -> R
     ): Flow<RequestResult<R>> {
-        // Java 可能传入 null options；静默默认与 RoomRepository 接口默认值一致。
-        @Suppress("SENSELESS_COMPARISON")
-        val opts = if (options == null) RoomRequestOptions.silent() else options
         val sessionHolder = arrayOfNulls<RoomLog.Session>(1)
         return flow {
-            val timeoutSec = opts.timeoutSeconds
-            val raw = if (timeoutSec > 0) {
-                withTimeout(timeoutSec.seconds) { block() }
+            val raw = if (timeoutSeconds > 0) {
+                withTimeout(timeoutSeconds.seconds) { block() }
             } else {
                 block()
             }
             @Suppress("UNCHECKED_CAST")
             val data = raw as R
-            if (opts.isThrowOnEmptyList && data is List<*> && data.isEmpty()) {
+            if (throwOnEmptyList && data is List<*> && data.isEmpty()) {
                 throw BaseException(BaseException.ErrorType.NOT_FOUND)
             }
             sessionHolder[0]?.success(data)
@@ -77,7 +76,8 @@ open class BaseRoomRepository : RoomRepository {
                     this@BaseRoomRepository.javaClass.simpleName,
                     operation,
                     tableName,
-                    opts,
+                    timeoutSeconds,
+                    throwOnEmptyList,
                     payload
                 )
             }
@@ -89,8 +89,15 @@ open class BaseRoomRepository : RoomRepository {
             .flowOn(Dispatchers.IO)
     }
 
+    /**
+     * @param timeoutSeconds 协程层超时（秒）；`<=0` 表示不额外限制。默认 15。
+     * @param throwOnEmptyList 结果为 empty List 时是否抛 NOT_FOUND
+     * @param block 实际 suspend Dao 调用
+     */
     override fun <R> execute(
-        options: RoomRequestOptions,
+        timeoutSeconds: Long,
+        throwOnEmptyList: Boolean,
         block: suspend () -> R
-    ): Flow<RequestResult<R>> = executeInternal(options, "-", "EXECUTE", null, block)
+    ): Flow<RequestResult<R>> =
+        executeInternal(timeoutSeconds, throwOnEmptyList, "-", "EXECUTE", null, block)
 }

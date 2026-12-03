@@ -16,9 +16,7 @@ import javax.inject.Inject
  */
 class KtDemoPagingRepositoryImpl @Inject constructor(
     private val api: ApiServiceHelper
-) : NetworkPagingRepository<NotificationMessageBean, RequestNotificationBean>(
-    boundApiService = api
-) {
+) : NetworkPagingRepository<NotificationMessageBean, RequestNotificationBean>(api) {
 
     override suspend fun fetchPage(
         page: Int,

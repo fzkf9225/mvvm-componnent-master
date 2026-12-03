@@ -1254,37 +1254,42 @@ public final class FileUtil {
         return file;
     }
 
-    public static final Long K_SIZE = 1024L;
-    public static final Long M_SIZE = K_SIZE * K_SIZE;
-    public static final Long G_SIZE = M_SIZE * K_SIZE;
+    public static final long K_SIZE = 1024L;
+    public static final long M_SIZE = K_SIZE * K_SIZE;
+    public static final long G_SIZE = M_SIZE * K_SIZE;
+    public static final long T_SIZE = G_SIZE * K_SIZE;
     public static final String B = "B";
     public static final String K = "KB";
     public static final String M = "MB";
     public static final String G = "GB";
+    public static final String T = "TB";
 
     /**
-     * 将字节数据转为带单位的字符串
+     * 将字节大小格式化为带单位字符串（最多两位小数）。
+     * <p>统一入口：缓存大小、附件大小等请都走本方法，勿再各自实现。</p>
      *
-     * @param fileSize 文件字节大小
-     * @return 带单位的字符串
+     * @param fileSize 字节大小；负数按 0 处理
+     * @return 如 {@code 0B}、{@code 1.5KB}、{@code 2.3MB}
      */
     public static String formatFileSize(long fileSize) {
-        String fileSizeStr = "";
-        if (fileSize == 0L) {
-            return "0".concat(B);
+        long size = Math.max(0L, fileSize);
+        if (size == 0L) {
+            return "0" + B;
         }
-        // 小数位数自定义
         DecimalFormat df = new DecimalFormat("#.##");
-        if (fileSize < K_SIZE) {
-            fileSizeStr = df.format((double) fileSize) + B;
-        } else if (fileSize < M_SIZE) {
-            fileSizeStr = df.format((double) fileSize / K_SIZE) + K;
-        } else if (fileSize < G_SIZE) {
-            fileSizeStr = df.format((double) fileSize / M_SIZE) + M;
-        } else {
-            fileSizeStr = df.format((double) fileSize / G_SIZE) + G;
+        if (size < K_SIZE) {
+            return df.format((double) size) + B;
         }
-        return fileSizeStr;
+        if (size < M_SIZE) {
+            return df.format((double) size / K_SIZE) + K;
+        }
+        if (size < G_SIZE) {
+            return df.format((double) size / M_SIZE) + M;
+        }
+        if (size < T_SIZE) {
+            return df.format((double) size / G_SIZE) + G;
+        }
+        return df.format((double) size / T_SIZE) + T;
     }
 
     @SuppressLint("Range")

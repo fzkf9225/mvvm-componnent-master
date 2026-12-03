@@ -8,18 +8,18 @@ import io.coderf.arklab.core.request.LoadingCancelPolicy;
 /**
  * Room 数据仓库请求时的行为配置，属于 {@code core-db}。
  * <p>
- * <b>协程栈</b>（{@link io.coderf.arklab.core.db.BaseRoomRepository}）：仅超时 / 空列表等字段生效；
- * {@code showDialog} / {@code deliverErrorToUi} / Toast 字段<strong>无效</strong>，UI 由 ViewModel
- * {@code launchRequest} + {@code collectSuccess} 使用网络侧 {@link io.coderf.arklab.core.bean.RequestOptions}。
+ * <b>协程栈</b>（{@link io.coderf.arklab.core.db.BaseRoomRepository}）：已改为显式参数
+ * {@code execute(timeoutSeconds, throwOnEmptyList, block)}，<strong>不再使用本类</strong>；
+ * UI 由 ViewModel {@code launchRequest(RequestOptions)} 配置。
  * <p>
- * <b>Rx 栈</b>（{@link io.coderf.arklab.common.repository.RoomRepositoryImpl}）：Loading 仍经
- * {@link io.coderf.arklab.core.request.RequestUi}；错误展示由订阅方负责。
+ * <b>Rx 栈</b>（{@link io.coderf.arklab.common.repository.RoomRepositoryImpl}）：本类仍然生效；
+ * Loading 经 {@link io.coderf.arklab.core.request.RequestUi}；错误展示由订阅方负责。
  *
  * <p><b>典型用法：</b></p>
  * <pre>{@code
- * // 协程：仓库 silent；UI 在 ViewModel
- * repository.execute(RoomRequestOptions.silent(), () -> dao.findAllSuspend());
- * // ViewModel: launchRequest(RequestOptions.cancellable()) { repo.execute(...).collectSuccess { } }
+ * // 协程：UI 在 ViewModel；仓库只配数据面
+ * // repository.execute(timeoutSeconds = 30) { dao.findAllSuspend() }
+ * // ViewModel: launchRequest(RequestOptions.cancellable()) { repo.findAll().collectSuccess { } }
  *
  * // Rx 存量：showLoading 仍走 RequestUi
  * repository.insert(person, true);
@@ -30,9 +30,9 @@ import io.coderf.arklab.core.request.LoadingCancelPolicy;
  * @see ApiRequestOptions
  *
  * @author fz
- * @version 1.1
+ * @version 1.2
  * @since 1.0
- * @updated 2026/11/13
+ * @updated 2026/12/3
  */
 public class RoomRequestOptions {
 

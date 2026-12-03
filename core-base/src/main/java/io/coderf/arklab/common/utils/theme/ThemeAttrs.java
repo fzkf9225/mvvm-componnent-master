@@ -15,12 +15,25 @@ import io.coderf.arklab.common.R;
  * <p>
  * 自定义 View 请用这里的方法，不要写 {@code Color.WHITE} / {@code R.color.autoColor}。
  * 角色说明见 {@code values/colors.xml} 顶部注释。
+ *
+ * @author fz
+ * @version 1.0
+ * @since 1.0
+ * @created 2026/12/3 11:18
  */
 public final class ThemeAttrs {
 
     private ThemeAttrs() {
     }
 
+    /**
+     * 从当前主题解析颜色 attr；解析失败时返回 fallback。
+     *
+     * @param context  用于取 Theme / Resources 的上下文
+     * @param attr     主题颜色属性（如 {@code R.attr.colorPrimary}）
+     * @param fallback 主题未定义该 attr 时的兜底色值
+     * @return 解析到的颜色，或 fallback
+     */
     @ColorInt
     public static int color(@NonNull Context context, @AttrRes int attr, @ColorInt int fallback) {
         TypedValue value = new TypedValue();

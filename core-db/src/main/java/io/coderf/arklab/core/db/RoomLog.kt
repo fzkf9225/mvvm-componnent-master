@@ -99,8 +99,32 @@ object RoomLog {
     }
 
     /**
-     * 开始一次仓库操作会话；在 subscribe / Flow.onStart 时调用，
-     * 完成后 [Session.success] / [Session.error]。仅 Debug 控制台输出，不落库。
+     * 协程栈会话：只记录数据面（超时 / 空列表），无 UI 字段。
+     */
+    @JvmStatic
+    fun begin(
+        repositoryName: String,
+        operation: String,
+        tableName: String,
+        timeoutSeconds: Long,
+        throwOnEmptyList: Boolean,
+        payload: Any?
+    ): Session {
+        val traceId = Integer.toHexString(System.identityHashCode(Any()))
+        return Session(
+            traceId,
+            repositoryName,
+            operation,
+            tableName,
+            timeoutSeconds,
+            throwOnEmptyList,
+            options = null,
+            payload = payload
+        )
+    }
+
+    /**
+     * Rx 栈会话：仍传完整 [RoomRequestOptions]（含 Loading 摘要）。
      */
     @JvmStatic
     fun begin(
@@ -111,7 +135,16 @@ object RoomLog {
         payload: Any?
     ): Session {
         val traceId = Integer.toHexString(System.identityHashCode(Any()))
-        return Session(traceId, repositoryName, operation, tableName, options, payload)
+        return Session(
+            traceId,
+            repositoryName,
+            operation,
+            tableName,
+            timeoutSeconds = options?.timeoutSeconds ?: 15L,
+            throwOnEmptyList = options?.isThrowOnEmptyList ?: false,
+            options = options,
+            payload = payload
+        )
     }
 
     /**
@@ -121,7 +154,9 @@ object RoomLog {
      * @param repositoryName   仓库类名
      * @param operation        操作名（如 INSERT / FIND_ALL / EXECUTE）
      * @param tableName        Dao 表名；未知时可为 "-"
-     * @param options          [RoomRequestOptions] 摘要（Loading / 超时 / Toast 等）
+     * @param timeoutSeconds   数据面超时（秒）
+     * @param throwOnEmptyList 空列表是否按 NOT_FOUND
+     * @param options          Rx 栈 [RoomRequestOptions]；协程栈为 null
      * @param payload          入参摘要（实体、id、查询条件等）
      */
     class Session internal constructor(
@@ -129,6 +164,8 @@ object RoomLog {
         private val repositoryName: String,
         private val operation: String,
         private val tableName: String,
+        private val timeoutSeconds: Long,
+        private val throwOnEmptyList: Boolean,
         private val options: RoomRequestOptions?,
         private val payload: Any?
     ) {
@@ -186,11 +223,12 @@ object RoomLog {
             log.append("Operation：").append(operation).append('\n')
             log.append("Table：").append(tableName).append('\n')
             log.append("Repository：").append(repositoryName).append('\n')
+            log.append("Timeout Seconds：").append(timeoutSeconds).append('\n')
+            log.append("Throw On Empty：").append(throwOnEmptyList).append('\n')
+            // Rx 栈额外打 UI 摘要；协程栈 UI 在 ViewModel，此处不记
             if (options != null) {
                 log.append("Show Dialog：").append(options.isShowDialog).append('\n')
                 log.append("Dialog Message：").append(options.dialogMessage).append('\n')
-                log.append("Timeout Seconds：").append(options.timeoutSeconds).append('\n')
-                log.append("Throw On Empty：").append(options.isThrowOnEmptyList).append('\n')
                 log.append("Deliver Error To Ui：").append(options.isDeliverErrorToUi).append('\n')
                 log.append("Show Error Toast：").append(options.isShowErrorToast).append('\n')
             }

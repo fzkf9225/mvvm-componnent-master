@@ -60,7 +60,7 @@ class DemoRoomPagingViewModel @Inject constructor(
 
     /** 删除一条；成功后由页面刷新列表（silent 无遮罩） */
     fun deletePerson(person: Person, onResult: (RequestResult<Unit>) -> Unit) {
-        launchRequest(RequestOptions.silent()) {
+        launchRequest(RequestOptions.defaults()) {
             personRepository.delete(person).collectRequest(
                 onSuccess = { onResult(RequestResult.Success(Unit)) },
                 onError = { error -> onResult(RequestResult.Error(error)) }

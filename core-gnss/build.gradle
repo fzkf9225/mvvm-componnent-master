@@ -63,6 +63,11 @@ android {
             assets.srcDirs = ['src/main/assets']
         }
     }
+    publishing {
+        singleVariant("release") {
+            withSourcesJar()
+        }
+    }
 }
 
 dependencies {
@@ -82,11 +87,6 @@ dependencies {
 // Publish: ./gradlew :core-gnss:publish（或 IDE 点 publish；会自动依赖 assembleRelease）
 // env: ALIYUN_USER_NAME / ALIYUN_PASSWORD
 apply plugin: 'maven-publish'
-
-tasks.register('androidSourcesJar', Jar) {
-    archiveClassifier.set("sources")
-    from android.sourceSets.main.java.srcDirs
-}
 
 afterEvaluate {
     publishing {

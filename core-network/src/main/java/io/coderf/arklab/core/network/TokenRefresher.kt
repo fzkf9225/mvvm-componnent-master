@@ -17,11 +17,11 @@ import io.coderf.arklab.common.inter.FlowRetryService
  *
  * **作用域：按 ApiRetrofit / ApiService 实例，不是整个 App 进程全局。**
  * 在 Module 里对某个 Builder `setTokenRefresher` 或 `setFlowRetryService` 后，只有使用该
- * ApiService 的 [BaseNetworkRepository]（构造传入 boundApiService）才会鉴权重试。
+ * ApiService 的 [BaseNetworkRepository]（**必传** boundApiService）才会鉴权重试。
  *
  * 解析顺序见 [BaseNetworkRepository.resolveTokenRefresher]：
- * 1. Repository 构造局部 TokenRefresher
- * 2. boundApiService.retrofit.builder.tokenRefresher（或 FlowRetryService as TokenRefresher）
+ * 1. Repository 构造局部 TokenRefresher（可选覆盖）
+ * 2. 必传的 boundApiService.retrofit.builder.tokenRefresher（或 FlowRetryService as TokenRefresher）
  *
  * @author fz
  * @version 1.0

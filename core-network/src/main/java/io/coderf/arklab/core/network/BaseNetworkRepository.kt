@@ -4,7 +4,6 @@ import io.coderf.arklab.common.api.BaseApiService
 import io.coderf.arklab.common.base.BaseException
 import io.coderf.arklab.common.impl.DefaultExceptionConverter
 import io.coderf.arklab.common.inter.ExceptionConverter
-import io.coderf.arklab.core.bean.RequestOptions
 import io.coderf.arklab.core.bean.RequestResult
 import io.coderf.arklab.core.bean.RetryPolicy
 import io.coderf.arklab.core.request.AppError
@@ -33,13 +32,18 @@ import kotlin.time.Duration.Companion.milliseconds
  *
  * [TokenRefresher] 解析顺序（对齐旧栈「按 ApiRetrofit 实例」，非进程全局）：
  * 1. 构造参数 [tokenRefresher] 非空 → 局部覆盖
- * 2. [boundApiService] 对应 `ApiRetrofit.Builder.getTokenRefresher()`
- * 3. 都没有 → 本仓库不做鉴权重试
+ * 2. [boundApiService] 对应 `ApiRetrofit.Builder` 上的 tokenRefresher / flowRetryService
+ * 3. Builder 未配置 → 本仓库不做鉴权重试
+ *
+ * **[boundApiService] 必传**：业务仓库须绑定主 ApiService，否则无法从该 Retrofit 实例解析刷新器。
  *
  * ```
  * class UserRepository(private val api: UserApi) :
- *   BaseNetworkRepository(boundApiService = api) {
- *   fun loadUser() = request(RequestOptions(enableAuthRetry = true)) { api.getUser() }
+ *   BaseNetworkRepository(api) {
+ *   fun loadUser() = request { api.getUser() }
+ *   fun login() = request(enableAuthRetry = false, retryPolicy = RetryPolicy.None) {
+ *     api.login()
+ *   }
  * }
  * // ViewModel（UI 只在这里）：
  * launchRequest(RequestOptions.cancellable()) {
@@ -47,17 +51,17 @@ import kotlin.time.Duration.Companion.milliseconds
  * }
  * ```
  *
- * [RequestOptions.showLoading] / [RequestOptions.deliverErrorToUi] 等 UI 字段对本类**无效**；
- * 仓库只使用 timeoutMs / retryPolicy / enableAuthRetry 等数据面选项。
+ * Loading / Toast / deliverError 等 UI 由 ViewModel `launchRequest` 配置；
+ * 本类只接受 [enableAuthRetry] / [retryPolicy] / [timeoutMs] 等数据面参数。
  *
  * @author fz
- * @version 3.0
+ * @version 3.2
  * @since 1.0
- * @updated 2026/11/13
+ * @updated 2026/12/3
  */
 open class BaseNetworkRepository(
+    private val boundApiService: BaseApiService,
     private val tokenRefresher: TokenRefresher? = null,
-    private val boundApiService: BaseApiService? = null,
     private val exceptionConverter: ExceptionConverter = DefaultExceptionConverter()
 ) : NetworkRepository {
 
@@ -66,25 +70,35 @@ open class BaseNetworkRepository(
      */
     protected fun resolveTokenRefresher(): TokenRefresher? {
         tokenRefresher?.let { return it }
-        val builder = boundApiService?.retrofit?.builder ?: return null
+        val builder = boundApiService.retrofit?.builder ?: return null
         builder.tokenRefresher?.let { return it }
         val flowRetry = builder.flowRetryService
         return flowRetry as? TokenRefresher
     }
 
+    /**
+     * 发起请求，返回 [RequestResult] Flow（无 Loading / Toast；UI 在 ViewModel `launchRequest`）。
+     *
+     * @param enableAuthRetry 是否在鉴权失败时走 [TokenRefresher] 刷新并重试。
+     *   默认 `true`；登录 / 验证码 / 刷新 token 自身等应传 `false`，避免递归刷新。
+     * @param retryPolicy 瞬时网络失败（超时、断网等）的指数退避策略；`null` 用 [RetryPolicy.Default]。
+     *   业务错误（[io.coderf.arklab.common.base.BaseException]）不会走本策略。
+     *   登录等「失败即停」场景可传 [RetryPolicy.None]。
+     * @param timeoutMs 协程层**单次 attempt**超时（毫秒）。`null` / `<=0` 表示不额外限制。
+     *   不改写 OkHttp connect/read/write；长连接仍以 ApiRetrofit.Builder 超时为准。
+     * @param block 实际 suspend API 调用；成功值封装为 [RequestResult.Success]，异常为 [RequestResult.Error]。
+     */
     override fun <T> request(
-        options: RequestOptions,
+        enableAuthRetry: Boolean,
+        retryPolicy: RetryPolicy?,
+        timeoutMs: Long?,
         block: suspend () -> T
     ): Flow<RequestResult<T>> {
-        // Java 可能传入 null options；配置袋允许默认值，字段本身仍保持业务默认语义。
-        @Suppress("SENSELESS_COMPARISON")
-        val opts = if (options == null) RequestOptions.defaults() else options
-        val policy = opts.retryPolicy ?: RetryPolicy.Default
+        val policy = retryPolicy ?: RetryPolicy.Default
 
         return flow {
-            val timeout = opts.timeoutMs
-            val data = if (timeout != null && timeout > 0) {
-                withTimeout(timeout.milliseconds) { block() }
+            val data = if (timeoutMs != null && timeoutMs > 0) {
+                withTimeout(timeoutMs.milliseconds) { block() }
             } else {
                 block()
             }
@@ -97,7 +111,7 @@ open class BaseNetworkRepository(
                 }
 
                 val refresher = resolveTokenRefresher()
-                if (opts.enableAuthRetry && refresher != null) {
+                if (enableAuthRetry && refresher != null) {
                     if (refresher.shouldRefresh(cause)) {
                         return@retryWhen try {
                             refresher.refresh()
@@ -149,19 +163,21 @@ open class BaseNetworkRepository(
                 is InterruptedIOException,
                 is ConnectException,
                 is UnknownHostException -> return true
+
                 is AppErrorThrowable -> {
                     return cause.appError is AppError.Network || cause.appError is AppError.Timeout
                 }
+
                 is BaseException -> {
                     val code = cause.errorCode
                     return code == BaseException.ErrorType.CONNECT_TIMEOUT.code
-                        || code == BaseException.ErrorType.OPERATION_TIMEOUT.code
-                        || code == BaseException.ErrorType.BAD_NETWORK.code
-                        || code == BaseException.ErrorType.CONNECT_ERROR.code
-                        || code == BaseException.ErrorType.NETWORK_UNAVAILABLE.code
-                        || code == BaseException.ErrorType.SSL_ERROR.code
-                        || code == BaseException.ErrorType.PROXY_ERROR.code
-                        || code == BaseException.ErrorType.SERVICE_UNAVAILABLE.code
+                            || code == BaseException.ErrorType.OPERATION_TIMEOUT.code
+                            || code == BaseException.ErrorType.BAD_NETWORK.code
+                            || code == BaseException.ErrorType.CONNECT_ERROR.code
+                            || code == BaseException.ErrorType.NETWORK_UNAVAILABLE.code
+                            || code == BaseException.ErrorType.SSL_ERROR.code
+                            || code == BaseException.ErrorType.PROXY_ERROR.code
+                            || code == BaseException.ErrorType.SERVICE_UNAVAILABLE.code
                 }
                 // HttpException 继承 RuntimeException，不会落入 IOException
                 is IOException -> return true
