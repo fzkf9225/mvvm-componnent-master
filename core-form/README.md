@@ -4,19 +4,34 @@
 
 | 项 | 值 |
 |----|-----|
-| 当前版本 | **3.7.7** |
-| Maven | `io.coderf.arklab.ui:ui:3.7.7` |
+| 当前版本 | **3.9.2** |
+| Maven | `io.coderf.arklab.ui:ui:3.9.2` |
 | namespace | `io.coderf.arklab.ui` |
 | Gradle 模块 | `:core-form`（原 `:commonui`） |
 
 > **模块重命名**：工程模块由 `commonui` 改为 `core-form`；**包名与 Maven 坐标不变**（`io.coderf.arklab.ui:ui`）。依赖请写 `project(':core-form')` 或上述 Maven 坐标。  
 > 勿与 `io.coderf.arklab.core:ui`（`:core-ui`，Activity 委托层）混淆。
 
-需要与 **core-base ≥1.7.2** 一起使用（`api` 传递；当前配套 **1.7.2**）。升级说明见 [UPGRADE.md](../UPGRADE.md)。
+需要与 **core-base ≥2.3.0** 一起使用（`api` 传递；跟随 WebView / 视频 Helper）。升级说明见 [UPGRADE.md](../UPGRADE.md)。
 
 ---
 
 ## 版本
+
+### 3.9.2
+
+跟随 **core-base 2.3.0** 的启动入口统一：
+
+| 项 | 说明 |
+|----|------|
+| `UiWebViewActivity` | **删除**全部 `show(Context, …)`；启动改 `WebViewHelper.show(context, WebViewConfig, UiWebViewActivity.class)` |
+| `FileAddAdapter` / `FileShowAdapter` | 视频预览改 `VideoPlayerHelper` + `VideoPlayLaunchConfig` |
+
+```java
+WebViewHelper.show(context,
+        WebViewConfig.create(loadUrl).setTitle(title),
+        UiWebViewActivity.class);
+```
 
 ### 3.7.7
 
@@ -127,7 +142,7 @@ Material3 DayNight；日历选中日默认字色为 `onPrimary`。详见仓库 [
 需要表单 / 通用 UI、超出 `core-base` 内置 widget 时：
 
 ```gradle
-implementation 'io.coderf.arklab.ui:ui:3.7.7'
+implementation 'io.coderf.arklab.ui:ui:3.9.2'
 // 或
 implementation project(':core-form')
 ```

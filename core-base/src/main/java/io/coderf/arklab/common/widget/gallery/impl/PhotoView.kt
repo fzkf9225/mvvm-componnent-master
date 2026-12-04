@@ -1,250 +1,200 @@
-package io.coderf.arklab.common.widget.gallery.impl;
+package io.coderf.arklab.common.widget.gallery.impl
 
-import android.annotation.SuppressLint;
-import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.Matrix;
-import android.graphics.RectF;
-import android.graphics.drawable.Drawable;
-import android.net.Uri;
-import android.util.AttributeSet;
-import android.view.GestureDetector;
-
-import com.google.android.material.imageview.ShapeableImageView;
-
-import io.coderf.arklab.common.widget.gallery.config.PreviewGalleryZoomConfig;
-import io.coderf.arklab.common.widget.gallery.attacher.PhotoViewAttacher;
-import io.coderf.arklab.common.widget.gallery.inter.IPhotoView;
-
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Matrix
+import android.graphics.RectF
+import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.util.AttributeSet
+import android.view.GestureDetector
+import android.view.View
+import com.google.android.material.imageview.ShapeableImageView
+import io.coderf.arklab.common.widget.gallery.attacher.PhotoViewAttacher
+import io.coderf.arklab.common.widget.gallery.config.PreviewGalleryZoomConfig
+import io.coderf.arklab.common.widget.gallery.inter.IPhotoView
 
 /**
- * 支持双指缩放、拖动和双击切换倍数的图片视图。手势逻辑在 {@link PhotoViewAttacher}。
+ * 支持双指缩放、拖动和双击切换倍数的图片视图。手势逻辑在 [PhotoViewAttacher]。
  *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @created 2026/12/4 15:54
  */
-public class PhotoView extends ShapeableImageView implements IPhotoView {
+@SuppressLint("ClickableViewAccessibility")
+class PhotoView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyle: Int = 0,
+) : ShapeableImageView(context, attrs, defStyle), IPhotoView {
 
     /**
-     * 缩放和拖动控制器
+     * 父类构造期间可能回调 [setImageDrawable] 等，故可空；挂到窗口后应保持非空。
      */
-    private final PhotoViewAttacher mAttacher;
+    private var attacher: PhotoViewAttacher? = null
 
-    public PhotoView(Context context) {
-        this(context, null);
+    private var pendingZoomConfig: PreviewGalleryZoomConfig? = null
+    private var pendingMatrixListener: PhotoViewAttacher.OnMatrixChangedListener? = null
+    private var pendingPhotoTapListener: PhotoViewAttacher.OnPhotoTapListener? = null
+    private var pendingViewTapListener: PhotoViewAttacher.OnViewTapListener? = null
+    private var pendingLongClickListener: View.OnLongClickListener? = null
+    private var pendingDoubleTapListener: GestureDetector.OnDoubleTapListener? = null
+    private var pendingZoomable: Boolean = true
+
+    init {
+        super.setScaleType(ScaleType.MATRIX)
+        ensureAttacher()
     }
 
-    public PhotoView(Context context, AttributeSet attr) {
-        this(context, attr, 0);
-    }
+    /** 供 LivePhoto 等需要叠加触摸链的场景直接转发事件 */
+    fun getAttacher(): PhotoViewAttacher = ensureAttacher()
 
-    /**
-     * 固定使用 MATRIX 缩放类型，以便手势矩阵能直接作用到图片
-     */
-    @SuppressLint("ClickableViewAccessibility")
-    public PhotoView(Context context, AttributeSet attr, int defStyle) {
-        super(context, attr, defStyle);
-        super.setScaleType(ScaleType.MATRIX);
-        mAttacher = new PhotoViewAttacher(this);
-    }
-
-    @Override
-    public void setPhotoViewRotation(float rotationDegree) {
-        mAttacher.setRotationTo(rotationDegree);
-    }
-
-    @Override
-    public void setRotationTo(float rotationDegree) {
-        mAttacher.setRotationTo(rotationDegree);
-    }
-
-    @Override
-    public void setRotationBy(float rotationDegree) {
-        mAttacher.setRotationBy(rotationDegree);
-    }
-
-    @Override
-    public boolean canZoom() {
-        return mAttacher.canZoom();
-    }
-
-    @Override
-    public RectF getDisplayRect() {
-        return mAttacher.getDisplayRect();
-    }
-
-    @Override
-    public Matrix getDisplayMatrix() {
-        return mAttacher.getDrawMatrix();
-    }
-
-    @Override
-    public boolean setDisplayMatrix(Matrix finalRectangle) {
-        return mAttacher.setDisplayMatrix(finalRectangle);
-    }
-
-    @Override
-    public float getMinimumScale() {
-        return mAttacher.getMinimumScale();
-    }
-
-    @Override
-    public float getMediumScale() {
-        return mAttacher.getMediumScale();
-    }
-
-    @Override
-    public float getMaximumScale() {
-        return mAttacher.getMaximumScale();
-    }
-
-    @Override
-    public float getScale() {
-        return mAttacher.getScale();
-    }
-
-    @Override
-    public ScaleType getScaleType() {
-        return mAttacher.getScaleType();
-    }
-
-    @Override
-    public void setAllowParentInterceptOnEdge(boolean allow) {
-        mAttacher.setAllowParentInterceptOnEdge(allow);
-    }
-
-    @Override
-    public void setMinimumScale(float minimumScale) {
-        mAttacher.setMinimumScale(minimumScale);
-    }
-
-    @Override
-    public void setMediumScale(float mediumScale) {
-        mAttacher.setMediumScale(mediumScale);
-    }
-
-    @Override
-    public void setMaximumScale(float maximumScale) {
-        mAttacher.setMaximumScale(maximumScale);
-    }
-
-    /**
-     * 应用预览缩放配置（全局或 {@link io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog} 单次配置）。
-     */
-    public void applyZoomConfig(PreviewGalleryZoomConfig zoomConfig) {
-        mAttacher.applyZoomConfig(zoomConfig);
-    }
-
-    @Override
-    // setImageBitmap calls through to this method
-    public void setImageDrawable(Drawable drawable) {
-        super.setImageDrawable(drawable);
-        if (null != mAttacher) {
-            mAttacher.update();
+    private fun ensureAttacher(): PhotoViewAttacher {
+        val existing = attacher
+        if (existing != null && existing.getImageView() != null) {
+            return existing
         }
-    }
-
-    @Override
-    public void setImageResource(int resId) {
-        super.setImageResource(resId);
-        if (null != mAttacher) {
-            mAttacher.update();
+        val created = PhotoViewAttacher(this)
+        attacher = created
+        pendingZoomConfig?.let { created.applyZoomConfig(it) }
+        created.setZoomable(pendingZoomable)
+        created.setOnMatrixChangeListener(pendingMatrixListener)
+        created.setOnPhotoTapListener(pendingPhotoTapListener)
+        created.setOnViewTapListener(pendingViewTapListener)
+        created.setOnLongClickListener(pendingLongClickListener)
+        if (pendingDoubleTapListener != null) {
+            created.setOnDoubleTapListener(pendingDoubleTapListener)
         }
+        created.update()
+        return created
     }
 
-    @Override
-    public void setImageURI(Uri uri) {
-        super.setImageURI(uri);
-        if (null != mAttacher) {
-            mAttacher.update();
-        }
+    override fun setRotationTo(rotationDegree: Float) {
+        ensureAttacher().setRotationTo(rotationDegree)
     }
 
-    @Override
-    public void setOnMatrixChangeListener(PhotoViewAttacher.OnMatrixChangedListener listener) {
-        mAttacher.setOnMatrixChangeListener(listener);
+    override fun setRotationBy(rotationDegree: Float) {
+        ensureAttacher().setRotationBy(rotationDegree)
     }
 
-    @Override
-    public void setOnLongClickListener(OnLongClickListener l) {
-        mAttacher.setOnLongClickListener(l);
+    override fun canZoom(): Boolean = attacher?.canZoom() == true
+
+    override fun getDisplayRect(): RectF? = attacher?.getDisplayRect()
+
+    override fun getDisplayMatrix(): Matrix = attacher?.getDrawMatrix() ?: Matrix()
+
+    override fun setDisplayMatrix(finalMatrix: Matrix): Boolean =
+        attacher?.setDisplayMatrix(finalMatrix) == true
+
+    override fun getMinimumScale(): Float =
+        attacher?.getMinimumScale() ?: IPhotoView.DEFAULT_MIN_SCALE
+
+    override fun getMediumScale(): Float =
+        attacher?.getMediumScale() ?: IPhotoView.DEFAULT_MID_SCALE
+
+    override fun getMaximumScale(): Float =
+        attacher?.getMaximumScale() ?: IPhotoView.DEFAULT_MAX_SCALE
+
+    override fun getScale(): Float = attacher?.getScale() ?: 1f
+
+    override fun getScaleType(): ScaleType =
+        attacher?.getScaleType() ?: ScaleType.FIT_CENTER
+
+    override fun setAllowParentInterceptOnEdge(allow: Boolean) {
+        attacher?.setAllowParentInterceptOnEdge(allow)
     }
 
-    @Override
-    public void setOnPhotoTapListener(PhotoViewAttacher.OnPhotoTapListener listener) {
-        mAttacher.setOnPhotoTapListener(listener);
+    override fun setMinimumScale(minimumScale: Float) {
+        attacher?.setMinimumScale(minimumScale)
     }
 
-    @Override
-    public PhotoViewAttacher.OnPhotoTapListener getOnPhotoTapListener() {
-        return mAttacher.getOnPhotoTapListener();
+    override fun setMediumScale(mediumScale: Float) {
+        attacher?.setMediumScale(mediumScale)
     }
 
-    @Override
-    public void setOnViewTapListener(PhotoViewAttacher.OnViewTapListener listener) {
-        mAttacher.setOnViewTapListener(listener);
+    override fun setMaximumScale(maximumScale: Float) {
+        attacher?.setMaximumScale(maximumScale)
     }
 
-    @Override
-    public PhotoViewAttacher.OnViewTapListener getOnViewTapListener() {
-        return mAttacher.getOnViewTapListener();
+    fun applyZoomConfig(zoomConfig: PreviewGalleryZoomConfig?) {
+        pendingZoomConfig = zoomConfig
+        attacher?.applyZoomConfig(zoomConfig)
     }
 
-    @Override
-    public void setScale(float scale) {
-        mAttacher.setScale(scale);
+    override fun setImageDrawable(drawable: Drawable?) {
+        super.setImageDrawable(drawable)
+        attacher?.update()
     }
 
-    @Override
-    public void setScale(float scale, boolean animate) {
-        mAttacher.setScale(scale, animate);
+    override fun setImageResource(resId: Int) {
+        super.setImageResource(resId)
+        attacher?.update()
     }
 
-    @Override
-    public void setScale(float scale, float focalX, float focalY, boolean animate) {
-        mAttacher.setScale(scale, focalX, focalY, animate);
+    override fun setImageURI(uri: Uri?) {
+        super.setImageURI(uri)
+        attacher?.update()
     }
 
-    @Override
-    public void setScaleType(ScaleType scaleType) {
-        if (null != mAttacher) {
-            mAttacher.setScaleType(scaleType);
-        }
+    override fun setOnMatrixChangeListener(listener: PhotoViewAttacher.OnMatrixChangedListener?) {
+        pendingMatrixListener = listener
+        attacher?.setOnMatrixChangeListener(listener)
     }
 
-    @Override
-    public void setZoomable(boolean zoomable) {
-        mAttacher.setZoomable(zoomable);
+    override fun setOnLongClickListener(listener: View.OnLongClickListener?) {
+        pendingLongClickListener = listener
+        attacher?.setOnLongClickListener(listener)
     }
 
-    @Override
-    public Bitmap getVisibleRectangleBitmap() {
-        return mAttacher.getVisibleRectangleBitmap();
+    override fun setOnPhotoTapListener(listener: PhotoViewAttacher.OnPhotoTapListener?) {
+        pendingPhotoTapListener = listener
+        attacher?.setOnPhotoTapListener(listener)
     }
 
-    @Override
-    public void setZoomTransitionDuration(int milliseconds) {
-        mAttacher.setZoomTransitionDuration(milliseconds);
+    override fun setOnViewTapListener(listener: PhotoViewAttacher.OnViewTapListener?) {
+        pendingViewTapListener = listener
+        attacher?.setOnViewTapListener(listener)
     }
 
-    @Override
-    public IPhotoView getIPhotoViewImplementation() {
-        return mAttacher;
+    override fun setScale(scale: Float) {
+        attacher?.setScale(scale)
     }
 
-    @Override
-    public void setOnDoubleTapListener(GestureDetector.OnDoubleTapListener newOnDoubleTapListener) {
-        mAttacher.setOnDoubleTapListener(newOnDoubleTapListener);
+    override fun setScale(scale: Float, animate: Boolean) {
+        attacher?.setScale(scale, animate)
     }
 
-    /**
-     * 离开窗口时释放手势监听和未完成动画
-     */
-    @Override
-    protected void onDetachedFromWindow() {
-        mAttacher.cleanup();
-        super.onDetachedFromWindow();
+    override fun setScale(scale: Float, focalX: Float, focalY: Float, animate: Boolean) {
+        attacher?.setScale(scale, focalX, focalY, animate)
+    }
+
+    override fun setScaleType(scaleType: ScaleType) {
+        attacher?.setScaleType(scaleType)
+    }
+
+    override fun setZoomable(zoomable: Boolean) {
+        pendingZoomable = zoomable
+        attacher?.setZoomable(zoomable)
+    }
+
+    override fun setZoomTransitionDuration(milliseconds: Int) {
+        attacher?.setZoomTransitionDuration(milliseconds)
+    }
+
+    override fun setOnDoubleTapListener(newOnDoubleTapListener: GestureDetector.OnDoubleTapListener?) {
+        pendingDoubleTapListener = newOnDoubleTapListener
+        attacher?.setOnDoubleTapListener(newOnDoubleTapListener)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        ensureAttacher()
+    }
+
+    override fun onDetachedFromWindow() {
+        attacher?.cleanup()
+        attacher = null
+        super.onDetachedFromWindow()
     }
 }

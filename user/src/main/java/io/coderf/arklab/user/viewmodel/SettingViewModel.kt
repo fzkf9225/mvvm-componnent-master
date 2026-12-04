@@ -12,12 +12,13 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import androidx.core.app.NotificationManagerCompat
-import io.coderf.arklab.common.activity.WebViewActivity
 import io.coderf.arklab.common.api.ConstantsHelper
 import io.coderf.arklab.common.base.BaseViewModel
 import io.coderf.arklab.common.enums.WebViewUrlTypeEnum
 import io.coderf.arklab.common.utils.common.CacheUtil
 import io.coderf.arklab.common.utils.download.UpdateManager
+import io.coderf.arklab.common.webview.WebViewConfig
+import io.coderf.arklab.common.webview.WebViewHelper
 import io.coderf.arklab.common.widget.customview.IconLabelValueView
 import io.coderf.arklab.common.widget.dialog.ConfirmDialog
 import io.coderf.arklab.core.bean.RequestOptions
@@ -104,23 +105,21 @@ class SettingViewModel(
                 }
                 context.startActivity(intent)
             }
-            R.id.tv_privacy_protection_policy -> WebViewActivity.show(
+            R.id.tv_privacy_protection_policy -> WebViewHelper.show(
                 context,
-                "隐私保护政策.html",
-                "隐私保护政策",
-                true,
-                false,
-                AGREEMENT_HOST,
-                WebViewUrlTypeEnum.ASSETS.type
+                WebViewConfig.create("隐私保护政策.html")
+                    .setTitle("隐私保护政策")
+                    .setHasMenu(false)
+                    .setDomain(AGREEMENT_HOST)
+                    .setUrlType(WebViewUrlTypeEnum.ASSETS),
             )
-            R.id.tv_user_agreement -> WebViewActivity.show(
+            R.id.tv_user_agreement -> WebViewHelper.show(
                 context,
-                "用户协议.html",
-                "用户协议",
-                true,
-                false,
-                AGREEMENT_HOST,
-                WebViewUrlTypeEnum.ASSETS.type
+                WebViewConfig.create("用户协议.html")
+                    .setTitle("用户协议")
+                    .setHasMenu(false)
+                    .setDomain(AGREEMENT_HOST)
+                    .setUrlType(WebViewUrlTypeEnum.ASSETS),
             )
         }
     }

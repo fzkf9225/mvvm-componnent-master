@@ -1,7 +1,5 @@
 package io.coderf.arklab.ui.activity;
 
-import android.content.Context;
-import android.content.Intent;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
@@ -25,12 +23,14 @@ import io.coderf.arklab.ui.webview.MediaWebChromeClient;
  *
  * </p>
  *
- * <p>对比：仅需 common 依赖时用 {@link WebViewActivity}；需要相册选图/媒体 Dialog 时用本类。</p>
+ * <p>对比：仅需 common 依赖时用 {@link WebViewActivity}；需要相册选图/媒体 Dialog 时用本类。
+ * 启动请用 {@link io.coderf.arklab.common.webview.WebViewHelper#show(android.content.Context, io.coderf.arklab.common.webview.WebViewConfig, Class)}，
+ * activityClass 传 {@code UiWebViewActivity.class}。</p>
  *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @updated 2026/12/4 15:20
  */
 public class UiWebViewActivity extends WebViewActivity {
 
@@ -63,45 +63,4 @@ public class UiWebViewActivity extends WebViewActivity {
         );
     }
 
-    public static void show(Context context, String loadUrl, String titleText) {
-        show(context, loadUrl, titleText, true, true);
-    }
-
-    public static void show(Context context, String loadUrl, String titleText, boolean hasToolbar) {
-        show(context, loadUrl, titleText, hasToolbar, true);
-    }
-
-    public static void show(Context context, String loadUrl, String titleText,
-                            boolean hasToolbar, boolean hasMenu) {
-        Intent intent = new Intent(context, UiWebViewActivity.class);
-        Bundle bundle = new Bundle();
-        bundle.putString(LOAD_URL, loadUrl);
-        bundle.putString(TITLE, titleText);
-        bundle.putBoolean(TOOLBAR, hasToolbar);
-        bundle.putBoolean(HAS_MENU, hasMenu);
-        intent.putExtras(bundle);
-        context.startActivity(intent);
-    }
-
-    public static void show(Context context, String loadUrl, String titleText,
-                            boolean hasToolbar, boolean hasMenu, String domain, int urlType) {
-        Intent intent = new Intent(context, UiWebViewActivity.class);
-        Bundle bundle = new Bundle();
-        bundle.putString(LOAD_URL, loadUrl);
-        bundle.putString(TITLE, titleText);
-        bundle.putBoolean(TOOLBAR, hasToolbar);
-        bundle.putBoolean(HAS_MENU, hasMenu);
-        bundle.putString(DOMAIN, domain);
-        bundle.putInt(URL_TYPE, urlType);
-        intent.putExtras(bundle);
-        context.startActivity(intent);
-    }
-
-    public static void show(Context context, Bundle bundle) {
-        Intent intent = new Intent(context, UiWebViewActivity.class);
-        intent.putExtras(bundle);
-        context.startActivity(intent);
-    }
-
 }
-

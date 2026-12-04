@@ -2,16 +2,11 @@ package io.coderf.arklab.demo.viewmodel
 
 import android.app.Application
 import android.text.TextUtils
-import androidx.lifecycle.LiveData
-import androidx.paging.Pager
-import androidx.paging.PagingData
-import androidx.paging.liveData
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.coderf.arklab.common.viewmodel.PagingViewModel
 import io.coderf.arklab.core.bean.RequestOptions
 import io.coderf.arklab.core.bean.RequestResult
 import io.coderf.arklab.core.bean.RoomPagingQuery
-import io.coderf.arklab.core.db.RoomPagingSource
+import io.coderf.arklab.core.db.RoomFlowPagingViewModel
 import io.coderf.arklab.demo.bean.LocalChatMessage
 import io.coderf.arklab.demo.database.LocalChatDatabase
 import io.coderf.arklab.demo.repository.LocalChatPagingRepositoryImpl
@@ -19,17 +14,20 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 /**
- * Room + Paging3 本地发消息 Demo（协程栈）：insert 后 [refreshData] 重建 PagingSource。
+ * Room + Paging3 本地发消息 Demo（[RoomFlowPagingViewModel]）。
+ *
+ * 接入形态对齐 [DemoFlowPagingViewModel]：列表翻页走默认 fetchPage；
+ * insert 后 [refreshData] 重建 PagingSource。
  *
  * @author fz
- * @version 1.1
+ * @version 1.3
  * @since 1.0
- * @updated 2026/11/13
+ * @updated 2026/12/4
  */
 @HiltViewModel
 class DemoLocalChatPagingViewModel @Inject constructor(
     application: Application
-) : PagingViewModel<LocalChatMessage, RoomPagingQuery>(
+) : RoomFlowPagingViewModel<LocalChatMessage, RoomPagingQuery>(
     application,
     LocalChatPagingRepositoryImpl(
         LocalChatDatabase.getInstance(application).localChatMessageDao
@@ -41,19 +39,6 @@ class DemoLocalChatPagingViewModel @Inject constructor(
     }
 
     private val seedStarted = AtomicBoolean(false)
-
-    @Suppress("UNCHECKED_CAST")
-    private val chatRepository: LocalChatPagingRepositoryImpl
-        get() = pagingRepository as LocalChatPagingRepositoryImpl
-
-    override fun createPagingData(): LiveData<PagingData<LocalChatMessage>> {
-        return Pager(pagingConfig) {
-            RoomPagingSource(chatRepository, pagingQuery)
-        }.liveData
-    }
-
-    override val startPage: Int
-        get() = 0
 
     override fun createPagingQuery(): RoomPagingQuery {
         return RoomPagingQuery().apply { orderBy = "createdAt" }
@@ -68,13 +53,13 @@ class DemoLocalChatPagingViewModel @Inject constructor(
             return
         }
         launchRequest(RequestOptions.silent()) {
-            chatRepository.countAll().collectRequest(
+            pagingRepository.countAll().collectRequest(
                 onSuccess = { count ->
                     if (count > 0L) {
                         onReady?.invoke()
                         return@collectRequest
                     }
-                    chatRepository.insert(buildSeedMessages()).collectRequest(
+                    pagingRepository.insert(buildSeedMessages()).collectRequest(
                         onSuccess = { onReady?.invoke() },
                         onError = { error ->
                             seedStarted.set(false)
@@ -100,7 +85,7 @@ class DemoLocalChatPagingViewModel @Inject constructor(
         if (TextUtils.isEmpty(content)) return
         val message = LocalChatMessage(content, System.currentTimeMillis(), true)
         launchRequest(RequestOptions.silent()) {
-            chatRepository.insert(message).collectRequest(
+            pagingRepository.insert(message).collectRequest(
                 onSuccess = {
                     refreshData()
                     onSuccess?.invoke()
@@ -114,7 +99,7 @@ class DemoLocalChatPagingViewModel @Inject constructor(
 
     fun deleteMessage(item: LocalChatMessage, onResult: (RequestResult<Unit>) -> Unit) {
         launchRequest(RequestOptions.silent()) {
-            chatRepository.delete(item).collectRequest(
+            pagingRepository.delete(item).collectRequest(
                 onSuccess = { onResult(RequestResult.Success(Unit)) },
                 onError = { error -> onResult(RequestResult.Error(error)) }
             )

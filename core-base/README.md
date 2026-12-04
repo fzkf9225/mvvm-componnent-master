@@ -2,12 +2,56 @@
 
 框架核心 UI / MVVM 基座：Activity / Fragment / ViewModel、历史 widget、helper，以及 **common 体系的资源与 Binding**（R 包名保持 `io.coderf.arklab.common`）。
 
-当前版本：**2.2.1**  
-Maven：`io.coderf.arklab.core:base:2.2.1`  
+当前版本：**2.3.0**  
+Maven：`io.coderf.arklab.core:base:2.3.0`  
 namespace：`io.coderf.arklab.common`
 
 > 注意：本模块 ≠ Demo case 的 Gradle `:base`。Maven 坐标是 `core:base`，对应工程模块是 **`:core-base`**。  
 > 业务工程升级见 [UPGRADE.md](../UPGRADE.md)（**§0.0：2.2.0 ViewBinding 双轨**）、[MIGRATION-2.0.0.md](../MIGRATION-2.0.0.md)；协程下载见 [UPGRADE.md §0.2](../UPGRADE.md#02-协程下载真内核base-1100)；Loading 可取消见 [QuickStart.md](../QuickStart.md)。
+
+---
+
+## 2.3.0
+
+扫码 / WebView / 视频播放 / 大图预览长按菜单统一入口；旧静态 `show` 与 `ImageSaveDialog` 移除。建议同升 **core-form ≥3.9.2**。
+
+### 破坏性
+
+| 项 | 说明 |
+|----|------|
+| `WebViewActivity` | Java→Kotlin；**删除**全部 `show(Context, …)`。改 `WebViewHelper.show(context, WebViewConfig, …)` / `createIntent` |
+| `VideoPlayerActivity` | Java→Kotlin；**删除** `show` 及 `VIDEO_PATH` / `VIDEO_TITLE` 等类常量。改 `VideoPlayerHelper` + `VideoPlayLaunchConfig` |
+| `ImageSaveDialog` / `ImageSaveDialogConfig` | **删除**；改 `PreviewActionSheetDialog` / `PreviewActionSheetConfig` / `PreviewActionSheetAction` |
+| 预览配置 API | `setGlobalImageSaveDialogConfig` / `setImageSaveDialogConfig` → `setGlobalActionSheetConfig` / `setActionSheetConfig` |
+| 扫码包路径 | `helper.QrScanHelper`、`QRCodeUtil`、`utils.zxing.*` **移除** → `io.coderf.arklab.common.qrcode.**`（`scan` / `decode` / `action` / `model` / `widget`） |
+
+### 兼容增补
+
+| 项 | 说明 |
+|----|------|
+| WebView | 新增 `WebViewConfig`、`WebViewHelper`；支持 `setEnableJsBridge` |
+| 视频 | 新增 `VideoPlayLaunchConfig`、`VideoPlayerHelper`；本地 `Uri` 默认关边播边缓存 |
+| 扫码页 | `CaptureActivity` 重写：冻帧多码点选、风险域名确认、相册 `PickVisualMedia`；共用 `QrCodeConfig` / `DefaultQrCodeActionHandler` |
+| 大图识码 | `PreviewGalleryConfig.setGlobalQrCodeConfig`；长按 `PreviewLongPressHelper`（保存 +「识别图中二维码」） |
+| PhotoView | `PhotoView` / Attacher / 手势等 Java→Kotlin（包名不变）；手势合并为 `ZoomGestureDetector` |
+| 其它 | `ThemeAttrs.surfaceContainerLow`；媒体 Adapter / `AttachmentUtil` 视频改走 Helper；依赖 `kotlinx-coroutines-android` |
+
+### 迁移示例
+
+```kotlin
+WebViewHelper.show(context, WebViewConfig.create(url).setTitle(title))
+VideoPlayerHelper.show(context, VideoPlayLaunchConfig.create(path).setTitle(fileName))
+
+import io.coderf.arklab.common.qrcode.scan.QrScanHelper
+import io.coderf.arklab.common.qrcode.scan.QrScanConfig
+
+PreviewGalleryConfig.setGlobalActionSheetConfig(config)
+PreviewGalleryConfig.setGlobalQrCodeConfig(QrCodeConfig.defaults().copy(confirmBeforeOpen = true))
+```
+
+```gradle
+implementation 'io.coderf.arklab.core:base:2.3.0'
+```
 
 ---
 
@@ -263,7 +307,7 @@ Material3 控件落地补丁：官方已经能表达的圆角 / 描边不再包�
 需要基类 / 通用 UI / Binding 资源时（推荐经 `common`，Maven 仍建议显式钉 base）：
 
 ```gradle
-implementation 'io.coderf.arklab.core:base:2.2.0'
+implementation 'io.coderf.arklab.core:base:2.3.0'
 // 或
 implementation project(':core-base')
 ```

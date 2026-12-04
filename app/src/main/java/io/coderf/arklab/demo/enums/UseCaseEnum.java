@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import io.coderf.arklab.common.activity.VideoPlayerActivity;
+import io.coderf.arklab.common.widget.video.VideoPlayLaunchConfig;
 import io.coderf.arklab.demo.activity.CheckBoxActivity;
 import io.coderf.arklab.demo.activity.CoordinatorActivity;
 import io.coderf.arklab.demo.activity.CustomCameraActivity;
@@ -82,7 +83,7 @@ public enum UseCaseEnum {
     COORDINATOR(CoordinatorActivity.class, "CoordinatorLayout沉浸式", "侧滑标签页面", null),
     ANNOTATION(VerifyActivity.class, "自定义注解测试", "表单注解校验：顶部可切换对齐方式、校验分组（Default/Create/Editor）与遇错即停/收集全部", null),
     FORM_UI(FormDetailActivity.class, "表单样式展示", "封装的表单预览样式，顶部可切换标签对齐（left/top）与正文对齐", null),
-    SCAN_QR_CODE(ScanQrCodeActivity.class, "二维码能力", "ZXING 扫码/相册识码/生成二维码；相册识别与 WebView 文件选择共用 CaptureActivity", null),
+    SCAN_QR_CODE(ScanQrCodeActivity.class, "二维码能力", "扫码/生成单双码/大图长按识码（多码画框点选）/相册·路径·Base64·URL", null),
     GOOGLE_GPS(GoogleGPSActivity.class, "谷歌GPS", "基于Github上的gpslogger工具的gps定位辅助类", null),
     HILT(HiltActivity.class, "Hilt依赖注入", "官方的Hilt依赖注入demo演示", null),
     LOGIN_INTERCEPTION(TargetActivity.class, "登录拦截测试", "测试@NeedLogin注解自动拦截登录功能是否有效", createTargetBundle()),
@@ -97,11 +98,12 @@ public enum UseCaseEnum {
     ;
 
     private static Bundle getVideoBundle() {
-        Bundle bundle = new Bundle();
-        bundle.putString(VideoPlayerActivity.VIDEO_TITLE, "测试标题");
-        bundle.putBoolean(VideoPlayerActivity.CACHE_ENABLE, false);
-        bundle.putString(VideoPlayerActivity.VIDEO_PATH, "http://alvideo.ippzone.com/zyvd/98/90/b753-55fe-11e9-b0d8-00163e0c0248");
-        return bundle;
+        return VideoPlayLaunchConfig.create(
+                        "http://alvideo.ippzone.com/zyvd/98/90/b753-55fe-11e9-b0d8-00163e0c0248"
+                )
+                .setTitle("测试标题")
+                .setCacheEnable(false)
+                .toBundle();
     }
 
     private static Bundle createTargetBundle() {

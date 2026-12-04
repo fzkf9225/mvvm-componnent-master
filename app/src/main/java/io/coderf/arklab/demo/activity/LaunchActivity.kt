@@ -19,12 +19,13 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.Target
 import com.bumptech.glide.request.transition.Transition
 import dagger.hilt.android.AndroidEntryPoint
-import io.coderf.arklab.common.activity.WebViewActivity
 import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
 import io.coderf.arklab.common.enums.WebViewUrlTypeEnum
 import io.coderf.arklab.common.utils.log.LogUtil
 import io.coderf.arklab.common.utils.permission.PermissionManager
 import io.coderf.arklab.common.viewmodel.EmptyViewModel
+import io.coderf.arklab.common.webview.WebViewConfig
+import io.coderf.arklab.common.webview.WebViewHelper
 import io.coderf.arklab.common.widget.dialog.ProtectionGuidelinesDialog
 import io.coderf.arklab.demo.R
 import io.coderf.arklab.demo.databinding.ActivityLaunchBinding
@@ -248,14 +249,13 @@ private var disposable: Disposable? = null
         val userAgreementSpan: ClickableSpan = object : android.text.style.ClickableSpan() {
             override fun onClick(widget: View) {
                 // 这里可以跳转到用户协议页面
-                WebViewActivity.show(
+                WebViewHelper.show(
                     widget.context,
-                    "用户协议.html",
-                    "用户协议",
-                    true,
-                    false,
-                    "io.coderf.arklab.demo",
-                    WebViewUrlTypeEnum.ASSETS.type
+                    WebViewConfig.create("用户协议.html")
+                        .setTitle("用户协议")
+                        .setHasMenu(false)
+                        .setDomain("io.coderf.arklab.demo")
+                        .setUrlType(WebViewUrlTypeEnum.ASSETS),
                 )
             }
 
@@ -272,14 +272,13 @@ private var disposable: Disposable? = null
         val privacyPolicySpan: ClickableSpan = object : android.text.style.ClickableSpan() {
             override fun onClick(widget: View) {
                 // 这里可以跳转到隐私协议页面
-                WebViewActivity.show(
+                WebViewHelper.show(
                     widget.context,
-                    "隐私保护政策.html",
-                    "隐私保护政策",
-                    true,
-                    false,
-                    "io.coderf.arklab.demo",
-                    WebViewUrlTypeEnum.ASSETS.type
+                    WebViewConfig.create("隐私保护政策.html")
+                        .setTitle("隐私保护政策")
+                        .setHasMenu(false)
+                        .setDomain("io.coderf.arklab.demo")
+                        .setUrlType(WebViewUrlTypeEnum.ASSETS),
                 )
             }
 

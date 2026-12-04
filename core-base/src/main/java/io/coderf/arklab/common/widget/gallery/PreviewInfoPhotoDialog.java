@@ -32,10 +32,11 @@ import java.util.List;
 import io.coderf.arklab.common.R;
 import io.coderf.arklab.common.bean.AttachmentBean;
 import io.coderf.arklab.common.utils.common.AttachmentUtil;
+import io.coderf.arklab.common.widget.gallery.helper.PreviewInfoMetaBinder;
 import io.coderf.arklab.core.utils.DensityUtil;
 import io.coderf.arklab.common.utils.common.DrawableUtil;
 import io.coderf.arklab.common.utils.theme.ThemeAttrs;
-import io.coderf.arklab.common.widget.dialog.ImageSaveDialogConfig;
+import io.coderf.arklab.common.widget.dialog.PreviewActionSheetConfig;
 import io.coderf.arklab.common.widget.gallery.adapter.PreviewInfoViewPagerAdapter;
 import io.coderf.arklab.common.widget.gallery.bean.PreviewInfoBean;
 import io.coderf.arklab.common.widget.gallery.config.PreviewGalleryConfig;
@@ -43,6 +44,10 @@ import io.coderf.arklab.common.widget.gallery.config.PreviewGalleryZoomConfig;
 import io.coderf.arklab.common.widget.gallery.config.PreviewInfoConfig;
 import io.coderf.arklab.common.widget.gallery.inter.PreviewInfoMetaHost;
 import io.coderf.arklab.common.widget.gallery.inter.PreviewItemActionHost;
+import io.coderf.arklab.common.qrcode.action.OnQrCodeActionListener;
+import io.coderf.arklab.common.qrcode.action.OnQrCodeRiskListener;
+import io.coderf.arklab.common.qrcode.model.QrCodeConfig;
+import io.coderf.arklab.common.qrcode.decode.QrCodeDetector;
 
 /**
  * created by fz 2026/9/11
@@ -51,9 +56,10 @@ import io.coderf.arklab.common.widget.gallery.inter.PreviewItemActionHost;
  * Dialog 外壳只负责翻页按钮与系统 inset 分发。不替代 {@link PreviewPhotoDialog}。</p>
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2026/9/11
+ * @updated 2026/12/4 11:29
  */
 public class PreviewInfoPhotoDialog extends Dialog
         implements PreviewItemActionHost, PreviewInfoMetaHost {
@@ -108,15 +114,35 @@ public class PreviewInfoPhotoDialog extends Dialog
     @Nullable
     private PreviewGalleryZoomConfig zoomConfig;
     /**
-     * 单次保存弹窗配置，为空时使用全局或内置默认
+     * 单次底部操作栏配置，为空时使用全局或内置默认
      */
     @Nullable
-    private ImageSaveDialogConfig imageSaveDialogConfig;
+    private PreviewActionSheetConfig actionSheetConfig;
     /**
      * 单次视频自动播放；null 时用 {@link PreviewGalleryConfig#isGlobalVideoAutoPlayEnabled()}
      */
     @Nullable
     private Boolean videoAutoPlayEnabled;
+    /**
+     * 单次识码配置；null 时用全局（默认开启）
+     */
+    @Nullable
+    private QrCodeConfig qrCodeConfig;
+    /**
+     * Dialog 级识码器，dismiss 时取消任务
+     */
+    @NonNull
+    private final QrCodeDetector qrCodeDetector = new QrCodeDetector();
+    /**
+     * 识码点击自定义处理；未消费则走默认
+     */
+    @Nullable
+    private OnQrCodeActionListener onQrCodeActionListener;
+    /**
+     * 黑名单命中时的单独处理；未消费则弹默认风险说明
+     */
+    @Nullable
+    private OnQrCodeRiskListener onQrCodeRiskListener;
     /**
      * 图标、文字和间距样式
      */
@@ -279,17 +305,68 @@ public class PreviewInfoPhotoDialog extends Dialog
                 : PreviewGalleryConfig.isGlobalVideoAutoPlayEnabled();
     }
 
-    public PreviewInfoPhotoDialog setImageSaveDialogConfig(@Nullable ImageSaveDialogConfig imageSaveDialogConfig) {
-        this.imageSaveDialogConfig = imageSaveDialogConfig;
+    /**
+     * 设置本次预览底部操作栏样式，仅当前 Dialog 生效。
+     */
+    public PreviewInfoPhotoDialog setActionSheetConfig(@Nullable PreviewActionSheetConfig actionSheetConfig) {
+        this.actionSheetConfig = actionSheetConfig;
         return this;
     }
 
-    public ImageSaveDialogConfig getEffectiveImageSaveDialogConfig() {
-        if (imageSaveDialogConfig != null) {
-            return imageSaveDialogConfig;
+    @NonNull
+    public PreviewActionSheetConfig getEffectiveActionSheetConfig() {
+        if (actionSheetConfig != null) {
+            return actionSheetConfig;
         }
-        ImageSaveDialogConfig global = PreviewGalleryConfig.getGlobalImageSaveDialogConfig();
-        return global != null ? global : ImageSaveDialogConfig.empty();
+        PreviewActionSheetConfig global = PreviewGalleryConfig.getGlobalActionSheetConfig();
+        return global != null ? global : PreviewActionSheetConfig.empty();
+    }
+
+    /**
+     * 设置本次识码配置；null 表示使用全局配置。
+     */
+    public PreviewInfoPhotoDialog setQrCodeConfig(@Nullable QrCodeConfig qrCodeConfig) {
+        this.qrCodeConfig = qrCodeConfig;
+        return this;
+    }
+
+    @NonNull
+    public QrCodeConfig getEffectiveQrCodeConfig() {
+        return qrCodeConfig != null ? qrCodeConfig : PreviewGalleryConfig.getGlobalQrCodeConfig();
+    }
+
+    @NonNull
+    public QrCodeDetector getQrCodeDetector() {
+        return qrCodeDetector;
+    }
+
+    /**
+     * 自定义识码结果处理。return true 已消费；false 回落默认（若未关闭）。
+     */
+    public PreviewInfoPhotoDialog setOnQrCodeActionListener(
+            @Nullable OnQrCodeActionListener onQrCodeActionListener) {
+        this.onQrCodeActionListener = onQrCodeActionListener;
+        return this;
+    }
+
+    @Nullable
+    public OnQrCodeActionListener getOnQrCodeActionListener() {
+        return onQrCodeActionListener;
+    }
+
+    /**
+     * 只定制黑名单命中后的处理。return true 已处理，不再弹默认风险说明；
+     * false 仍阻止打开并使用默认说明。未命中黑名单的链接不会进入此回调。
+     */
+    public PreviewInfoPhotoDialog setOnQrCodeRiskListener(
+            @Nullable OnQrCodeRiskListener onQrCodeRiskListener) {
+        this.onQrCodeRiskListener = onQrCodeRiskListener;
+        return this;
+    }
+
+    @Nullable
+    public OnQrCodeRiskListener getOnQrCodeRiskListener() {
+        return onQrCodeRiskListener;
     }
 
     /**
@@ -828,6 +905,7 @@ public class PreviewInfoPhotoDialog extends Dialog
 
     @Override
     public void dismiss() {
+        qrCodeDetector.cancelAll();
         if (pageAdapter != null) {
             pageAdapter.releaseAllPlayers();
         }

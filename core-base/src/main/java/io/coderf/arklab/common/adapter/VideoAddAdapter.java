@@ -20,7 +20,6 @@ import java.util.Objects;
 import java.util.stream.IntStream;
 
 import io.coderf.arklab.common.R;
-import io.coderf.arklab.common.activity.VideoPlayerActivity;
 import io.coderf.arklab.common.base.BaseViewHolder;
 import io.coderf.arklab.common.bean.AttachmentBean;
 import io.coderf.arklab.common.databinding.AdapterVideoAddItemBinding;

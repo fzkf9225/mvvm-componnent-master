@@ -6,8 +6,9 @@ import android.text.Spanned
 import android.text.TextPaint
 import android.text.style.ClickableSpan
 import android.view.View
-import io.coderf.arklab.common.activity.WebViewActivity
 import io.coderf.arklab.common.enums.WebViewUrlTypeEnum
+import io.coderf.arklab.common.webview.WebViewConfig
+import io.coderf.arklab.common.webview.WebViewHelper
 
 /**
  * 登录页协议富文本（纯 UI 侧，不进入 ViewModel）。
@@ -59,14 +60,13 @@ object LoginAgreementMarkup {
         spannable.setSpan(
             object : ClickableSpan() {
                 override fun onClick(widget: View) {
-                    WebViewActivity.show(
+                    WebViewHelper.show(
                         widget.context,
-                        assetUrl,
-                        title,
-                        true,
-                        false,
-                        "io.coderf.arklab.demo",
-                        WebViewUrlTypeEnum.ASSETS.type
+                        WebViewConfig.create(assetUrl)
+                            .setTitle(title)
+                            .setHasMenu(false)
+                            .setDomain("io.coderf.arklab.demo")
+                            .setUrlType(WebViewUrlTypeEnum.ASSETS),
                     )
                 }
 

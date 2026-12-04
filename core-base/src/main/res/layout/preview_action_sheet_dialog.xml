@@ -2,41 +2,35 @@
 <layout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <data>
-
-    </data>
+    <data />
 
     <LinearLayout
-        android:id="@+id/save_dialog_root"
+        android:id="@+id/preview_action_sheet_root"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
         android:orientation="vertical">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/save_local"
+        <!-- 选项整块圆角容器：内部分割线、无条目间距；底色由代码设置 -->
+        <LinearLayout
+            android:id="@+id/action_container"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
-            style="@style/Widget.App.Button.TextButton"
-            app:cornerRadius="8dp"
-            app:backgroundTint="?attr/colorSurface"
-            android:gravity="center"
-            android:text="@string/save_to_local"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="17sp" />
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
 
+        <!-- 取消独立一块，与上方菜单留间距 -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/button_cancel"
+            style="@style/Widget.App.Button.TextButton"
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:layout_marginTop="10dp"
-            style="@style/Widget.App.Button.TextButton"
-            app:cornerRadius="8dp"
-            app:backgroundTint="?attr/colorSurface"
             android:gravity="center"
             android:text="@string/cancel"
             android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="16sp" />
-
+            android:textSize="16sp"
+            app:backgroundTint="@null"
+            app:cornerRadius="12dp"
+            app:rippleColor="?attr/colorOutlineVariant" />
     </LinearLayout>
 </layout>

@@ -91,6 +91,16 @@ public final class ThemeAttrs {
                 ContextCompat.getColor(context, R.color.surfaceContainer));
     }
 
+    /**
+     * 略低于 surface 的浅灰层（亮色近白灰，暗色近 surface）。
+     * 适合 ActionSheet 取消按钮等「比选项略灰一档」的底。
+     */
+    @ColorInt
+    public static int surfaceContainerLow(@NonNull Context context) {
+        return color(context, com.google.android.material.R.attr.colorSurfaceContainerLow,
+                ContextCompat.getColor(context, R.color.surfaceContainerLow));
+    }
+
     /** Dialog / Popup / BottomSheet / 菜单。 */
     @ColorInt
     public static int surfaceContainerHigh(@NonNull Context context) {

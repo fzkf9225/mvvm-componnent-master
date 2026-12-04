@@ -36,11 +36,9 @@ import io.coderf.arklab.common.utils.common.LivePhotoInfo;
 import io.coderf.arklab.common.utils.common.MotionPhotoResolver;
 import io.coderf.arklab.common.utils.common.ShapeUtils;
 import io.coderf.arklab.common.utils.log.LogUtil;
-import io.coderf.arklab.common.widget.gallery.attacher.PhotoViewAttacher;
 import io.coderf.arklab.common.widget.gallery.bean.PreviewInfoBean;
 import io.coderf.arklab.common.widget.gallery.config.PreviewGalleryZoomConfig;
 import io.coderf.arklab.common.widget.gallery.impl.PhotoView;
-import io.coderf.arklab.common.widget.gallery.inter.IPhotoView;
 import io.coderf.arklab.core.utils.DensityUtil;
 import io.coderf.arklab.core.utils.CoreExecutors;
 
@@ -674,15 +672,12 @@ public class LivePhotoView extends FrameLayout {
      */
     @SuppressLint("ClickableViewAccessibility")
     private void installTouchHook() {
-        IPhotoView impl = stillView.getIPhotoViewImplementation();
-        if (!(impl instanceof PhotoViewAttacher attacher)) {
-            return;
-        }
         stillView.setOnTouchListener((v, event) -> {
             if (motionEnabled && holdToPlayEnabled) {
                 handleHoldToPlay(event);
             }
-            return attacher.onTouch(v, event);
+            // detach 后 PhotoView 会重建 Attacher，需每次取当前实例
+            return stillView.getAttacher().onTouch(v, event);
         });
     }
 

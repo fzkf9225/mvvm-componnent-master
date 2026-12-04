@@ -1,254 +1,86 @@
-package io.coderf.arklab.common.widget.gallery.inter;
+package io.coderf.arklab.common.widget.gallery.inter
 
-import android.graphics.Bitmap;
-import android.graphics.Matrix;
-import android.graphics.RectF;
-import android.view.GestureDetector;
-import android.view.View;
-import com.google.android.material.imageview.ShapeableImageView;
-
-import io.coderf.arklab.common.widget.gallery.config.PreviewGalleryZoomConfig;
-import io.coderf.arklab.common.widget.gallery.attacher.PhotoViewAttacher;
-
+import android.graphics.Matrix
+import android.graphics.RectF
+import android.view.GestureDetector
+import android.view.View
+import android.widget.ImageView
+import io.coderf.arklab.common.widget.gallery.attacher.PhotoViewAttacher
+import io.coderf.arklab.common.widget.gallery.config.PreviewGalleryZoomConfig
 
 /**
- * IPhotoView 接口。
+ * 可缩放图片视图的对外能力约定。
  *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @created 2026/12/4 15:54
  */
-public interface IPhotoView {
+interface IPhotoView {
 
-    /**
-     * 默认最大缩放倍数，与 {@link PreviewGalleryZoomConfig#DEFAULT_MAX_SCALE} 保持一致
-     */
-    public static final float DEFAULT_MAX_SCALE = PreviewGalleryZoomConfig.DEFAULT_MAX_SCALE;
-    /**
-     * 双击切换使用的默认中等缩放倍数
-     */
-    public static final float DEFAULT_MID_SCALE = 1.75f;
-    /**
-     * 默认最小缩放倍数，即适配屏幕后的原始大小
-     */
-    public static final float DEFAULT_MIN_SCALE = 1.0f;
-    /**
-     * 默认缩放动画时长，单位毫秒
-     */
-    public static final int DEFAULT_ZOOM_DURATION = 200;
+    fun canZoom(): Boolean
 
-    /**
-     * 如果 PhotoView 设置为允许缩放图片，则返回 true。
-     *
-     * @return 如果 PhotoView 允许缩放，返回 true。
-     */
-    boolean canZoom();
+    fun getDisplayRect(): RectF?
 
-    /**
-     * 获取当前显示的 Drawable 的显示矩形。该矩形相对于此视图，并包括所有缩放和位移。
-     *
-     * @return 当前显示的 Drawable 的矩形区域
-     */
-    RectF getDisplayRect();
+    fun setDisplayMatrix(finalMatrix: Matrix): Boolean
 
-    /**
-     * 设置当前显示的 Drawable 的显示矩阵。该矩形相对于此视图，并包括所有缩放和位移。
-     *
-     * @param finalMatrix 目标矩阵，用于设置 PhotoView
-     * @return 如果矩形成功应用，则返回 true
-     */
-    boolean setDisplayMatrix(Matrix finalMatrix);
+    fun getDisplayMatrix(): Matrix
 
-    /**
-     * 获取当前显示的 Drawable 的显示矩阵。该矩形相对于此视图，并包括所有缩放和位移。
-     *
-     * @return 当前显示的矩阵
-     */
-    Matrix getDisplayMatrix();
+    fun getMinimumScale(): Float
 
-    /**
-     * @return 当前的最小缩放级别。该值的含义取决于当前 {@link ShapeableImageView.ScaleType}。
-     */
-    float getMinimumScale();
+    fun getMediumScale(): Float
 
-    /**
-     * @return 当前的中等缩放级别。该值的含义取决于当前 {@link ShapeableImageView.ScaleType}。
-     */
-    float getMediumScale();
+    fun getMaximumScale(): Float
 
-    /**
-     * @return 当前的最大缩放级别。该值的含义取决于当前 {@link ShapeableImageView.ScaleType}。
-     */
-    float getMaximumScale();
+    fun getScale(): Float
 
-    /**
-     * 返回当前的缩放值
-     *
-     * @return float - 当前的缩放值
-     */
-    float getScale();
+    fun getScaleType(): ImageView.ScaleType
 
-    /**
-     * 返回当前 ShapeableImageView 使用的缩放类型。
-     *
-     * @return 当前的 ShapeableImageView.ScaleType
-     */
-    ShapeableImageView.ScaleType getScaleType();
+    fun setAllowParentInterceptOnEdge(allow: Boolean)
 
-    /**
-     * 是否允许 ShapeableImageView 的父级在图片滚动到其水平边缘时拦截触摸事件。
-     *
-     * @param allow 是否允许父级拦截事件
-     */
-    void setAllowParentInterceptOnEdge(boolean allow);
+    fun setMinimumScale(minimumScale: Float)
 
-    /**
-     * 设置最小缩放级别。该值的含义取决于当前 {@link ShapeableImageView.ScaleType}。
-     *
-     * @param minimumScale 最小允许的缩放值
-     */
-    void setMinimumScale(float minimumScale);
+    fun setMediumScale(mediumScale: Float)
 
-    /**
-     * 设置中等缩放级别。该值的含义取决于当前 {@link ShapeableImageView.ScaleType}。
-     *
-     * @param mediumScale 中等缩放预设值
-     */
-    void setMediumScale(float mediumScale);
+    fun setMaximumScale(maximumScale: Float)
 
-    /**
-     * 设置最大缩放级别。该值的含义取决于当前 {@link ShapeableImageView.ScaleType}。
-     *
-     * @param maximumScale 最大允许的缩放值
-     */
-    void setMaximumScale(float maximumScale);
+    fun setOnLongClickListener(listener: View.OnLongClickListener?)
 
-    /**
-     * 注册一个回调函数，当此视图显示的照片被长按时调用。
-     *
-     * @param listener - 要注册的监听器。
-     */
-    void setOnLongClickListener(View.OnLongClickListener listener);
+    fun setOnMatrixChangeListener(listener: PhotoViewAttacher.OnMatrixChangedListener?)
 
-    /**
-     * 注册一个回调函数，当此视图的矩阵发生变化时调用。一个示例是用户平移或缩放照片。
-     *
-     * @param listener - 要注册的监听器。
-     */
-    void setOnMatrixChangeListener(PhotoViewAttacher.OnMatrixChangedListener listener);
+    fun setOnPhotoTapListener(listener: PhotoViewAttacher.OnPhotoTapListener?)
 
-    /**
-     * 注册一个回调函数，当此视图显示的照片被单击时调用。
-     *
-     * @param listener - 要注册的监听器。
-     */
-    void setOnPhotoTapListener(PhotoViewAttacher.OnPhotoTapListener listener);
+    fun setOnViewTapListener(listener: PhotoViewAttacher.OnViewTapListener?)
 
-    /**
-     * 返回一个回调监听器，当此视图显示的照片被单击时调用。
-     *
-     * @return 当前设置的 PhotoViewAttacher.OnPhotoTapListener，可能为 null
-     */
-    PhotoViewAttacher.OnPhotoTapListener getOnPhotoTapListener();
+    fun setRotationTo(rotationDegree: Float)
 
-    /**
-     * 注册一个回调函数，当此视图被单击时调用。
-     *
-     * @param listener - 要注册的监听器。
-     */
-    void setOnViewTapListener(PhotoViewAttacher.OnViewTapListener listener);
+    fun setRotationBy(rotationDegree: Float)
 
-    /**
-     * 启用通过 PhotoView 内部函数进行旋转。
-     *
-     * @param rotationDegree - 旋转角度，范围应在 0 到 360 之间
-     */
-    void setRotationTo(float rotationDegree);
+    fun setScale(scale: Float)
 
-    /**
-     * 启用通过 PhotoView 内部函数进行旋转。
-     *
-     * @param rotationDegree - 旋转角度，范围应在 0 到 360 之间
-     */
-    void setRotationBy(float rotationDegree);
+    fun setScale(scale: Float, animate: Boolean)
 
-    /**
-     * 返回一个回调监听器，当此视图被单击时调用。
-     *
-     * @return 当前设置的 PhotoViewAttacher.OnViewTapListener，可能为 null
-     */
-    PhotoViewAttacher.OnViewTapListener getOnViewTapListener();
+    fun setScale(scale: Float, focalX: Float, focalY: Float, animate: Boolean)
 
-    /**
-     * 将当前缩放值更改为指定的值。
-     *
-     * @param scale - 要缩放到的值
-     */
-    void setScale(float scale);
+    fun setScaleType(scaleType: ImageView.ScaleType)
 
-    /**
-     * 将当前缩放值更改为指定的值。
-     *
-     * @param scale   - 要缩放到的值
-     * @param animate - 是否启用缩放动画
-     */
-    void setScale(float scale, boolean animate);
+    fun setZoomable(zoomable: Boolean)
 
-    /**
-     * 将当前缩放值更改为指定的值，并围绕给定的焦点进行缩放。
-     *
-     * @param scale   - 要缩放到的值
-     * @param focalX  - X 轴焦点
-     * @param focalY  - Y 轴焦点
-     * @param animate - 是否启用缩放动画
-     */
-    void setScale(float scale, float focalX, float focalY, boolean animate);
+    fun setZoomTransitionDuration(milliseconds: Int)
 
-    /**
-     * 控制图像应如何调整大小或移动以匹配 ShapeableImageView 的大小。任何缩放或平移都会在此 {@link
-     * ShapeableImageView.ScaleType} 的范围内发生。
-     *
-     * @param scaleType - 期望的缩放模式。
-     */
-    void setScaleType(ShapeableImageView.ScaleType scaleType);
+    fun setOnDoubleTapListener(newOnDoubleTapListener: GestureDetector.OnDoubleTapListener?)
 
-    /**
-     * 允许启用/禁用 ShapeableImageView 的缩放功能。当禁用时，ShapeableImageView 会恢复为使用 FIT_CENTER 矩阵。
-     *
-     * @param zoomable - 是否启用缩放功能。
-     */
-    void setZoomable(boolean zoomable);
+    companion object {
+        /** 默认最大缩放倍数，与 [PreviewGalleryZoomConfig.DEFAULT_MAX_SCALE] 一致 */
+        const val DEFAULT_MAX_SCALE: Float = PreviewGalleryZoomConfig.DEFAULT_MAX_SCALE
 
-    void setPhotoViewRotation(float rotationDegree);
+        /** 双击切换使用的默认中等缩放倍数 */
+        const val DEFAULT_MID_SCALE: Float = 1.75f
 
-    /**
-     * 提取当前可见区域并转换为 Bitmap 对象，如果尚未加载图片或 ShapeableImageView 已被销毁，则返回 {@code null}。
-     *
-     * @return 当前可见区域的 Bitmap，或者 null
-     */
-    Bitmap getVisibleRectangleBitmap();
+        /** 默认最小缩放倍数（适配屏幕后的原始大小） */
+        const val DEFAULT_MIN_SCALE: Float = 1.0f
 
-    /**
-     * 允许更改缩放过渡速度，默认值为 200（PhotoViewAttacher.DEFAULT_ZOOM_DURATION）。
-     * 如果提供负值，则默认为 200。
-     *
-     * @param milliseconds 缩放插值的持续时间
-     */
-    void setZoomTransitionDuration(int milliseconds);
-
-    /**
-     * 返回 IPhotoView 的实例（例如 PhotoViewAttacher），可以用于提供更好的集成。
-     *
-     * @return 如果可用，则返回 IPhotoView 实现实例，否则返回 null。
-     */
-    IPhotoView getIPhotoViewImplementation();
-
-    /**
-     * 设置自定义双击监听器，以拦截默认的功能。要将行为重置为默认值，可以传递 "null" 或 PhotoViewAttacher.defaultOnDoubleTapListener 公共字段。
-     *
-     * @param newOnDoubleTapListener 要设置的自定义 OnDoubleTapListener
-     */
-    public void setOnDoubleTapListener(GestureDetector.OnDoubleTapListener newOnDoubleTapListener);
+        /** 默认缩放动画时长，毫秒 */
+        const val DEFAULT_ZOOM_DURATION: Int = 200
+    }
 }
-

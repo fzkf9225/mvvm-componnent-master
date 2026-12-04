@@ -28,7 +28,8 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-import io.coderf.arklab.common.activity.VideoPlayerActivity;
+import io.coderf.arklab.common.widget.video.VideoPlayLaunchConfig;
+import io.coderf.arklab.common.widget.video.VideoPlayerHelper;
 import io.coderf.arklab.common.api.AppManager;
 import io.coderf.arklab.common.api.Config;
 import io.coderf.arklab.common.api.ConstantsHelper;
@@ -607,10 +608,10 @@ public class AttachmentUtil {
                         .currentPosition(0)
                         .show();
             } else if (mediaType == AttachmentTypeEnum.VIDEO) {
-                Bundle bundleVideo = new Bundle();
-                bundleVideo.putString(VideoPlayerActivity.VIDEO_TITLE, url);
-                bundleVideo.putString(VideoPlayerActivity.VIDEO_PATH, url);
-                VideoPlayerActivity.show(mContext, bundleVideo);
+                VideoPlayerHelper.show(
+                        mContext,
+                        VideoPlayLaunchConfig.create(url).setTitle(url)
+                );
             } else if (mediaType == AttachmentTypeEnum.AUDIO) {
                 openWithViewIntent(mContext, Uri.parse(url), getMimeType(url));
             } else {
@@ -657,10 +658,10 @@ public class AttachmentUtil {
                     .currentPosition(0)
                     .show();
         } else if (mediaType == AttachmentTypeEnum.VIDEO) {
-            Bundle bundleVideo = new Bundle();
-            bundleVideo.putString(VideoPlayerActivity.VIDEO_TITLE, fileName);
-            bundleVideo.putString(VideoPlayerActivity.VIDEO_PATH, absolutePath);
-            VideoPlayerActivity.show(mContext, bundleVideo);
+            VideoPlayerHelper.show(
+                    mContext,
+                    VideoPlayLaunchConfig.create(absolutePath).setTitle(fileName)
+            );
         } else {
             try {
                 File file = new File(absolutePath);
@@ -687,10 +688,10 @@ public class AttachmentUtil {
                         .currentPosition(0)
                         .show();
             } else if (mediaType == AttachmentTypeEnum.VIDEO) {
-                Bundle bundleVideo = new Bundle();
-                bundleVideo.putString(VideoPlayerActivity.VIDEO_TITLE, uriPath);
-                bundleVideo.putString(VideoPlayerActivity.VIDEO_PATH, uriPath);
-                VideoPlayerActivity.show(mContext, bundleVideo);
+                VideoPlayerHelper.show(
+                        mContext,
+                        VideoPlayLaunchConfig.create(uriPath).setTitle(uriPath)
+                );
             } else {
                 String type = mContext.getContentResolver().getType(uri);
                 openWithViewIntent(mContext, uri, TextUtils.isEmpty(type) ? getMimeType(uriPath) : type);

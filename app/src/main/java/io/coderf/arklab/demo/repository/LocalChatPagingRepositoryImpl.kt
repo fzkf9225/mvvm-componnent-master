@@ -1,18 +1,19 @@
 package io.coderf.arklab.demo.repository
 
-import io.coderf.arklab.core.db.RoomDataRepository
+import io.coderf.arklab.core.bean.RoomPagingQuery
+import io.coderf.arklab.core.db.RoomPagingRepository
 import io.coderf.arklab.demo.bean.LocalChatMessage
 import io.coderf.arklab.demo.database.LocalChatMessageDao
 
 /**
- * Demo：本地聊天消息仓库（协程栈 [RoomDataRepository]）。
- * 分页走 [io.coderf.arklab.core.db.RoomPagingSource]。
+ * Demo：本地聊天消息分页仓库（协程栈 [RoomPagingRepository]）。
+ * 列表翻页走默认 [RoomPagingRepository.fetchPage]。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
- * @updated 2026/10/28
+ * @updated 2026/12/4
  */
 class LocalChatPagingRepositoryImpl(
     roomDao: LocalChatMessageDao
-) : RoomDataRepository<LocalChatMessage, LocalChatMessageDao>(roomDao)
+) : RoomPagingRepository<LocalChatMessage, RoomPagingQuery, LocalChatMessageDao>(roomDao)

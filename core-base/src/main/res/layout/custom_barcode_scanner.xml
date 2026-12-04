@@ -7,7 +7,7 @@
         android:layout_height="match_parent"
         android:id="@+id/zxing_barcode_surface"/>
 
-    <io.coderf.arklab.common.utils.zxing.CustomViewfinderView
+    <io.coderf.arklab.common.qrcode.widget.CustomViewfinderView
         android:layout_width="match_parent"
         app:lineColor="?attr/colorPrimary"
         app:cornerColor="?attr/colorPrimary"

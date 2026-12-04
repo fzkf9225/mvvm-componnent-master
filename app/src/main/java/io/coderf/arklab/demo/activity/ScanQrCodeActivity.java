@@ -1,65 +1,82 @@
 package io.coderf.arklab.demo.activity;
-import android.content.ContentResolver;
+
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.ParcelFileDescriptor;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
+import androidx.annotation.Nullable;
 
 import com.google.zxing.Result;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import javax.inject.Inject;
 
 import dagger.hilt.android.AndroidEntryPoint;
 import io.coderf.arklab.common.activity.CaptureActivity;
-import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.base.BaseException;
-import io.coderf.arklab.common.helper.QrScanHelper;
-import io.coderf.arklab.common.helper.bean.QrScanConfig;
-import io.coderf.arklab.common.utils.common.QRCodeUtil;
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
+import io.coderf.arklab.common.qrcode.action.OnQrCodeRiskListener;
+import io.coderf.arklab.common.qrcode.decode.QRCodeUtil;
+import io.coderf.arklab.common.qrcode.model.QrCodeConfig;
+import io.coderf.arklab.common.qrcode.scan.QrScanConfig;
+import io.coderf.arklab.common.qrcode.scan.QrScanHelper;
 import io.coderf.arklab.common.utils.download.DownloadManager;
-import io.coderf.arklab.demo.R;
+import io.coderf.arklab.common.utils.theme.ThemeAttrs;
+import io.coderf.arklab.common.widget.dialog.MessageDialog;
+import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog;
 import io.coderf.arklab.demo.databinding.ActivityQrCodeBinding;
 import io.coderf.arklab.demo.viewmodel.ScanQrCodeViewModel;
-import io.coderf.arklab.media.MediaBuilder;
 import io.coderf.arklab.media.MediaHelper;
+import io.coderf.arklab.media.bean.MediaBean;
 import io.coderf.arklab.media.bean.MediaResult;
 import io.coderf.arklab.media.dialog.OpenImageDialog;
 import io.coderf.arklab.media.enums.MediaPickerTypeEnum;
 import io.coderf.arklab.media.enums.MediaTypeEnum;
+import io.coderf.arklab.media.module.ActivityMediaHelper;
 import io.reactivex.rxjava3.disposables.Disposable;
-import io.coderf.arklab.common.utils.theme.ThemeAttrs;
 
 /**
- * 二维码能力演示：实时扫码、相册识码、Base64/URL/本地路径识别、生成二维码。
- * <p>扫码页统一使用 {@link CaptureActivity}（支持相册选图识码），与 {@link io.coderf.arklab.common.activity.WebViewActivity} JSBridge 一致。</p>
+ * 二维码能力演示：实时扫码、生成单/双码、大图预览长按识码、相册/路径/Base64/URL 识别。
+ * <p>扫码页统一使用 {@link CaptureActivity}（支持相册选图识码）。</p>
  *
  * @author fz
- * @version 1.0
+ * @version 1.5
  * @since 1.0
- * @updated 2026/9/12
+ * @updated 2026/12/4 15:00
  */
 @AndroidEntryPoint
 public class ScanQrCodeActivity extends BaseVbActivity<ScanQrCodeViewModel, ActivityQrCodeBinding> {
-private QrScanHelper qrScanHelper;
-    private MediaHelper mediaHelper;
 
-    /** 相册识码时复用，与 {@link #identifyUri} 配合 */
+    private final ExecutorService decodeExecutor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    @Inject
+    @ActivityMediaHelper
+    MediaHelper mediaHelper;
+
+    private QrScanHelper qrScanHelper;
     private CallbackContext callbackContext;
+    @Nullable
+    private Bitmap previewBitmap;
 
     @Override
     public String setTitleBar() {
-        return "扫码示例";
+        return "二维码能力";
     }
 
     @Override
@@ -67,7 +84,7 @@ private QrScanHelper qrScanHelper;
         callbackContext = new CallbackContext() {
             @Override
             public void success(String data) {
-                binding.tvScanInfo.setText("识别成功: " + data);
+                binding.tvScanInfo.setText("识别成功\n" + data);
             }
 
             @Override
@@ -76,29 +93,32 @@ private QrScanHelper qrScanHelper;
             }
         };
 
-        mediaHelper = new MediaBuilder(this)
-                .bindLifeCycle(this)
+        // 与 MediaActivity 相同：注入 MediaHelper + PICK，选图后用 Uri 直接识码（勿 toString 再 parse）
+        mediaHelper.getMediaBuilder()
                 .setImageMaxSelectedCount(1)
-                .setChooseType(MediaPickerTypeEnum.PICK)
-                .builder();
+                .setChooseType(MediaPickerTypeEnum.PICK);
         mediaHelper.getMediaResultLiveData().observe(this, result -> {
-            if (!(result instanceof MediaResult.Pick) || result.isEmpty()) {
+            if (result == null || result.isEmpty() || !(result instanceof MediaResult.Pick)) {
                 return;
             }
-            if (result.getMediaType() == MediaTypeEnum.IMAGE) {
-                identifyUri(result.getMediaBean().getMediaList().get(0).toString(), callbackContext);
+            MediaBean mediaBean = result.getMediaBean();
+            if (mediaBean.getMediaType() != MediaTypeEnum.IMAGE
+                    || mediaBean.getMediaList() == null
+                    || mediaBean.getMediaList().isEmpty()) {
+                return;
             }
+            identifyUri(mediaBean.getMediaList().get(0), callbackContext);
         });
 
         qrScanHelper = new QrScanHelper(this, new QrScanHelper.Callback() {
             @Override
             public void onSuccess(@NonNull String content) {
-                binding.tvScanInfo.setText("扫码结果：" + content);
+                binding.tvScanInfo.setText("扫码结果\n" + content);
             }
 
             @Override
             public void onCancel() {
-                binding.tvScanInfo.setText("取消扫码");
+                binding.tvScanInfo.setText("已取消扫码");
             }
 
             @Override
@@ -110,158 +130,305 @@ private QrScanHelper qrScanHelper;
 
     @Override
     public void initData(Bundle bundle) {
-        binding.buttonScan.setOnClickListener(v -> qrScanHelper.launch());
-        binding.buttonCustomScan.setOnClickListener(v -> qrScanHelper.launch(
-                QrScanConfig.defaults()
-                        .setScanColor(ThemeAttrs.error(this))
-                        .setShowFlashLight(false)
-                        .setShowGallery(false)
-        ));
-        binding.createQrCode.setOnClickListener(v -> {
-            String content = binding.editCreateQrcode.getText() != null
-                    ? binding.editCreateQrcode.getText().toString().trim()
-                    : "https://www.baidu.com";
-            createQrCode(content);
+        binding.buttonScan.setOnClickListener(v -> {
+            binding.tvScanInfo.setText("扫码页：多码冻帧点选；http(s)/文本在页内处理。");
+            qrScanHelper.setOnQrCodeRiskListener(null);
+            qrScanHelper.launch(
+                    QrScanConfig.defaults()
+                            .setMultiCodePickEnabled(true)
+                            .setHandleResultInPage(true)
+            );
         });
+        binding.buttonCustomScan.setOnClickListener(v -> {
+            binding.tvScanInfo.setText(
+                    "自定义样式 + 黑名单 example.com / 白名单 baidu.com；页内风险拦截。");
+            qrScanHelper.setOnQrCodeRiskListener(hit -> {
+                new MessageDialog(this)
+                        .setMessageType("扫码风险")
+                        .setMessage("业务接管风险链接：\n" + hit.getRawValue())
+                        .setPositiveText("知道了")
+                        .builder()
+                        .show();
+                binding.tvScanInfo.setText("扫码风险已接管\n" + hit.getRawValue());
+                return true;
+            });
+            qrScanHelper.launch(
+                    QrScanConfig.defaults()
+                            .setScanColor(ThemeAttrs.error(this))
+                            .setShowFlashLight(false)
+                            .setShowGallery(true)
+                            .setMultiCodePickEnabled(true)
+                            .setHandleResultInPage(true)
+                            .setQrCodeConfig(QrCodeConfig.ofHostLists(
+                                    true,
+                                    Collections.singleton("example.com"),
+                                    true,
+                                    Collections.singleton("baidu.com")
+                            ))
+            );
+        });
+        binding.createQrCode.setOnClickListener(v -> {
+            String content = textOf(binding.editCreateQrcode);
+            if (TextUtils.isEmpty(content)) {
+                content = "https://www.baidu.com";
+            }
+            createSingleQr(content);
+        });
+        binding.createMultiQrCode.setOnClickListener(v -> {
+            String content = textOf(binding.editCreateQrcode);
+            if (TextUtils.isEmpty(content)) {
+                content = "https://www.baidu.com";
+            }
+            createMultiQr(content, "https://chat.deepseek.com/");
+        });
+        binding.buttonPreviewRecognize.setOnClickListener(v -> openPreviewRecognize(false));
+        binding.buttonPreviewConfirm.setOnClickListener(v -> openPreviewRecognize(true));
+        binding.buttonPreviewRisk.setOnClickListener(v -> openRiskPreview(false));
+        binding.buttonPreviewRiskCustom.setOnClickListener(v -> openRiskPreview(true));
         binding.buttonUri.setOnClickListener(v ->
                 mediaHelper.openImageDialog(v, OpenImageDialog.ALBUM));
         binding.buttonBase64.setOnClickListener(v ->
-                identifyBase64(binding.editBase64.getText().toString(), callbackContext));
+                identifyBase64(textOf(binding.editBase64), callbackContext));
         binding.buttonUrl.setOnClickListener(v ->
-                identifyUrl(binding.editUrl.getText().toString(), callbackContext));
+                identifyUrl(textOf(binding.editUrl), callbackContext));
         binding.buttonString.setOnClickListener(v -> {
-            String path = binding.editLocalPath.getText() != null
-                    ? binding.editLocalPath.getText().toString().trim()
-                    : "";
+            String path = textOf(binding.editLocalPath);
             if (TextUtils.isEmpty(path)) {
                 showToast("请输入本地图片绝对路径");
                 return;
             }
             identifyLocalString(path, callbackContext);
         });
+
+        // 默认生成一张单码，方便直接预览
+        createSingleQr("https://www.baidu.com");
     }
 
-    /** 根据输入内容生成二维码（红色前景） */
-    private void createQrCode(String content) {
-        if (TextUtils.isEmpty(content)) {
-            showToast("请输入要编码的内容");
-            return;
-        }
+    private void createSingleQr(@NonNull String content) {
         Bitmap bitmap = QRCodeUtil.createQRCodeBitmap(
                 content,
-                Color.parseColor("#FFFF0000")
+                ThemeAttrs.primary(this)
         );
         if (bitmap == null) {
             showToast("生成二维码失败");
             return;
         }
+        setPreviewBitmap(bitmap);
+        binding.tvScanInfo.setText("已生成单码，点击下方「大图预览」后长按图片识别。");
+    }
+
+    private boolean createMultiQr(@NonNull String leftContent, @NonNull String rightContent) {
+        int accent = ThemeAttrs.primary(this);
+        Bitmap left = QRCodeUtil.createQRCodeBitmap(leftContent, accent);
+        Bitmap right = QRCodeUtil.createQRCodeBitmap(rightContent, Color.parseColor("#FF2E7D32"));
+        if (left == null || right == null) {
+            showToast("生成双码失败");
+            return false;
+        }
+        int gap = 96;
+        int sidePad = 40;
+        int topPad = 40;
+        int width = sidePad * 2 + left.getWidth() + gap + right.getWidth();
+        int height = topPad * 2 + Math.max(left.getHeight(), right.getHeight());
+        Bitmap composed = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(composed);
+        canvas.drawColor(Color.WHITE);
+        canvas.drawBitmap(left, sidePad, topPad, null);
+        canvas.drawBitmap(right, sidePad + left.getWidth() + gap, topPad, null);
+        setPreviewBitmap(composed);
+        binding.tvScanInfo.setText("已生成双码图。大图预览长按 → 识别图中二维码 → 点击圆点选择。");
+        return true;
+    }
+
+    private void setPreviewBitmap(@NonNull Bitmap bitmap) {
+        previewBitmap = bitmap;
         binding.imageQrCode.setImageBitmap(bitmap);
     }
 
     /**
-     * 将 Uri 对应图片转为 Base64（演示用，非扫码主流程）。
+     * @param confirmBeforeOpen true 时 http(s) 先弹出确认框，确定后才打开内置网页
      */
-    public String uriToBase64(Uri uri) {
-        try {
-            ContentResolver resolver = getContentResolver();
-            try (InputStream inputStream = resolver.openInputStream(uri)) {
-                if (inputStream == null) {
-                    return null;
-                }
-                Bitmap bitmap = BitmapFactory.decodeStream(inputStream);
-                if (bitmap == null) {
-                    return null;
-                }
-                ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 100, bos);
-                return Base64.encodeToString(bos.toByteArray(), Base64.DEFAULT);
+    private void openPreviewRecognize(boolean confirmBeforeOpen) {
+        QrCodeConfig config = confirmBeforeOpen
+                ? new QrCodeConfig(
+                true,
+                true,
+                true,
+                QrCodeConfig.HttpOpenMode.INTERNAL_WEBVIEW,
+                null,
+                QrCodeConfig.MultiCodePickMode.MARKER)
+                : QrCodeConfig.defaults();
+        if (confirmBeforeOpen) {
+            binding.tvScanInfo.setText("已开启打开前确认。长按识别后，http(s) 会先弹出链接确认框，点确定才打开。");
+        }
+        showPreview(config);
+    }
+
+    /**
+     * 左码 www.baidu.com 命中白名单，直接打开；右码 risk.example.com 命中黑名单。
+     *
+     * @param customRisk true 时右码由业务弹框接管，false 使用默认风险说明
+     */
+    private void openRiskPreview(boolean customRisk) {
+        if (!createMultiQr("https://www.baidu.com", "https://risk.example.com/phish")) {
+            return;
+        }
+        binding.tvScanInfo.setText(customRisk
+                ? "已开启自定义风险处理。左码仍直接打开，右码由业务弹框接管。"
+                : "已开启黑名单 example.com、白名单 baidu.com。\n左码直接打开，右码弹出风险提示并阻止打开。");
+        OnQrCodeRiskListener riskListener = customRisk ? hit -> {
+            new MessageDialog(this)
+                    .setMessageType("业务拦截")
+                    .setMessage("已由业务接管该风险链接，未使用默认风险弹框。\n" + hit.getRawValue())
+                    .setPositiveText("知道了")
+                    .builder()
+                    .show();
+            binding.tvScanInfo.setText("自定义风险处理\n" + hit.getRawValue());
+            return true;
+        } : null;
+        showPreview(QrCodeConfig.ofHostLists(
+                true,
+                Collections.singleton("example.com"),
+                true,
+                Collections.singleton("baidu.com")
+        ), riskListener);
+    }
+
+    private void showPreview(@NonNull QrCodeConfig config) {
+        showPreview(config, null);
+    }
+
+    private void showPreview(@NonNull QrCodeConfig config,
+                             @Nullable OnQrCodeRiskListener riskListener) {
+        if (previewBitmap == null) {
+            showToast("请先生成二维码");
+            return;
+        }
+        // 每次新文件名，避免同路径被 Glide 缓存成上一张（单码/双码切换）
+        File cacheFile = new File(getCacheDir(), "preview_qr_demo_" + System.currentTimeMillis() + ".png");
+        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(cacheFile)) {
+            if (!previewBitmap.compress(Bitmap.CompressFormat.PNG, 100, fos)) {
+                showToast("准备预览失败");
+                return;
             }
+            fos.flush();
         } catch (IOException e) {
-            e.printStackTrace();
+            showToast("准备预览失败");
+            return;
         }
-        return null;
+        new PreviewPhotoDialog(this)
+                .createImageInfo(cacheFile.getAbsolutePath())
+                .setCanSaveImage(true)
+                .setQrCodeConfig(config)
+                .setOnQrCodeRiskListener(riskListener)
+                .setOnQrCodeActionListener(hit -> {
+                    binding.tvScanInfo.setText("预览识码结果\n" + hit.getRawValue());
+                    // false：不拦截，继续走默认处理（确认框 / 纯文本展示）
+                    return false;
+                })
+                .show();
     }
 
-    /**
-     * 识别 content:// 或 file:// Uri 图片中的二维码。
-     */
-    private void identifyUri(String image, CallbackContext callbackContext) {
-        try {
-            if (TextUtils.isEmpty(image)) {
-                callbackContext.error("识别失败：地址为空");
-                return;
-            }
-            Uri imageUri = Uri.parse(image);
-            ContentResolver contentResolver = getContentResolver();
-            try (ParcelFileDescriptor pfd = contentResolver.openFileDescriptor(imageUri, "r")) {
-                if (pfd == null) {
-                    callbackContext.error("识别失败：无法打开文件");
-                    return;
-                }
-                Bitmap bitmap = BitmapFactory.decodeFileDescriptor(pfd.getFileDescriptor());
-                decodeBitmapAndCallback(bitmap, callbackContext);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            callbackContext.error("识别失败: " + e.getMessage());
+    @Nullable
+    private static String textOf(@Nullable android.widget.EditText editText) {
+        if (editText == null || editText.getText() == null) {
+            return "";
         }
+        return editText.getText().toString().trim();
     }
 
-    /**
-     * 识别本地绝对路径图片中的二维码。
-     */
+    private void identifyUri(@Nullable Uri imageUri, CallbackContext callbackContext) {
+        if (imageUri == null || Uri.EMPTY.equals(imageUri)) {
+            callbackContext.error("识别失败：地址为空");
+            return;
+        }
+        binding.tvScanInfo.setText("识别中…");
+        decodeExecutor.execute(() -> {
+            try {
+                Bitmap bitmap = QRCodeUtil.decodeUri(this, imageUri);
+                postDecodeResult(bitmap, callbackContext);
+            } catch (OutOfMemoryError oom) {
+                oom.printStackTrace();
+                mainHandler.post(() -> callbackContext.error("识别失败: 图片过大"));
+            } catch (Exception e) {
+                e.printStackTrace();
+                mainHandler.post(() -> callbackContext.error("识别失败: " + e.getMessage()));
+            }
+        });
+    }
+
     private void identifyLocalString(String imagePath, CallbackContext callbackContext) {
-        try {
-            if (TextUtils.isEmpty(imagePath)) {
-                callbackContext.error("识别失败：路径为空");
-                return;
-            }
-            File imageFile = new File(imagePath);
-            if (!imageFile.exists()) {
-                callbackContext.error("图片不存在: " + imagePath);
-                return;
-            }
-            Bitmap bitmap = BitmapFactory.decodeFile(imageFile.getAbsolutePath());
-            decodeBitmapAndCallback(bitmap, callbackContext);
-        } catch (Exception e) {
-            e.printStackTrace();
-            callbackContext.error("识别失败: " + e.getMessage());
+        if (TextUtils.isEmpty(imagePath)) {
+            callbackContext.error("识别失败：路径为空");
+            return;
         }
+        File imageFile = new File(imagePath);
+        if (!imageFile.exists()) {
+            callbackContext.error("图片不存在: " + imagePath);
+            return;
+        }
+        binding.tvScanInfo.setText("识别中…");
+        decodeExecutor.execute(() -> {
+            try {
+                Bitmap bitmap = QRCodeUtil.decodeFile(
+                        imageFile.getAbsolutePath(),
+                        QRCodeUtil.DEFAULT_DECODE_MAX_SIDE
+                );
+                postDecodeResult(bitmap, callbackContext);
+            } catch (OutOfMemoryError oom) {
+                oom.printStackTrace();
+                mainHandler.post(() -> callbackContext.error("识别失败: 图片过大"));
+            } catch (Exception e) {
+                e.printStackTrace();
+                mainHandler.post(() -> callbackContext.error("识别失败: " + e.getMessage()));
+            }
+        });
     }
 
-    /**
-     * 识别 Base64 编码图片中的二维码。
-     */
     private void identifyBase64(String image, CallbackContext callbackContext) {
-        try {
-            if (TextUtils.isEmpty(image)) {
-                callbackContext.error("识别失败：Base64 为空");
-                return;
-            }
-            byte[] decodedBytes = Base64.decode(image, Base64.DEFAULT);
-            Bitmap bitmap = BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.length);
-            decodeBitmapAndCallback(bitmap, callbackContext);
-        } catch (Exception e) {
-            e.printStackTrace();
-            callbackContext.error("识别失败: " + e.getMessage());
+        if (TextUtils.isEmpty(image)) {
+            callbackContext.error("识别失败：Base64 为空");
+            return;
         }
+        binding.tvScanInfo.setText("识别中…");
+        decodeExecutor.execute(() -> {
+            try {
+                byte[] decodedBytes = Base64.decode(image, Base64.DEFAULT);
+                Bitmap bitmap = BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.length);
+                postDecodeResult(bitmap, callbackContext);
+            } catch (OutOfMemoryError oom) {
+                oom.printStackTrace();
+                mainHandler.post(() -> callbackContext.error("识别失败: 图片过大"));
+            } catch (Exception e) {
+                e.printStackTrace();
+                mainHandler.post(() -> callbackContext.error("识别失败: " + e.getMessage()));
+            }
+        });
     }
 
-    /**
-     * 下载网络图片后识别二维码。
-     */
     private void identifyUrl(String imageUrl, CallbackContext callbackContext) {
         if (TextUtils.isEmpty(imageUrl)) {
             callbackContext.error("识别失败：URL 为空");
             return;
         }
+        binding.tvScanInfo.setText("识别中…");
         Disposable disposable = DownloadManager.getInstance()
                 .download(this, imageUrl.trim())
                 .subscribe(
-                        file -> {
-                            Bitmap bitmap = BitmapFactory.decodeFile(file.getAbsolutePath());
-                            decodeBitmapAndCallback(bitmap, callbackContext);
-                        },
+                        file -> decodeExecutor.execute(() -> {
+                            try {
+                                Bitmap bitmap = QRCodeUtil.decodeFile(
+                                        file.getAbsolutePath(),
+                                        QRCodeUtil.DEFAULT_DECODE_MAX_SIDE
+                                );
+                                postDecodeResult(bitmap, callbackContext);
+                            } catch (OutOfMemoryError oom) {
+                                mainHandler.post(() -> callbackContext.error("识别失败: 图片过大"));
+                            } catch (Exception e) {
+                                mainHandler.post(() ->
+                                        callbackContext.error("识别失败: " + e.getMessage()));
+                            }
+                        }),
                         throwable -> {
                             if (throwable instanceof BaseException baseException) {
                                 callbackContext.error("识别失败: " + baseException.getErrorMsg());
@@ -272,18 +439,47 @@ private QrScanHelper qrScanHelper;
                 );
     }
 
-    private void decodeBitmapAndCallback(Bitmap bitmap, CallbackContext callbackContext) {
-        if (bitmap == null) {
-            callbackContext.error("未识别二维码：无法解码图片");
-            return;
+    private void postDecodeResult(@Nullable Bitmap bitmap, CallbackContext callbackContext) {
+        try {
+            if (bitmap == null) {
+                mainHandler.post(() -> callbackContext.error("未识别二维码：无法解码图片"));
+                return;
+            }
+            List<Result> results = QRCodeUtil.getAllRawResults(bitmap);
+            if (results.isEmpty()) {
+                mainHandler.post(() -> {
+                    Toast.makeText(this, "未识别二维码", Toast.LENGTH_SHORT).show();
+                    callbackContext.error("未识别二维码");
+                });
+                return;
+            }
+            if (results.size() == 1) {
+                String text = results.get(0).getText();
+                mainHandler.post(() -> callbackContext.success(text));
+                return;
+            }
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < results.size(); i++) {
+                if (i > 0) {
+                    sb.append('\n');
+                }
+                sb.append(i + 1).append(". ").append(results.get(i).getText());
+            }
+            String multi = sb.toString();
+            mainHandler.post(() -> callbackContext.success(multi));
+        } catch (OutOfMemoryError oom) {
+            oom.printStackTrace();
+            mainHandler.post(() -> callbackContext.error("识别失败: 图片过大"));
+        } catch (Exception e) {
+            e.printStackTrace();
+            mainHandler.post(() -> callbackContext.error("识别失败: " + e.getMessage()));
         }
-        Result result = QRCodeUtil.getRawResult(bitmap);
-        if (result == null) {
-            Toast.makeText(this, "未识别二维码", Toast.LENGTH_SHORT).show();
-            callbackContext.error("未识别二维码");
-            return;
-        }
-        callbackContext.success(result.getText());
+    }
+
+    @Override
+    protected void onDestroy() {
+        decodeExecutor.shutdownNow();
+        super.onDestroy();
     }
 
     private interface CallbackContext {

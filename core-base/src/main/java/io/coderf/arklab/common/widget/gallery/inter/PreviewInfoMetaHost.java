@@ -7,12 +7,13 @@ import androidx.annotation.Nullable;
 
 import io.coderf.arklab.common.widget.gallery.bean.PreviewInfoBean;
 import io.coderf.arklab.common.widget.gallery.config.PreviewInfoConfig;
+import io.coderf.arklab.common.widget.gallery.helper.PreviewInfoMetaBinder;
 
 /**
  * 信息大图预览 item 元数据区（定位图标 + 底部三行文案）契约。
  * <p>
  * {@link io.coderf.arklab.common.widget.gallery.PreviewInfoPhotoDialog} 实现；
- * {@link io.coderf.arklab.common.widget.gallery.PreviewInfoMetaBinder} 在 item 上绑定。
+ * {@link PreviewInfoMetaBinder} 在 item 上绑定。
  *
  * @author fz
  * @since 1.0

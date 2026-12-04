@@ -1,9 +1,11 @@
 package io.coderf.arklab.demo.activity;
 
 import android.os.Bundle;
+import android.text.TextUtils;
 
 import dagger.hilt.android.AndroidEntryPoint;
 import io.coderf.arklab.common.enums.WebViewUrlTypeEnum;
+import io.coderf.arklab.common.webview.WebViewConfig;
 import io.coderf.arklab.demo.helper.WebViewDemoFileHelper;
 import io.coderf.arklab.ui.activity.UiWebViewActivity;
 
@@ -14,7 +16,7 @@ import io.coderf.arklab.ui.activity.UiWebViewActivity;
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @updated 2026/12/4 15:25
  */
 @AndroidEntryPoint
 public class WebViewHybridDemoActivity extends UiWebViewActivity {
@@ -29,19 +31,21 @@ public class WebViewHybridDemoActivity extends UiWebViewActivity {
             showToast("演示文件准备失败：" + e.getMessage());
         }
 
-        Bundle extras = getIntent().getExtras();
-        if (extras == null) {
-            extras = new Bundle();
-            getIntent().putExtras(extras);
+        WebViewConfig config = WebViewConfig.fromBundle(getIntent().getExtras());
+        if (TextUtils.isEmpty(config.getLoadUrl())) {
+            config.setLoadUrl("webview/index.html");
         }
-        extras.putString(TITLE, "WebView 增强能力");
-        extras.putString(LOAD_URL, "webview/index.html");
-        extras.putInt(URL_TYPE, WebViewUrlTypeEnum.ASSETS.type);
-        extras.putString(DOMAIN, DEMO_DOMAIN);
-        extras.putBoolean(TOOLBAR, true);
-        extras.putBoolean(HAS_MENU, true);
-        extras.putBoolean(ENABLE_JS_BRIDGE, true);
+        if (TextUtils.isEmpty(config.getTitle())) {
+            config.setTitle("WebView 增强能力");
+        }
+        if (TextUtils.isEmpty(config.getDomain())) {
+            config.setDomain(DEMO_DOMAIN);
+        }
+        config.setUrlType(WebViewUrlTypeEnum.ASSETS)
+                .setHasToolbar(true)
+                .setHasMenu(true)
+                .setEnableJsBridge(true);
 
-        super.initData(extras);
+        super.initData(config.toBundle());
     }
 }

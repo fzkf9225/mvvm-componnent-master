@@ -4,10 +4,12 @@ import android.graphics.drawable.Drawable;
 
 import androidx.annotation.Nullable;
 
+import io.coderf.arklab.common.widget.gallery.helper.PreviewItemActionBinder;
+
 /**
  * 大图预览 item 右下角操作区（下载 / 查看全部）的对外契约。
  * <p>
- * Dialog 实现本接口，{@link io.coderf.arklab.common.widget.gallery.PreviewItemActionBinder}
+ * Dialog 实现本接口，{@link PreviewItemActionBinder}
  * 在任意 item 布局上绑定；后续新增 item 布局只需 include
  * {@code include_preview_item_actions} 并调用 Binder，无需改多处业务。
  *
@@ -22,7 +24,7 @@ public interface PreviewItemActionHost {
 
     /**
      * 点击下载是否先弹确认框。
-     * {@code false}（默认）直接下载；{@code true} 走 ImageSaveDialog。
+     * {@code false}（默认）直接下载；{@code true} 先弹出底部操作栏确认。
      */
     boolean isDownloadConfirmEnabled();
 

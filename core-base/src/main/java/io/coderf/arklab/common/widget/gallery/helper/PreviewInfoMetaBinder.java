@@ -1,4 +1,4 @@
-package io.coderf.arklab.common.widget.gallery;
+package io.coderf.arklab.common.widget.gallery.helper;
 
 import android.graphics.drawable.Drawable;
 import android.text.TextUtils;

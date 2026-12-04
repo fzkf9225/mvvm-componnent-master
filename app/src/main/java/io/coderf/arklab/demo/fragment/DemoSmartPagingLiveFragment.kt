@@ -1,166 +1,162 @@
-package io.coderf.arklab.demo.fragment;
+package io.coderf.arklab.demo.fragment
 
-import android.os.Bundle;
-import android.view.View;
-
-import androidx.annotation.NonNull;
-import androidx.paging.LoadState;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
-
-import com.scwang.smart.refresh.layout.api.RefreshLayout;
-import com.scwang.smart.refresh.layout.listener.OnLoadMoreListener;
-
-import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.BaseSmartPagingFragment;
-import io.coderf.arklab.common.base.host.BaseHostPagingAdapter;
-import io.coderf.arklab.common.widget.dialog.ConfirmDialog;
-import io.coderf.arklab.demo.R;
-import io.coderf.arklab.demo.adapter.PagingLocalChatAdapter;
-import io.coderf.arklab.demo.bean.LocalChatMessage;
-import io.coderf.arklab.core.bean.RequestResult;
-import io.coderf.arklab.demo.viewmodel.DemoLocalChatPagingViewModel;
-import kotlin.Unit;
+import android.os.Bundle
+import android.view.View
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.paging.LoadState
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.scwang.smart.refresh.layout.api.RefreshLayout
+import com.scwang.smart.refresh.layout.listener.OnLoadMoreListener
+import dagger.hilt.android.AndroidEntryPoint
+import io.coderf.arklab.common.base.BaseSmartPagingFragment
+import io.coderf.arklab.common.base.host.BaseHostPagingAdapter
+import io.coderf.arklab.common.widget.dialog.ConfirmDialog
+import io.coderf.arklab.core.bean.RequestResult
+import io.coderf.arklab.demo.R
+import io.coderf.arklab.demo.adapter.PagingLocalChatAdapter
+import io.coderf.arklab.demo.bean.LocalChatMessage
+import io.coderf.arklab.demo.viewmodel.DemoLocalChatPagingViewModel
+import kotlinx.coroutines.launch
 
 /**
  * Room + Paging3 本地发消息演示：历史分页 + reverse 贴底；发送 = insert + refresh。
- * <p>
- * 布局：{@link R.layout#demo_smart_paging_reverse}。
+ *
+ * 布局：[R.layout.demo_smart_paging_reverse]。
+ *
+ * @author fz
+ * @version 1.1
+ * @since 1.0
+ * @updated 2026/12/4
  */
 @AndroidEntryPoint
-public class DemoSmartPagingLiveFragment
-        extends BaseSmartPagingFragment<DemoLocalChatPagingViewModel, LocalChatMessage>
-        implements OnLoadMoreListener {
+class DemoSmartPagingLiveFragment :
+    BaseSmartPagingFragment<DemoLocalChatPagingViewModel, LocalChatMessage>(),
+    OnLoadMoreListener {
 
-    private boolean pendingScrollToNewest;
+    private var pendingScrollToNewest = false
 
-    @Override
-    protected int getLayoutId() {
-        return R.layout.demo_smart_paging_reverse;
+    override fun getLayoutId(): Int = R.layout.demo_smart_paging_reverse
+
+    override fun getRecyclerAdapter(): BaseHostPagingAdapter<LocalChatMessage, *> {
+        return PagingLocalChatAdapter()
     }
 
-    @Override
-    protected BaseHostPagingAdapter<LocalChatMessage, ?> getRecyclerAdapter() {
-        return new PagingLocalChatAdapter();
+    override fun createLayoutManager(): RecyclerView.LayoutManager {
+        return LinearLayoutManager(requireContext()).apply {
+            // 仅 reverse：数据 index0=最新 → 视觉底部
+            reverseLayout = true
+        }
     }
 
-    @Override
-    protected RecyclerView.LayoutManager createLayoutManager() {
-        LinearLayoutManager lm = new LinearLayoutManager(requireContext());
-        // 仅 reverse：数据 index0=最新 → 视觉底部
-        lm.setReverseLayout(true);
-        return lm;
-    }
+    override fun hideRecycleViewDivider(): Boolean = true
 
-    @Override
-    protected boolean hideRecycleViewDivider() {
-        return true;
-    }
+    override fun initView(savedInstanceState: Bundle?) {
+        super.initView(savedInstanceState)
+        refreshLayout.setEnableRefresh(false)
+        refreshLayout.setEnableLoadMore(true)
+        refreshLayout.setEnableAutoLoadMore(false)
+        refreshLayout.setOnLoadMoreListener(this)
 
-    @Override
-    protected void initView(Bundle savedInstanceState) {
-        super.initView(savedInstanceState);
-        refreshLayout.setEnableRefresh(false);
-        refreshLayout.setEnableLoadMore(true);
-        refreshLayout.setEnableAutoLoadMore(false);
-        refreshLayout.setOnLoadMoreListener(this);
-
-        adapter.addLoadStateListener(states -> {
-            if (states.getRefresh() instanceof LoadState.NotLoading) {
-                refreshLayout.finishLoadMore();
-                if (pendingScrollToNewest) {
-                    pendingScrollToNewest = false;
-                    scrollToNewest();
+        adapter.addLoadStateListener { states ->
+            when (states.refresh) {
+                is LoadState.NotLoading -> {
+                    refreshLayout.finishLoadMore()
+                    if (pendingScrollToNewest) {
+                        pendingScrollToNewest = false
+                        scrollToNewest()
+                    }
                 }
-            } else if (states.getRefresh() instanceof LoadState.Error) {
-                refreshLayout.finishLoadMore(false);
-                pendingScrollToNewest = false;
+                is LoadState.Error -> {
+                    refreshLayout.finishLoadMore(false)
+                    pendingScrollToNewest = false
+                }
+                else -> Unit
             }
-            return Unit.INSTANCE;
-        });
+        }
     }
 
-    @Override
-    protected void initData(Bundle bundle) {
-        super.initData(bundle);
-        mViewModel.getItems().observe(getViewLifecycleOwner(), observer);
-        mViewModel.ensureSeedHistory(
-                () -> {
-                    mViewModel.refreshData();
-                    adapter.refresh();
-                    return Unit.INSTANCE;
-                },
-                e -> {
-                    showToast("初始化本地消息失败");
-                    return Unit.INSTANCE;
+    override fun initData(bundle: Bundle?) {
+        super.initData(bundle)
+        viewLifecycleOwner.lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                mViewModel.dataFlow.collect { pagingData ->
+                    adapter.submitData(viewLifecycleOwner.lifecycle, pagingData)
                 }
-        );
+            }
+        }
+        mViewModel.ensureSeedHistory(
+            onReady = {
+                mViewModel.refreshData()
+                adapter.refresh()
+            },
+            onError = {
+                showToast("初始化本地消息失败")
+            }
+        )
     }
 
     /** 新消息后贴视觉底部（reverse 下 position 0）。 */
-    private void scrollToNewest() {
-        if (mRecyclerView == null) {
-            return;
-        }
-        mRecyclerView.post(() -> {
-            if (mRecyclerView.getAdapter() != null && mRecyclerView.getAdapter().getItemCount() > 0) {
-                mRecyclerView.scrollToPosition(0);
+    private fun scrollToNewest() {
+        val recycler = mRecyclerView ?: return
+        recycler.post {
+            if ((recycler.adapter?.itemCount ?: 0) > 0) {
+                recycler.scrollToPosition(0)
             }
-        });
+        }
     }
 
     /**
      * 本地发送：Room insert → refreshData → adapter.refresh → 贴底。
      */
-    public void sendLocalMessage(@NonNull String text) {
-        mViewModel.sendMessage(text, () -> {
-            pendingScrollToNewest = true;
-            adapter.refresh();
-            return Unit.INSTANCE;
-        }, e -> {
-            showToast("发送失败");
-            return Unit.INSTANCE;
-        });
+    fun sendLocalMessage(text: String) {
+        mViewModel.sendMessage(
+            text,
+            onSuccess = {
+                pendingScrollToNewest = true
+                adapter.refresh()
+            },
+            onError = {
+                showToast("发送失败")
+            }
+        )
     }
 
-    @Override
-    public void onLoadMore(@NonNull RefreshLayout refreshLayout) {
+    override fun onLoadMore(refreshLayout: RefreshLayout) {
         // Demo：底部上拉 = 从 Room 重新拉分页（本地数据不会丢）
-        mViewModel.refreshData();
-        adapter.refresh();
+        mViewModel.refreshData()
+        adapter.refresh()
     }
 
-    @Override
-    public void onRefresh(@NonNull RefreshLayout refreshLayout) {
-        onLoadMore(refreshLayout);
+    override fun onRefresh(refreshLayout: RefreshLayout) {
+        onLoadMore(refreshLayout)
     }
 
-    @Override
-    public void onItemClick(View view, LocalChatMessage item, int position) {
-        super.onItemClick(view, item, position);
-        String side = item.isMine() ? "我" : "对方";
-        showToast(side + "：" + item.getContent());
+    override fun onItemClick(view: View?, item: LocalChatMessage, position: Int) {
+        super.onItemClick(view, item, position)
+        val side = if (item.isMine) "我" else "对方"
+        showToast("$side：${item.content}")
     }
 
-    @Override
-    public void onItemLongClick(View view, LocalChatMessage item, int position) {
-        super.onItemLongClick(view, item, position);
-        new ConfirmDialog(requireContext())
-                .setPositiveText("删除")
-                .setMessage("从本地 Room 删除这条消息？")
-                .setOnPositiveClickListener(dialog -> {
-                    mViewModel.deleteMessage(item, result -> {
-                        if (result instanceof RequestResult.Success) {
-                            mViewModel.refreshData();
-                            adapter.refresh();
-                            showToast("已删除");
-                        } else {
-                            showToast("删除失败");
-                        }
-                        return Unit.INSTANCE;
-                    });
-                })
-                .builder()
-                .show();
+    override fun onItemLongClick(view: View?, item: LocalChatMessage, position: Int) {
+        super.onItemLongClick(view, item, position)
+        ConfirmDialog(requireContext())
+            .setPositiveText("删除")
+            .setMessage("从本地 Room 删除这条消息？")
+            .setOnPositiveClickListener {
+                mViewModel.deleteMessage(item) { result ->
+                    if (result is RequestResult.Success) {
+                        mViewModel.refreshData()
+                        adapter.refresh()
+                        showToast("已删除")
+                    } else {
+                        showToast("删除失败")
+                    }
+                }
+            }
+            .builder()
+            .show()
     }
 }

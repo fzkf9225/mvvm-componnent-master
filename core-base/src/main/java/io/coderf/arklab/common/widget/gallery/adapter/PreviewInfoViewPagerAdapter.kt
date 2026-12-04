@@ -15,10 +15,11 @@ import io.coderf.arklab.common.databinding.ItemPicShowBinding
 import io.coderf.arklab.common.databinding.ItemPreviewVideoBinding
 import io.coderf.arklab.common.utils.common.LivePhotoInfo
 import io.coderf.arklab.common.utils.download.GalleryMediaSaver
-import io.coderf.arklab.common.widget.dialog.ImageSaveDialog
-import io.coderf.arklab.common.widget.gallery.PreviewInfoMetaBinder
+import io.coderf.arklab.common.widget.dialog.PreviewActionSheetAction
+import io.coderf.arklab.common.widget.dialog.PreviewActionSheetDialog
+import io.coderf.arklab.common.widget.gallery.helper.PreviewInfoMetaBinder
 import io.coderf.arklab.common.widget.gallery.PreviewInfoPhotoDialog
-import io.coderf.arklab.common.widget.gallery.PreviewItemActionBinder
+import io.coderf.arklab.common.widget.gallery.helper.PreviewItemActionBinder
 import io.coderf.arklab.common.widget.gallery.PreviewMediaBinder
 import io.coderf.arklab.common.widget.gallery.bean.PreviewInfoBean
 import io.coderf.arklab.common.widget.video.ArkVideoPlayerView
@@ -155,7 +156,7 @@ class PreviewInfoViewPagerAdapter(
             error,
             previewInfoPhotoDialog.effectiveZoomConfig,
             previewInfoPhotoDialog.isCanSaveImage,
-            previewInfoPhotoDialog.effectiveImageSaveDialogConfig,
+            previewInfoPhotoDialog.effectiveActionSheetConfig,
             {
                 val adapterPos = holder.absoluteAdapterPosition
                 if (adapterPos < 0 || adapterPos >= mList.size) {
@@ -165,6 +166,10 @@ class PreviewInfoViewPagerAdapter(
                 saveMedia(holder.itemView.context, current.path, current.fileType)
             },
             { _, _, _ -> previewInfoPhotoDialog.dismiss() },
+            previewInfoPhotoDialog.effectiveQrCodeConfig,
+            previewInfoPhotoDialog.qrCodeDetector,
+            previewInfoPhotoDialog.onQrCodeActionListener,
+            previewInfoPhotoDialog.onQrCodeRiskListener,
         )
         PreviewInfoMetaBinder.bind(holder.itemView, previewInfoPhotoDialog, item, pos)
         PreviewItemActionBinder.bind(holder.itemView, previewInfoPhotoDialog, pos)
@@ -189,7 +194,10 @@ class PreviewInfoViewPagerAdapter(
 
     override fun onViewRecycled(holder: BaseViewHolder<ViewDataBinding>) {
         when (holder) {
-            is ImageViewHolder -> holder.imageBinding.livePhoto.release()
+            is ImageViewHolder -> {
+                holder.imageBinding.previewQrMarkerOverlay.clear()
+                holder.imageBinding.livePhoto.release()
+            }
             is VideoViewHolder ->
                 PreviewMediaBinder.releaseVideoPlayer(holder.videoBinding.previewVideoPlayer)
         }
@@ -243,7 +251,7 @@ class PreviewInfoViewPagerAdapter(
      * 右下角下载 / 外部触发。
      *
      * @param position 当前页下标
-     * @param showConfirm true 先弹 ImageSaveDialog；false 直接保存
+     * @param showConfirm true 先弹底部操作栏；false 直接保存
      */
     @JvmOverloads
     fun saveCurrentItem(position: Int, showConfirm: Boolean = true) {
@@ -253,12 +261,24 @@ class PreviewInfoViewPagerAdapter(
         val ctx = recyclerView?.context ?: return
         val item = mList[position]
         if (showConfirm) {
-            ImageSaveDialog(ctx)
-                .setConfig(previewInfoPhotoDialog.effectiveImageSaveDialogConfig)
-                .setOnImageSaveListener { dialog ->
-                    dialog.dismiss()
-                    saveMedia(ctx, item.path, item.fileType)
-                }
+            val config = previewInfoPhotoDialog.effectiveActionSheetConfig
+            val saveText = config.actionText ?: ctx.getString(io.coderf.arklab.common.R.string.save_to_local)
+            PreviewActionSheetDialog(ctx)
+                .setConfig(config)
+                .setActions(
+                    listOf(
+                        PreviewActionSheetAction(
+                            PreviewActionSheetAction.ID_SAVE,
+                            saveText,
+                            config.actionTextColor,
+                            config.actionTextSizePx,
+                            config.actionTextBold,
+                        ) { dialog ->
+                            dialog.dismiss()
+                            saveMedia(ctx, item.path, item.fileType)
+                        },
+                    ),
+                )
                 .build()
                 .show()
         } else {

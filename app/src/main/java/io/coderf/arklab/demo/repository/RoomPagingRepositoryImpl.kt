@@ -3,24 +3,24 @@ package io.coderf.arklab.demo.repository
 import io.coderf.arklab.common.bean.AttachmentBean
 import io.coderf.arklab.common.repository.AttachmentRepositoryImpl
 import io.coderf.arklab.core.bean.RequestResult
-import io.coderf.arklab.core.db.RoomDataRepository
+import io.coderf.arklab.core.bean.RoomPagingQuery
+import io.coderf.arklab.core.db.RoomPagingRepository
 import io.coderf.arklab.demo.bean.Person
 import io.coderf.arklab.demo.bean.PersonEditModel
 import io.coderf.arklab.demo.database.PersonDao
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Demo：人员表仓库（协程栈），可联合保存附件。
+ * Demo：人员表分页仓库（协程栈 [RoomPagingRepository]），可联合保存附件。
  *
- * Loading / 错误 UI 由 ViewModel [io.coderf.arklab.common.base.BaseViewModel.launchRequest] 处理；
- * 仓库仅配置超时等数据面参数。
+ * 列表翻页走默认 [fetchPage]；Loading / 错误 UI 由 ViewModel `launchRequest` 处理。
  *
  * @author fz
- * @version 1.2
+ * @version 1.3
  * @since 1.0
- * @updated 2026/12/3
+ * @updated 2026/12/4
  */
-class RoomPagingRepositoryImpl : RoomDataRepository<Person, PersonDao> {
+class RoomPagingRepositoryImpl : RoomPagingRepository<Person, RoomPagingQuery, PersonDao> {
 
     private var attachmentRepositoryImpl: AttachmentRepositoryImpl? = null
 

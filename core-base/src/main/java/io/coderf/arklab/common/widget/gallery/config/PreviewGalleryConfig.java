@@ -4,15 +4,16 @@ import android.app.Application;
 
 import androidx.annotation.Nullable;
 
-import io.coderf.arklab.common.widget.dialog.ImageSaveDialogConfig;
+import io.coderf.arklab.common.widget.dialog.PreviewActionSheetConfig;
+import io.coderf.arklab.common.qrcode.model.QrCodeConfig;
 
 /**
  * 大图预览全局配置，在 {@link Application#onCreate()} 中初始化。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @updated 2026/12/4 8:54
  */
 public final class PreviewGalleryConfig {
 
@@ -21,14 +22,18 @@ public final class PreviewGalleryConfig {
      */
     private static volatile PreviewGalleryZoomConfig sGlobalZoomConfig = PreviewGalleryZoomConfig.defaults();
     /**
-     * 全局保存图片弹窗配置，为空时使用内置默认
+     * 全局预览底部操作栏样式，为空时使用内置默认
      */
     @Nullable
-    private static volatile ImageSaveDialogConfig sGlobalImageSaveDialogConfig;
+    private static volatile PreviewActionSheetConfig sGlobalActionSheetConfig;
     /**
      * 预览视频是否自动播放，默认 true；关闭后需点击播放器手动起播
      */
     private static volatile boolean sGlobalVideoAutoPlayEnabled = true;
+    /**
+     * 全局识码配置；默认开启，长按当前图触发
+     */
+    private static volatile QrCodeConfig sGlobalQrCodeConfig = QrCodeConfig.defaults();
 
     private PreviewGalleryConfig() {
     }
@@ -61,18 +66,17 @@ public final class PreviewGalleryConfig {
     }
 
     /**
-     * 设置全局「保存图片」弹窗样式；未设置时各字段使用 {@link ImageSaveDialogConfig} 内置默认。
+     * 设置全局预览底部操作栏样式；未设置时使用 {@link PreviewActionSheetConfig} 内置默认。
+     *
+     * @param config 全局操作栏配置，null 表示恢复内置默认
      */
-    /**
-     * @param config 全局保存弹窗配置，null 表示恢复内置默认
-     */
-    public static void setGlobalImageSaveDialogConfig(@Nullable ImageSaveDialogConfig config) {
-        sGlobalImageSaveDialogConfig = config;
+    public static void setGlobalActionSheetConfig(@Nullable PreviewActionSheetConfig config) {
+        sGlobalActionSheetConfig = config;
     }
 
     @Nullable
-    public static ImageSaveDialogConfig getGlobalImageSaveDialogConfig() {
-        return sGlobalImageSaveDialogConfig;
+    public static PreviewActionSheetConfig getGlobalActionSheetConfig() {
+        return sGlobalActionSheetConfig;
     }
 
     /**
@@ -88,5 +92,20 @@ public final class PreviewGalleryConfig {
      */
     public static boolean isGlobalVideoAutoPlayEnabled() {
         return sGlobalVideoAutoPlayEnabled;
+    }
+
+    /**
+     * 设置全局识码配置。null 时恢复 {@link QrCodeConfig#defaults()}。
+     */
+    public static void setGlobalQrCodeConfig(@Nullable QrCodeConfig config) {
+        sGlobalQrCodeConfig = config != null ? config : QrCodeConfig.defaults();
+    }
+
+    /**
+     * 全局识码配置（默认开启）。
+     */
+    public static QrCodeConfig getGlobalQrCodeConfig() {
+        QrCodeConfig cfg = sGlobalQrCodeConfig;
+        return cfg != null ? cfg : QrCodeConfig.defaults();
     }
 }

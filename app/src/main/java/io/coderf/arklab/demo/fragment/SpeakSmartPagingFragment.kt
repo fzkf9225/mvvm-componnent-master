@@ -2,6 +2,9 @@ package io.coderf.arklab.demo.fragment
 
 import android.os.Bundle
 import android.view.View
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dagger.hilt.android.AndroidEntryPoint
@@ -17,14 +20,16 @@ import io.coderf.arklab.demo.viewmodel.SpeakDemoViewModel
 import io.coderf.arklab.speak.db.VoiceMessage
 import io.coderf.arklab.speak.model.VoiceRecordResult
 import io.coderf.arklab.speak.widget.SpeakerView
+import kotlinx.coroutines.launch
 
 /**
  * core-speak 语音列表：Room + SmartRefresh + Paging3（对齐 [RoomSmartPagingFragment]）。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2026/11/25 14:20
+ * @updated 2026/12/4
  */
 @AndroidEntryPoint
 class SpeakSmartPagingFragment :
@@ -36,7 +41,13 @@ class SpeakSmartPagingFragment :
 
     override fun initData(bundle: Bundle?) {
         super.initData(bundle)
-        mViewModel.getItems().observe(viewLifecycleOwner, observer)
+        viewLifecycleOwner.lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                mViewModel.dataFlow.collect { pagingData ->
+                    adapter.submitData(viewLifecycleOwner.lifecycle, pagingData)
+                }
+            }
+        }
         onRefresh(refreshLayout)
     }
 
@@ -74,7 +85,11 @@ class SpeakSmartPagingFragment :
     }
 
     override fun createDivider(): RecyclerView.ItemDecoration {
-        return RecycleViewDivider(requireContext(),LinearLayoutManager.VERTICAL,8.dp2px(requireContext()))
+        return RecycleViewDivider(
+            requireContext(),
+            LinearLayoutManager.VERTICAL,
+            8.dp2px(requireContext())
+        )
     }
 
     fun refreshList() {

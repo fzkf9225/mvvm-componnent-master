@@ -14,11 +14,15 @@ import io.coderf.arklab.common.enums.AttachmentTypeEnum;
 import io.coderf.arklab.common.utils.common.AttachmentUtil;
 import io.coderf.arklab.common.utils.common.LivePhotoInfo;
 import io.coderf.arklab.common.widget.customview.LivePhotoView;
-import io.coderf.arklab.common.widget.dialog.ImageSaveDialog;
-import io.coderf.arklab.common.widget.dialog.ImageSaveDialogConfig;
+import io.coderf.arklab.common.widget.dialog.PreviewActionSheetConfig;
 import io.coderf.arklab.common.widget.gallery.attacher.PhotoViewAttacher;
 import io.coderf.arklab.common.widget.gallery.config.PreviewGalleryZoomConfig;
 import io.coderf.arklab.common.widget.gallery.impl.PhotoView;
+import io.coderf.arklab.common.qrcode.action.OnQrCodeActionListener;
+import io.coderf.arklab.common.qrcode.action.OnQrCodeRiskListener;
+import io.coderf.arklab.common.widget.gallery.helper.PreviewLongPressHelper;
+import io.coderf.arklab.common.qrcode.model.QrCodeConfig;
+import io.coderf.arklab.common.qrcode.decode.QrCodeDetector;
 import io.coderf.arklab.common.widget.video.ArkVideoPlayerView;
 import io.coderf.arklab.common.widget.video.VideoPlayerConfig;
 import io.coderf.arklab.common.widget.video.VideoPlayerViewHelper;
@@ -32,9 +36,10 @@ import io.coderf.arklab.core.utils.FileUtil;
  * 预览策略：实况关按住播、仅胶囊点击；视频用 {@link VideoPlayerConfig#previewDefaults()} 页内播放。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2026/11/25
+ * @updated 2026/12/4 8:54
  */
 public final class PreviewMediaBinder {
 
@@ -56,18 +61,7 @@ public final class PreviewMediaBinder {
     }
 
     /**
-     * 大图预览实况 / 静图绑定：关闭整页按住播放，保留左下角胶囊点击；长按保存始终可挂。
-     *
-     * @param livePhoto     实况控件
-     * @param path          静图地址
-     * @param liveInfo      实况扩展，可为 null
-     * @param placeholder   占位图
-     * @param error         错误图
-     * @param zoomConfig    缩放配置
-     * @param canSave       是否允许长按保存
-     * @param saveConfig    保存弹窗配置
-     * @param onSaveConfirm 用户确认保存后的回调（已 dismiss 保存弹窗）
-     * @param onPhotoTap    单击图片关闭预览
+     * 大图预览实况 / 静图绑定：关闭整页按住播放，保留左下角胶囊点击；长按保存 / 识码。
      */
     public static void bindImageOrLive(@NonNull LivePhotoView livePhoto,
                                        @Nullable String path,
@@ -76,12 +70,36 @@ public final class PreviewMediaBinder {
                                        @Nullable Drawable error,
                                        @Nullable PreviewGalleryZoomConfig zoomConfig,
                                        boolean canSave,
-                                       @Nullable ImageSaveDialogConfig saveConfig,
+                                       @Nullable PreviewActionSheetConfig saveConfig,
                                        @Nullable Runnable onSaveConfirm,
                                        @Nullable PhotoViewAttacher.OnPhotoTapListener onPhotoTap) {
+        bindImageOrLive(livePhoto, path, liveInfo, placeholder, error, zoomConfig,
+                canSave, saveConfig, onSaveConfirm, onPhotoTap,
+                QrCodeConfig.disabled(), null, null, null);
+    }
+
+    /**
+     * @param qrConfig          识码配置（默认开启见 {@link QrCodeConfig#defaults()}）
+     * @param qrDetector        识码器；Dialog 级实例，dismiss 时 cancelAll
+     * @param qrActionListener  可选自定义处理；未消费且 defaultActionEnabled 时走默认
+     * @param qrRiskListener    黑名单命中时的单独处理；未消费则弹默认风险说明
+     */
+    public static void bindImageOrLive(@NonNull LivePhotoView livePhoto,
+                                       @Nullable String path,
+                                       @Nullable LivePhotoInfo liveInfo,
+                                       @Nullable Drawable placeholder,
+                                       @Nullable Drawable error,
+                                       @Nullable PreviewGalleryZoomConfig zoomConfig,
+                                       boolean canSave,
+                                       @Nullable PreviewActionSheetConfig saveConfig,
+                                       @Nullable Runnable onSaveConfirm,
+                                       @Nullable PhotoViewAttacher.OnPhotoTapListener onPhotoTap,
+                                       @NonNull QrCodeConfig qrConfig,
+                                       @Nullable QrCodeDetector qrDetector,
+                                       @Nullable OnQrCodeActionListener qrActionListener,
+                                       @Nullable OnQrCodeRiskListener qrRiskListener) {
         livePhoto.setAllowParentInterceptOnEdge(true);
         livePhoto.applyZoomConfig(zoomConfig);
-        // 大图预览：关按住播，仅胶囊点击；控件内部按住逻辑保留给列表等场景
         livePhoto.setHoldToPlayEnabled(false);
         livePhoto.setOnMotionAvailabilityListener(null);
         livePhoto.bind(path, liveInfo, placeholder, error, true);
@@ -90,20 +108,18 @@ public final class PreviewMediaBinder {
         if (onPhotoTap != null) {
             photoView.setOnPhotoTapListener(onPhotoTap);
         }
-        photoView.setOnLongClickListener(v -> {
-            if (!canSave || onSaveConfirm == null) {
-                return false;
-            }
-            new ImageSaveDialog(v.getContext())
-                    .setConfig(saveConfig)
-                    .setOnImageSaveListener(dialog -> {
-                        dialog.dismiss();
-                        onSaveConfirm.run();
-                    })
-                    .build()
-                    .show();
-            return true;
-        });
+        photoView.setOnLongClickListener(v -> PreviewLongPressHelper.handle(
+                v,
+                photoView,
+                path,
+                canSave,
+                saveConfig,
+                onSaveConfirm,
+                qrConfig,
+                qrDetector,
+                qrActionListener,
+                qrRiskListener
+        ));
     }
 
     /**
@@ -126,7 +142,6 @@ public final class PreviewMediaBinder {
         VideoPlayerConfig config = VideoPlayerConfig.previewDefaults()
                 .setCacheEnable(!local);
         String safeTitle = TextUtils.isEmpty(title) ? FileUtil.getFileName(path) : title;
-        // 封面用同一地址，GSY + Glide 会按视频/图加载；网络视频也可另传缩略图
         VideoPlayerViewHelper.setupPlayer(player, path, !local, safeTitle, path, config);
         if (autoPlay) {
             VideoPlayerViewHelper.startPlay(player);

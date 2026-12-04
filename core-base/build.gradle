@@ -101,6 +101,7 @@ dependencies {
     implementation libs.paging.rxjava3
     implementation libs.androidx.paging.runtime.ktx
     implementation libs.kotlinx.coroutines.core
+    implementation libs.kotlinx.coroutines.android
     implementation libs.swiperefreshlayout
     implementation libs.androidx.room.ktx
     implementation libs.androidx.room.runtime
@@ -127,7 +128,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.core'
                 artifactId = 'base'
-                version = '2.2.4'
+                version = '2.3.0'
             }
         }
         repositories {

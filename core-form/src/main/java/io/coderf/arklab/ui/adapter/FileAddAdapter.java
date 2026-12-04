@@ -1,8 +1,6 @@
 package io.coderf.arklab.ui.adapter;
 
-import android.content.Intent;
 import android.graphics.Color;
-import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.View;
@@ -19,8 +17,9 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 import java.util.Objects;
 
-import io.coderf.arklab.common.activity.VideoPlayerActivity;
 import io.coderf.arklab.common.adapter.BaseMediaRecyclerViewAdapter;
+import io.coderf.arklab.common.widget.video.VideoPlayLaunchConfig;
+import io.coderf.arklab.common.widget.video.VideoPlayerHelper;
 import io.coderf.arklab.common.api.Config;
 import io.coderf.arklab.common.base.BaseViewHolder;
 import io.coderf.arklab.common.bean.AttachmentBean;
@@ -142,12 +141,11 @@ public class FileAddAdapter extends BaseMediaRecyclerViewAdapter<AttachmentBean,
                 if (AttachmentTypeEnum.IMAGE.typeValue.equals(item.getFileType())) {
                     new PreviewPhotoDialog(v.getContext(), List.of(item), getAbsoluteAdapterPosition()).show();
                 } else if (AttachmentTypeEnum.VIDEO.typeValue.equals(item.getFileType())) {
-                    Bundle bundleVideo = new Bundle();
-                    bundleVideo.putString(VideoPlayerActivity.VIDEO_TITLE, FileUtil.getFileName(item.getPath()));
-                    bundleVideo.putString(VideoPlayerActivity.VIDEO_PATH, item.getPath());
-                    Intent intent = new Intent(v.getContext(), VideoPlayerActivity.class);
-                    intent.putExtras(bundleVideo);
-                    v.getContext().startActivity(intent);
+                    VideoPlayerHelper.show(
+                            v.getContext(),
+                            VideoPlayLaunchConfig.create(item.getPath())
+                                    .setTitle(FileUtil.getFileName(item.getPath()))
+                    );
                 } else {
                     AttachmentUtil.viewFile(v.getContext(), adapter.getItem(getAbsoluteAdapterPosition()).getPath());
                 }

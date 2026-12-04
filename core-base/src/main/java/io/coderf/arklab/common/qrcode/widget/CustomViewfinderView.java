@@ -1,4 +1,4 @@
-package io.coderf.arklab.common.utils.zxing;
+package io.coderf.arklab.common.qrcode.widget;
 
 import android.annotation.SuppressLint;
 import android.content.Context;

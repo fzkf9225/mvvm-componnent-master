@@ -13,7 +13,8 @@ import java.util.List;
 import javax.inject.Inject;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.activity.VideoPlayerActivity;
+import io.coderf.arklab.common.widget.video.VideoPlayLaunchConfig;
+import io.coderf.arklab.common.widget.video.VideoPlayerHelper;
 import io.coderf.arklab.common.adapter.MediaAddAdapter;
 import io.coderf.arklab.common.base.BaseActivity;
 import io.coderf.arklab.common.bean.AttachmentBean;
@@ -81,7 +82,7 @@ public class MediaCompressActivity extends BaseActivity<MediaCompressViewModel, 
         binding.buttonImage.setOnClickListener(v -> mediaHelper.openImageDialog(v, OpenImageDialog.CAMERA_ALBUM));
         binding.buttonVideo.setOnClickListener(v -> mediaHelper.openShootDialog(v, OpenShootDialog.CAMERA_ALBUM));
 
-        // 点击源视频 / 压缩后视频缩略图，跳转 VideoPlayerActivity 播放
+        // 点击源视频 / 压缩后视频缩略图，跳转视频播放页
         binding.video.setOnClickListener(v -> playVideoIfPresent(binding.getSourceVideoPath(), "源视频"));
         binding.videoCompress.setOnClickListener(v -> playVideoIfPresent(binding.getCompressVideoPath(), "压缩后视频"));
         binding.image.setOnClickListener(v -> showPreviewPhoto(binding.getSourceImagePath()));
@@ -102,7 +103,7 @@ public class MediaCompressActivity extends BaseActivity<MediaCompressViewModel, 
     }
 
     /**
-     * 有有效 Uri 时打开 {@link VideoPlayerActivity} 播放；本地 Uri 关闭缓存。
+     * 有有效 Uri 时打开视频播放页；本地 Uri 默认关闭缓存。
      *
      * @param uri   视频 Uri，null 时仅提示
      * @param title 播放页标题
@@ -112,7 +113,10 @@ public class MediaCompressActivity extends BaseActivity<MediaCompressViewModel, 
             showToast("暂无可播放的视频");
             return;
         }
-        VideoPlayerActivity.show(this, title, uri, false);
+        VideoPlayerHelper.show(
+                this,
+                VideoPlayLaunchConfig.create(uri).setTitle(title)
+        );
     }
 
     @Override

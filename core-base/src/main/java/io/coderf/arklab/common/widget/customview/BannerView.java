@@ -37,8 +37,9 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import io.coderf.arklab.common.R;
-import io.coderf.arklab.common.activity.WebViewActivity;
 import io.coderf.arklab.common.adapter.PictureAdapter;
+import io.coderf.arklab.common.webview.WebViewConfig;
+import io.coderf.arklab.common.webview.WebViewHelper;
 import io.coderf.arklab.common.api.Config;
 import io.coderf.arklab.common.bean.AttachmentBean;
 import io.coderf.arklab.common.enums.AttachmentTypeEnum;
@@ -546,7 +547,7 @@ public class BannerView<T extends IBannerItem> extends ConstraintLayout {
                 return;
             }
             if (item.isLinkInside()) {
-                WebViewActivity.show(getContext(), item.getLinkUrl(), "");
+                WebViewHelper.show(getContext(), WebViewConfig.create(item.getLinkUrl()).setTitle(""));
             } else {
                 Uri uri = Uri.parse(item.getLinkUrl());
                 Intent intent = new Intent(Intent.ACTION_VIEW, uri);

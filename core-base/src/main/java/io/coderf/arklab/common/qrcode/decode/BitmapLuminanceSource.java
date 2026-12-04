@@ -1,4 +1,4 @@
-package io.coderf.arklab.common.utils.zxing;
+package io.coderf.arklab.common.qrcode.decode;
 
 import android.graphics.Bitmap;
 
@@ -24,9 +24,18 @@ public class BitmapLuminanceSource extends LuminanceSource {
         this.bitmapPixels = new byte[bitmap.getWidth() * bitmap.getHeight()];
         bitmap.getPixels(data, 0, getWidth(), 0, 0, getWidth(), getHeight());
 
-        // 将int数组转换为byte数组，也就是取像素值中蓝色值部分作为辨析内容
+        // 标准亮度：(R + 2G + B) / 4。只取蓝色通道时，绿/青二维码会发灰甚至解不出来。
         for (int i = 0; i < data.length; i++) {
-            this.bitmapPixels[i] = (byte) data[i];
+            int pixel = data[i];
+            int alpha = (pixel >>> 24) & 0xff;
+            if (alpha == 0) {
+                this.bitmapPixels[i] = (byte) 0xFF;
+                continue;
+            }
+            int r = (pixel >> 16) & 0xff;
+            int g = (pixel >> 8) & 0xff;
+            int b = pixel & 0xff;
+            this.bitmapPixels[i] = (byte) ((r + (g << 1) + b) >> 2);
         }
     }
 

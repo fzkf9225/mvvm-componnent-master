@@ -2,9 +2,7 @@
 <layout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <data>
-
-    </data>
+    <data />
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
@@ -14,56 +12,83 @@
             android:id="@+id/dbv_custom"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            app:zxing_scanner_layout="@layout/custom_barcode_scanner"/>
+            app:zxing_scanner_layout="@layout/custom_barcode_scanner" />
 
         <io.coderf.arklab.common.widget.customview.CirclePaddingImageView
             android:id="@+id/scan_flash_light"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            app:borderWidth="0dp"
-            app:borderColor="#b4b4b4"
-            app:borderFocusColor="@color/white"
-            app:enableSelected="true"
+            android:layout_marginStart="@dimen/horizontal_margin_xxxl"
             android:padding="@dimen/padding_l"
             android:src="@drawable/scan_flashlight"
-            android:layout_marginStart="@dimen/horizontal_margin_xxxl"
-            app:layout_constraintHorizontal_weight="1"
-            app:layout_constraintTop_toTopOf="@+id/capture_hint"
+            app:borderColor="#b4b4b4"
+            app:borderFocusColor="@color/white"
+            app:borderWidth="0dp"
+            app:enableSelected="true"
             app:layout_constraintBottom_toBottomOf="@+id/capture_hint"
             app:layout_constraintEnd_toStartOf="@+id/capture_hint"
-            app:layout_constraintStart_toStartOf="parent" />
+            app:layout_constraintHorizontal_weight="1"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="@+id/capture_hint" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/capture_hint"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:gravity="center"
             android:layout_marginStart="@dimen/horizontal_margin_xl"
             android:layout_marginEnd="@dimen/horizontal_margin_xl"
-            app:layout_constraintHorizontal_weight="3"
-            app:layout_constraintStart_toEndOf="@+id/scan_flash_light"
-            app:layout_constraintEnd_toStartOf="@+id/scan_photo"
-            app:layout_constraintBottom_toBottomOf="parent"
+            android:layout_marginBottom="56dp"
+            android:gravity="center"
             android:text="将条形码或二维码置于取景框内系统会自动扫描"
             android:textColor="@color/white"
-            android:layout_marginBottom="56dp"
-            android:textSize="13sp" />
+            android:textSize="13sp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toStartOf="@+id/scan_photo"
+            app:layout_constraintHorizontal_weight="3"
+            app:layout_constraintStart_toEndOf="@+id/scan_flash_light" />
 
         <io.coderf.arklab.common.widget.customview.CirclePaddingImageView
             android:id="@+id/scan_photo"
             android:layout_width="wrap_content"
-            app:layout_constraintHorizontal_weight="1"
-            app:borderWidth="0dp"
-            app:borderColor="#b4b4b4"
-            app:borderFocusColor="@color/white"
-            app:enablePressed="true"
-            android:padding="@dimen/padding_l"
             android:layout_height="wrap_content"
             android:layout_marginEnd="@dimen/horizontal_margin_xxxl"
-            app:layout_constraintTop_toTopOf="@+id/capture_hint"
-            app:layout_constraintBottom_toBottomOf="@+id/capture_hint"
-            app:layout_constraintStart_toEndOf="@+id/capture_hint"
+            android:padding="@dimen/padding_l"
             android:src="@drawable/scan_photo"
-            app:layout_constraintEnd_toEndOf="parent" />
+            app:borderColor="#b4b4b4"
+            app:borderFocusColor="@color/white"
+            app:borderWidth="0dp"
+            app:enablePressed="true"
+            app:layout_constraintBottom_toBottomOf="@+id/capture_hint"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintHorizontal_weight="1"
+            app:layout_constraintStart_toEndOf="@+id/capture_hint"
+            app:layout_constraintTop_toTopOf="@+id/capture_hint" />
+
+        <!-- 冻帧多码点选：默认 gone -->
+        <FrameLayout
+            android:id="@+id/capture_freeze_layer"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:background="#FF000000"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <io.coderf.arklab.common.widget.gallery.impl.PhotoView
+                android:id="@+id/capture_freeze_photo"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="#FF000000" />
+
+            <io.coderf.arklab.common.qrcode.widget.QrCodeMarkerOverlay
+                android:id="@+id/preview_qr_marker_overlay"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+        </FrameLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 </layout>

@@ -164,7 +164,7 @@
     <public name="popup_view" type="layout"/>
     <public name="texture_view_player_activity" type="layout"/>
     <public name="process_bar_dialog" type="layout"/>
-    <public name="image_save_dialog" type="layout"/>
+    <public name="preview_action_sheet_dialog" type="layout"/>
     <public name="act_dialog_preview_info" type="layout"/>
     <public name="act_dialog_preview_album" type="layout"/>
     <public name="item_preview_album" type="layout"/>
@@ -319,6 +319,18 @@
     <public name="permission_rationale_write_storage" type="string"/>
     <public name="loading_now" type="string"/>
     <public name="save_to_local" type="string"/>
+    <public name="preview_recognize_qr_in_image" type="string"/>
+    <public name="preview_qr_open_link_confirm" type="string"/>
+    <public name="preview_qr_open_link_confirm_external" type="string"/>
+    <public name="preview_qr_webview_title" type="string"/>
+    <public name="preview_qr_open_failed" type="string"/>
+    <public name="preview_qr_content_title" type="string"/>
+    <public name="preview_qr_copy" type="string"/>
+    <public name="preview_qr_copied" type="string"/>
+    <public name="preview_qr_pick_marker_tip" type="string"/>
+    <public name="preview_qr_pick_list_item" type="string"/>
+    <public name="preview_qr_link_blocked_title" type="string"/>
+    <public name="preview_qr_link_blocked" type="string"/>
     <public name="ok" type="string" />
     <public name="yes" type="string" />
     <public name="no" type="string" />

@@ -18,6 +18,17 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
+        <!-- 多码点选遮罩；默认 gone，仅多码识别后显示 -->
+        <io.coderf.arklab.common.qrcode.widget.QrCodeMarkerOverlay
+            android:id="@+id/preview_qr_marker_overlay"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="@id/live_photo"
+            app:layout_constraintEnd_toEndOf="@id/live_photo"
+            app:layout_constraintStart_toStartOf="@id/live_photo"
+            app:layout_constraintTop_toTopOf="@id/live_photo" />
+
         <!-- merge：定位 + 底部三行；仅 PreviewInfo 适配器绑定，默认 gone -->
         <include layout="@layout/include_preview_info_meta" />
 

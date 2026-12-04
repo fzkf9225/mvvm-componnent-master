@@ -4,10 +4,12 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.os.Bundle;
+import android.text.TextUtils;
 
 import dagger.hilt.android.AndroidEntryPoint;
 import io.coderf.arklab.common.activity.WebViewActivity;
 import io.coderf.arklab.common.enums.WebViewUrlTypeEnum;
+import io.coderf.arklab.common.webview.WebViewConfig;
 
 /**
  * WebView <b>网络页</b>演示：在 app 模块提供 Hilt 入口。
@@ -16,7 +18,7 @@ import io.coderf.arklab.common.enums.WebViewUrlTypeEnum;
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @updated 2026/12/4 15:25
  */
 @AndroidEntryPoint
 public class WebViewNetworkDemoActivity extends WebViewActivity {
@@ -26,27 +28,22 @@ public class WebViewNetworkDemoActivity extends WebViewActivity {
     @Override
     public void initData(Bundle bundle) {
         Bundle extras = getIntent().getExtras();
-        if (extras == null) {
-            extras = new Bundle();
-            getIntent().putExtras(extras);
+        WebViewConfig config = WebViewConfig.fromBundle(extras);
+        if (TextUtils.isEmpty(config.getLoadUrl())) {
+            config.setLoadUrl(DEFAULT_NETWORK_URL);
         }
-        if (!extras.containsKey(LOAD_URL)) {
-            extras.putString(LOAD_URL, DEFAULT_NETWORK_URL);
+        if (extras == null || !extras.containsKey(WebViewConfig.EXTRA_URL_TYPE)) {
+            config.setUrlType(WebViewUrlTypeEnum.INTERNET);
         }
-        if (!extras.containsKey(URL_TYPE)) {
-            extras.putInt(URL_TYPE, WebViewUrlTypeEnum.INTERNET.type);
+        if (TextUtils.isEmpty(config.getTitle())) {
+            config.setTitle("WebView 网络示例");
         }
-        if (!extras.containsKey(TITLE)) {
-            extras.putString(TITLE, "WebView 网络示例");
-        }
-        extras.putBoolean(TOOLBAR, extras.getBoolean(TOOLBAR, true));
-        extras.putBoolean(HAS_MENU, extras.getBoolean(HAS_MENU, true));
 
         if (!isNetworkAvailable()) {
             showToast("当前无可用网络，请检查 Wi-Fi/移动数据或模拟器网络设置");
         }
 
-        super.initData(extras);
+        super.initData(config.toBundle());
     }
 
     private boolean isNetworkAvailable() {

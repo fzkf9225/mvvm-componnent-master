@@ -16,8 +16,9 @@ import io.coderf.arklab.common.databinding.ItemPicShowBinding
 import io.coderf.arklab.common.databinding.ItemPreviewVideoBinding
 import io.coderf.arklab.common.utils.common.LivePhotoInfo
 import io.coderf.arklab.common.utils.download.GalleryMediaSaver
-import io.coderf.arklab.common.widget.dialog.ImageSaveDialog
-import io.coderf.arklab.common.widget.gallery.PreviewItemActionBinder
+import io.coderf.arklab.common.widget.dialog.PreviewActionSheetAction
+import io.coderf.arklab.common.widget.dialog.PreviewActionSheetDialog
+import io.coderf.arklab.common.widget.gallery.helper.PreviewItemActionBinder
 import io.coderf.arklab.common.widget.gallery.PreviewMediaBinder
 import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog
 import io.coderf.arklab.common.widget.video.ArkVideoPlayerView
@@ -154,7 +155,7 @@ class PreviewViewPagerAdapter(
             error,
             previewPhotoDialog.effectiveZoomConfig,
             previewPhotoDialog.isCanSaveImage,
-            previewPhotoDialog.effectiveImageSaveDialogConfig,
+            previewPhotoDialog.effectiveActionSheetConfig,
             {
                 val adapterPos = holder.absoluteAdapterPosition
                 if (adapterPos < 0 || adapterPos >= mList.size) {
@@ -164,6 +165,10 @@ class PreviewViewPagerAdapter(
                 saveMedia(holder.itemView.context, current.path, current.fileType)
             },
             { _, _, _ -> previewPhotoDialog.dismiss() },
+            previewPhotoDialog.effectiveQrCodeConfig,
+            previewPhotoDialog.qrCodeDetector,
+            previewPhotoDialog.onQrCodeActionListener,
+            previewPhotoDialog.onQrCodeRiskListener,
         )
         PreviewItemActionBinder.bind(holder.itemView, previewPhotoDialog, pos)
     }
@@ -186,7 +191,10 @@ class PreviewViewPagerAdapter(
 
     override fun onViewRecycled(holder: BaseViewHolder<ViewDataBinding>) {
         when (holder) {
-            is ImageViewHolder -> holder.imageBinding.livePhoto.release()
+            is ImageViewHolder -> {
+                holder.imageBinding.previewQrMarkerOverlay.clear()
+                holder.imageBinding.livePhoto.release()
+            }
             is VideoViewHolder ->
                 PreviewMediaBinder.releaseVideoPlayer(holder.videoBinding.previewVideoPlayer)
         }
@@ -240,7 +248,7 @@ class PreviewViewPagerAdapter(
      * 右下角下载 / 外部触发。
      *
      * @param position 当前页下标
-     * @param showConfirm true 先弹 ImageSaveDialog；false 直接保存
+     * @param showConfirm true 先弹底部操作栏；false 直接保存
      */
     @JvmOverloads
     fun saveCurrentItem(position: Int, showConfirm: Boolean = true) {
@@ -250,12 +258,24 @@ class PreviewViewPagerAdapter(
         val ctx = recyclerView?.context ?: return
         val item = mList[position]
         if (showConfirm) {
-            ImageSaveDialog(ctx)
-                .setConfig(previewPhotoDialog.effectiveImageSaveDialogConfig)
-                .setOnImageSaveListener { dialog ->
-                    dialog.dismiss()
-                    saveMedia(ctx, item.path, item.fileType)
-                }
+            val config = previewPhotoDialog.effectiveActionSheetConfig
+            val saveText = config.actionText ?: ctx.getString(io.coderf.arklab.common.R.string.save_to_local)
+            PreviewActionSheetDialog(ctx)
+                .setConfig(config)
+                .setActions(
+                    listOf(
+                        PreviewActionSheetAction(
+                            PreviewActionSheetAction.ID_SAVE,
+                            saveText,
+                            config.actionTextColor,
+                            config.actionTextSizePx,
+                            config.actionTextBold,
+                        ) { dialog ->
+                            dialog.dismiss()
+                            saveMedia(ctx, item.path, item.fileType)
+                        },
+                    ),
+                )
                 .build()
                 .show()
         } else {

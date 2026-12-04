@@ -13,7 +13,6 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Objects;
 
 import io.coderf.arklab.common.R;
-import io.coderf.arklab.common.activity.VideoPlayerActivity;
 import io.coderf.arklab.common.base.BaseViewHolder;
 import io.coderf.arklab.common.bean.AttachmentBean;
 import io.coderf.arklab.common.databinding.AdapterVideoShowItemBinding;
