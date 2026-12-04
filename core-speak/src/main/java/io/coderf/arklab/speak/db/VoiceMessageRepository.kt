@@ -1,24 +1,27 @@
 package io.coderf.arklab.speak.db
 
 import io.coderf.arklab.core.bean.RequestResult
-import io.coderf.arklab.core.db.RoomDataRepository
+import io.coderf.arklab.core.bean.RoomPagingQuery
+import io.coderf.arklab.core.db.RoomPagingRepository
 import io.coderf.arklab.speak.file.VoiceFileStore
 import io.coderf.arklab.speak.model.VoiceRecordResult
 import kotlinx.coroutines.flow.Flow
 
 /**
- * 语音元数据仓库（协程 RoomDataRepository）。
+ * 语音元数据分页仓库（协程 [RoomPagingRepository]）。
+ *
+ * 列表翻页走默认 [fetchPage]；业务扩展方法（录音入库 / 删文件）仍经 `execute`。
  *
  * @author fz
- * @version 1.1
+ * @version 1.2
  * @since 1.0
  * @created 2026/11/25 13:42
- * @updated 2026/12/3
+ * @updated 2026/12/4
  */
 class VoiceMessageRepository(
     dao: VoiceMessageDao,
     private val fileStore: VoiceFileStore
-) : RoomDataRepository<VoiceMessage, VoiceMessageDao>(dao) {
+) : RoomPagingRepository<VoiceMessage, RoomPagingQuery, VoiceMessageDao>(dao) {
 
     init {
         requireNotNull(fileStore) { "VoiceMessageRepository fileStore must not be null" }

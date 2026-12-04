@@ -2,11 +2,57 @@
 
 本地持久化：Room Database / DAO / Entity，以及 Rx / 协程两套 Repository。
 
-当前版本：**2.0.0**  
-Maven：`io.coderf.arklab.core:db:2.0.0`  
+当前版本：**2.0.4**  
+Maven：`io.coderf.arklab.core:db:2.0.4`  
 namespace：`io.coderf.arklab.core.db`  
 配套 KSP：`io.coderf.arklab.room:room-processor:1.2.0`（见 [room-processor/README.md](../room-processor/README.md)）  
 升级说明：[UPGRADE.md](../UPGRADE.md)；Loading 可取消见 [QuickStart.md](../QuickStart.md)
+
+---
+
+## 2.0.4
+
+Room 分页对齐网络侧 Flow 栈：新增 `RoomPagingRepository` / `RoomFlowPagingViewModel`。
+
+### 破坏性（直接使用旧 `RoomPagingSource` 签名时）
+
+| 项 | 说明 |
+|----|------|
+| `RoomPagingSource` | 构造改为 `(RoomPagingRepository<T,Q,*>, startPage = 0, query: Q, loadMoreEnabled = true)`；**不再**直绑 `RoomDataRepository` + Dao 内部分页 |
+| `getRefreshKey` | 固定回 `startPage`（不再锚点插值） |
+| 加载路径 | `load` 经 `repository.loadPage` → `Flow`，失败抛 `AppErrorThrowable` |
+
+### 兼容增补
+
+| 项 | 说明 |
+|----|------|
+| `RoomPagingRepository` | 对齐 `NetworkPagingRepository`：默认 `fetchPage` → `BaseRoomDao.findPageListSuspend`；`loadPage` 供 Paging 消费 |
+| `RoomFlowPagingViewModel` | 对齐 `NetworkFlowPagingViewModel`：`dataFlow` / `pagingQuery` / `updatePagingQuery` / `refreshData`；**起始页默认 0**（网络侧默认 1） |
+| 依赖 | 新增 `lifecycle-viewmodel-ktx`、`androidx.paging.runtime.ktx` |
+
+### 迁移示例
+
+```kotlin
+class PersonRepository(dao: PersonDao) :
+    RoomPagingRepository<Person, RoomPagingQuery, PersonDao>(dao)
+
+class PersonPagingVm(app: Application, repo: PersonRepository) :
+    RoomFlowPagingViewModel<Person, RoomPagingQuery>(app, repo) {
+    override fun createPagingQuery() = RoomPagingQuery(/* … */)
+}
+
+viewLifecycleOwner.lifecycleScope.launch {
+    repeatOnLifecycle(Lifecycle.State.STARTED) {
+        viewModel.dataFlow.collect { adapter.submitData(lifecycle, it) }
+    }
+}
+```
+
+非分页 CRUD 仍用 `RoomDataRepository` + `launchRequest`；**列表翻页勿对每页 `launchRequest`**。旧 `PagingViewModel` 混用路径未删，新 Room 分页请迁上表。语音列表见 **core-speak ≥1.1.2**。
+
+```gradle
+implementation 'io.coderf.arklab.core:db:2.0.4'
+```
 
 ---
 
@@ -106,34 +152,30 @@ Loading 可取消（配合 **core-base ≥1.9.0**），与网络 `RequestOptions
 | | RxJava3 | 协程（推荐新代码） |
 |--|---------|-------------------|
 | 包 | `io.coderf.arklab.common.repository` | `io.coderf.arklab.core.db` |
-| 仓库 | `RoomRepositoryImpl` | `RoomDataRepository` / `DefaultRoomRepository` |
+| 仓库 | `RoomRepositoryImpl` | CRUD：`RoomDataRepository`；分页：`RoomPagingRepository` |
 | Dao 返回 | `Completable` / `Single` / `Flowable` | Room 原生 `*Suspend` |
 | 结果形态 | Rx 类型 | `Flow<RequestResult<T>>` |
-| 分页 | `RxRoomPagingSource` | `RoomPagingSource` |
-| ViewModel | 继承即可（`IRepository`） | 继承 `BaseRoomRepository` / `RoomDataRepository` |
-| Options 错误 UI | 订阅方自行 `showError` | `deliverErrorToUi` / Toast 字段生效 |
+| 分页 | `RxRoomPagingSource` | `RoomPagingSource` + `RoomFlowPagingViewModel`（**2.0.4+**） |
+| ViewModel | 继承即可（`IRepository`） | CRUD：`launchRequest`；分页：`RoomFlowPagingViewModel` |
+| Options 错误 UI | 订阅方自行 `showError` | 协程栈 Options 的 UI 字段对 `launchRequest` 生效；分页错误走 Paging |
 
 ```kotlin
-// 协程栈
+// CRUD（非分页）
 class PersonRepository(dao: PersonDao) :
     RoomDataRepository<Person, PersonDao>(dao)
 
-// 带遮罩且可取消时请用 launchUiRequest（BaseViewModel 扩展）
-launchUiRequest {
+launchRequest {
     repository.insert(person, RoomRequestOptions.cancellable())
         .collect { it.onSuccess { }.onError { } }
 }
 
-// 或自定义 execute
-class PersonRepository(private val dao: PersonDao) : BaseRoomRepository() {
-    fun loadAll() = execute(RoomRequestOptions.withLoading("加载中...")) {
-        dao.findAllSuspend()
-    }
-}
+// 分页（2.0.4+ 推荐）
+class PersonPagingRepository(dao: PersonDao) :
+    RoomPagingRepository<Person, RoomPagingQuery, PersonDao>(dao)
 
-// 分页
-Pager(pagingConfig) {
-    RoomPagingSource(repository, roomPagingQuery)
+class PersonPagingVm(app: Application, repo: PersonPagingRepository) :
+    RoomFlowPagingViewModel<Person, RoomPagingQuery>(app, repo) {
+    override fun createPagingQuery() = RoomPagingQuery()
 }
 ```
 
@@ -236,7 +278,7 @@ repo.deleteByMobileIds(bean.attachIds)
 - `ksp` → `:room-processor` **1.2.0**（或同源工程 `project(':room-processor')`）
 
 ```gradle
-implementation 'io.coderf.arklab.core:db:1.7.0'
+implementation 'io.coderf.arklab.core:db:2.0.4'
 ksp 'io.coderf.arklab.room:room-processor:1.2.0'
 // 或本仓库
 implementation project(':core-db')

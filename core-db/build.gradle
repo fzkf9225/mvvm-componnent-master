@@ -54,6 +54,8 @@ dependencies {
     implementation libs.reactivex.rxandroid
     implementation libs.rxjava3.rxjava
     implementation libs.androidx.lifecycle.lifecycle.livedata.ktx
+    implementation libs.androidx.lifecycle.viewmodel.ktx
+    implementation libs.androidx.paging.runtime.ktx
     implementation libs.kotlinx.coroutines.core
     // RoomJsonConverters 使用
     implementation libs.gson
@@ -70,7 +72,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.core'
                 artifactId = 'db'
-                version = '2.0.3'
+                version = '2.0.4'
             }
         }
         repositories {

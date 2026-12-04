@@ -6,8 +6,8 @@
 
 | 项 | 值 |
 |----|-----|
-| 当前版本 | **1.0.0** |
-| Maven | `io.coderf.arklab.speak:speak:1.0.0` |
+| 当前版本 | **1.1.2** |
+| Maven | `io.coderf.arklab.speak:speak:1.1.2` |
 | namespace | `io.coderf.arklab.speak` |
 | Gradle 模块 | `:core-speak` |
 
@@ -57,7 +57,7 @@ Manifest：`RECORD_AUDIO`。权限申请要求宿主为 `ComponentActivity`。
 ## 何时依赖
 
 ```gradle
-implementation 'io.coderf.arklab.speak:speak:1.0.0'
+implementation 'io.coderf.arklab.speak:speak:1.1.2'
 // 或
 implementation project(':core-speak')
 ```
@@ -124,6 +124,8 @@ helper.setVoiceFileStore(DefaultVoiceFileStore(context, folderName = "MyVoice"))
 
 ### 4. Room 元数据 + Paging（可选）
 
+`VoiceMessageRepository` 继承 `RoomPagingRepository`（需 **core-db ≥2.0.4**）。CRUD 仍经 `execute`；列表请挂 `RoomFlowPagingViewModel` 的 `dataFlow`。
+
 ```kotlin
 val repo = VoiceMessageRepository(
     VoiceDatabase.getInstance(app).voiceMessageDao(),
@@ -154,6 +156,18 @@ val repo = VoiceMessageRepository(
 ## 版本变更
 
 > 新版本请插在本节最上方。
+
+### 1.1.2 — 2026-12-04
+
+语音列表分页对齐 **core-db ≥2.0.4** Flow 栈。
+
+| 项 | 说明 |
+|----|------|
+| `VoiceMessageRepository` | 继承由 `RoomDataRepository` → **`RoomPagingRepository<VoiceMessage, RoomPagingQuery, VoiceMessageDao>`** |
+| 业务方法 | `insertRecord` / `loadAllNewestFirst` / `deleteMessage` **不变**（仍经 `execute`） |
+| 列表分页 | 默认 `fetchPage`；配合 `RoomFlowPagingViewModel` + `dataFlow` collect（见 Demo `SpeakSmartPagingFragment`） |
+
+仅把本类当 `RoomDataRepository` 引用时，改为 `RoomPagingRepository` 或具体类型即可。建议同升 **core-db 2.0.4**。
 
 ### 1.0.0 — 2026-11-25
 
