@@ -20,23 +20,27 @@ import kotlinx.coroutines.launch
  *
  * **错误 UI**：本路径不经 [io.coderf.arklab.common.base.BaseViewModel.launchRequest]；
  * 旧 Rx Source 依赖 Repository 上的 RequestUi（框架已不再 ensureRepository 自动注入）。
- * 新代码请用 [io.coderf.arklab.core.network.NetworkFlowPagingViewModel]
- *（默认 [io.coderf.arklab.core.network.NetworkPagingSource.onAppError] → Host）。
+ * 新网络分页请用 [io.coderf.arklab.core.network.NetworkFlowPagingViewModel]
+ *（[dataFlow] + [io.coderf.arklab.core.network.NetworkPagingSource.onAppError] → Host）。
+ * 新 Room 分页请用 [io.coderf.arklab.core.db.RoomFlowPagingViewModel]
+ * + [io.coderf.arklab.core.db.RoomPagingRepository]（[dataFlow]），勿再扩本类的 [Any] 仓库入口。
  * 若继续用本类：请自行 setRequestUi(Host) 或由页面 LoadState 处理错误。
  *
  * @param T  列表元素
  * @param Q  查询参数
  *
  * @author fz
- * @version 2.1
+ * @version 2.3
  * @since 1.0
- * @updated 2026/11/13
+ * @updated 2026/12/4 Room 新代码请走 RoomFlowPagingViewModel + RoomPagingRepository
  */
 abstract class PagingViewModel<T : Any, Q : PagingQuery>(
     application: Application,
     /**
-     * 分页仓库：网络 Rx 栈为 [PagingRepositoryImpl]；Room 协程栈为 [io.coderf.arklab.core.db.RoomDataRepository]。
-     * 默认 [createPagingData] 按 Rx 栈强转；Room Demo 请重写 [createPagingData]。
+     * 分页仓库：网络 Rx 栈为 [PagingRepositoryImpl]。
+     * 默认 [createPagingData] 按 Rx 栈强转。Room 协程栈请改用
+     * [io.coderf.arklab.core.db.RoomFlowPagingViewModel] /
+     * [io.coderf.arklab.core.db.RoomPagingRepository]。
      */
     protected val pagingRepository: Any
 ) : BasePagingViewModel(application) {

@@ -2,9 +2,44 @@
 
 网络层：Retrofit / OkHttp、Repository 基类，以及推荐使用的请求 API（`RequestOptions` / `RequestResult` / `RequestUi` 等）。
 
-当前版本：**2.0.0**  
-Maven：`io.coderf.arklab.core:network:2.0.0`  
+当前版本：**2.0.7**  
+Maven：`io.coderf.arklab.core:network:2.0.7`  
 namespace：`io.coderf.arklab.core.network`
+
+---
+
+## 2.0.7
+
+Flow 分页统一走 `dataFlow`；与 Room 侧 `RoomFlowPagingViewModel`（**core-db ≥2.0.4**）对齐。
+
+### 破坏性
+
+| 项 | 说明 |
+|----|------|
+| `NetworkFlowPagingViewModel.items` | **删除** `LiveData<PagingData<T>>`；仅保留 `dataFlow: StateFlow`。原先 `observe(items)` 须改 `repeatOnLifecycle` + `collect(dataFlow)` |
+
+### 兼容增补
+
+| 项 | 说明 |
+|----|------|
+| `NetworkFlowPagingViewModel` | 注释与字段约定对齐 Room Flow 分页；`createPagingSource` 使用属性 `isLoadMoreEnabled` |
+| `PagingViewModel` | KDoc：新 Room 分页请用 `RoomFlowPagingViewModel` + `RoomPagingRepository`，勿再扩展本类 `Any` 仓库混用 |
+
+### 迁移示例
+
+```kotlin
+lifecycleScope.launch {
+    repeatOnLifecycle(Lifecycle.State.STARTED) {
+        viewModel.dataFlow.collect { pagingData ->
+            adapter.submitData(lifecycle, pagingData)
+        }
+    }
+}
+```
+
+```gradle
+implementation 'io.coderf.arklab.core:network:2.0.7'
+```
 
 ---
 
@@ -97,7 +132,7 @@ Loading 可取消（配合 **core-base ≥1.9.0**）：
 需要 HTTP / Repository 网络栈时：
 
 ```gradle
-implementation 'io.coderf.arklab.core:network:1.8.0'
+implementation 'io.coderf.arklab.core:network:2.0.7'
 // 或
 implementation project(':core-network')
 ```
