@@ -2,13 +2,13 @@
 
 统一的 Android 日志模块：PrettyLogger 初始化与本地 Logcat 落盘由本模块集中管理；各业务/框架模块只保留自己的控制台 debug 开关。
 
-当前版本：**1.2.0**  
-Maven：`io.coderf.arklab.core:log:1.2.0`
+当前版本：**1.3.0**  
+Maven：`io.coderf.arklab.core:log:1.3.0`
 
 ## 坐标
 
 ```gradle
-implementation 'io.coderf.arklab.core:log:1.2.0'
+implementation 'io.coderf.arklab.core:log:1.3.0'
 ```
 
 发布命令（需环境变量 `ALIYUN_USER_NAME` / `ALIYUN_PASSWORD`）：
@@ -16,6 +16,16 @@ implementation 'io.coderf.arklab.core:log:1.2.0'
 ```bash
 ./gradlew :core-log:publish
 ```
+
+## 1.3.0 变更
+
+相对 **1.2.2**，本版为实现层 Kotlin 化与落盘吞吐优化，**对外调用面兼容**。
+
+| 项 | 说明 |
+|----|------|
+| 语言 | `ArkLog` / `LogChannel` / `LogConfig` / `FileLogLevel` / `LogcatHelper` Java→Kotlin；`@JvmStatic` / Builder / getter 命名不变 |
+| 落盘 | 新增内部 `LogDumper`：`BufferedOutputStream` + 按行数批量 flush（约每 32 行），降低每行刷盘开销 |
+| API | 无新增公开方法；宿主 / 业务一般只升坐标，调用代码无需改动 |
 
 ## 1.2.0 变更
 
