@@ -19,7 +19,7 @@
             android:layout_height="3dip"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
-            app:indicatorColor="#31CE15"
+            app:indicatorColor="?attr/colorPrimary"
             app:trackColor="#E3E3E3"
             app:trackCornerRadius="2dp" />
 

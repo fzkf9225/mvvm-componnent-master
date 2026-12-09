@@ -9,13 +9,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * [io.coderf.arklab.common.base.BaseViewModel.launchRequest] 块内会话：
- * 继承 [CoroutineScope]，并提供 [collectSuccess] / [collectRequest] / [collectToState]。
+ * 继承 [CoroutineScope]，并提供 [collectSuccess] / [collectRequest] / [collectToState] /
+ * [awaitSuccess] / [awaitRequest]。
  *
  * 只负责「如何收集 [RequestResult] 且不漏 Host」；Loading 遮罩与 Job 登记仍由 ViewModel 编排。
  *
+ * **多步串行**优先 [awaitSuccess]（失败交 Host 后抛 [AppErrorThrowable]，后续步骤不执行）；
+ * 只需副作用、不要返回值时仍可用 [collectSuccess]。
+ *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.2.0
+ * @updated 2026/12/9
  */
 class RequestSession(
     scope: CoroutineScope,
@@ -25,6 +30,7 @@ class RequestSession(
 
     /**
      * 只回调成功；Error 默认经 Host 自动处理（登录 / 无权限 / Toast）。
+     * 失败**不抛异常**，后续顺序代码仍会执行；依赖上一步数据时请用 [awaitSuccess] 或嵌套写法。
      */
     suspend fun <T> Flow<RequestResult<T>>.collectSuccess(
         deliverErrorToUi: Boolean = options.deliverErrorToUi,
@@ -35,6 +41,7 @@ class RequestSession(
 
     /**
      * 成功走 [onSuccess]；Error 先按策略交 Host，再可选 [onError]。
+     * 失败**不抛异常**；需要整链短路请用 [awaitRequest] / [awaitSuccess]。
      */
     suspend fun <T> Flow<RequestResult<T>>.collectRequest(
         deliverErrorToUi: Boolean = options.deliverErrorToUi,
@@ -54,6 +61,46 @@ class RequestSession(
                 }
             }
         }
+    }
+
+    /**
+     * 成功返回数据；Error 经 Host 处理后抛出 [AppErrorThrowable]，中断当前 [RequestSession] 后续步骤。
+     * Token 刷新 / 重试仍在仓库 `request()` 内，与 [collectSuccess] 相同。
+     *
+     * ```
+     * launchRequest(RequestOptions.cancellable()) {
+     *     val data = repository.load().awaitSuccess()
+     *     repository.save(data).awaitSuccess()
+     * }
+     * ```
+     */
+    suspend fun <T> Flow<RequestResult<T>>.awaitSuccess(
+        deliverErrorToUi: Boolean = options.deliverErrorToUi
+    ): T = awaitRequest(deliverErrorToUi = deliverErrorToUi)
+
+    /**
+     * 同 [awaitSuccess]，失败时先可选 [onError]，再抛 [AppErrorThrowable] 短路后续步骤。
+     */
+    suspend fun <T> Flow<RequestResult<T>>.awaitRequest(
+        deliverErrorToUi: Boolean = options.deliverErrorToUi,
+        onError: suspend (AppError) -> Unit = {}
+    ): T {
+        var succeeded = false
+        var data: T? = null
+        collectRequest(
+            deliverErrorToUi = deliverErrorToUi,
+            onSuccess = {
+                data = it
+                succeeded = true
+            },
+            onError = { error ->
+                onError(error)
+                throw AppErrorThrowable(error)
+            }
+        )
+        check(succeeded) { "Request Flow completed without Success or Error" }
+        @Suppress("UNCHECKED_CAST")
+        return data as T
     }
 
     /**

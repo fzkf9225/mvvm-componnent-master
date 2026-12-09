@@ -59,7 +59,7 @@ public class ImageAddAdapter extends BaseMediaRecyclerViewAdapter<AttachmentBean
     public void onBindHolder(BaseViewHolder<AdapterImageAddItemBinding> holder, int pos) {
         holder.getBinding().ivClearImg.setLayoutParams(getClearLayoutParams(holder.getBinding().ivClearImg));
         holder.getBinding().ivClearImg.setImageDrawable(getClearImage() == null ? getClearDefaultImage() : getClearImage());
-        if (pos == mList.size() && (mList.size() < defaultMaxCount || defaultMaxCount == -1)) {
+        if (pos >= mList.size()) {
             holder.getBinding().uploadProcess.setVisibility(View.GONE);
             holder.getBinding().uploadMark.setVisibility(View.GONE);
             holder.getBinding().ivAdd.setVisibility(View.VISIBLE);
@@ -92,7 +92,12 @@ public class ImageAddAdapter extends BaseMediaRecyclerViewAdapter<AttachmentBean
 
     @Override
     public int getItemCount() {
-        return (super.getItemCount() == defaultMaxCount && defaultMaxCount != -1) ? super.getItemCount() : super.getItemCount() + 1;
+        int count = super.getItemCount();
+        // 达到或超过上限后不再追加「添加」格，避免 pos == size 时取列表越界
+        if (defaultMaxCount != -1 && count >= defaultMaxCount) {
+            return count;
+        }
+        return count + 1;
     }
 
     @Override

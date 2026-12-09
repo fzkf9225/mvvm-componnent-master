@@ -35,6 +35,7 @@ import io.coderf.arklab.common.webview.WebViewConfig
 import io.coderf.arklab.common.webview.WebViewJsBridge
 import io.coderf.arklab.common.webview.WebViewMenuAction
 import io.coderf.arklab.common.widget.dialog.WebViewActionSheetDialog
+import androidx.core.net.toUri
 
 /**
  * 通用 WebView 容器（仅依赖 common 模块，无 core-media / core-gnss）。
@@ -49,17 +50,14 @@ import io.coderf.arklab.common.widget.dialog.WebViewActionSheetDialog
  * @version 1.0
  * @since 1.0
  * @created 2026/9/1 22:51
- * @updated 2026/12/4 15:20
+ * @updated 2026/12/8 14:22
  */
 @AndroidEntryPoint
 open class WebViewActivity : BaseActivity<EmptyViewModel, WebViewBinding>(), WebViewBridgeCallback {
 
-    protected var url: String? = null
-    protected var urlType: Int = 0
-    protected var hasToolbar: Boolean = true
-    protected var hasMenu: Boolean = true
-    protected var domain: String? = null
-    protected var enableJsBridge: Boolean = true
+    /** Intent / Bundle 解析后的启动配置，供本类与子类统一读取。 */
+    protected var webViewConfig: WebViewConfig = WebViewConfig.defaults()
+        private set
 
     protected lateinit var dialogsHelper: CordovaDialogsHelper
     protected var nativeWebChromeClient: NativeWebChromeClient? = null
@@ -70,8 +68,8 @@ open class WebViewActivity : BaseActivity<EmptyViewModel, WebViewBinding>(), Web
     override fun getLayoutId(): Int = R.layout.web_view
 
     override fun hasToolBar(): Boolean {
-        hasToolbar = WebViewConfig.fromIntent(intent).hasToolbar
-        return hasToolbar
+        webViewConfig = WebViewConfig.fromIntent(intent)
+        return webViewConfig.hasToolbar
     }
 
     override fun setTitleBar(): String? = null
@@ -124,7 +122,7 @@ open class WebViewActivity : BaseActivity<EmptyViewModel, WebViewBinding>(), Web
     }
 
     protected open fun getWebTitleTextView(): TextView? {
-        val toolbar: MaterialToolbar = getToolbar() ?: return null
+        val toolbar: MaterialToolbar = toolbar ?: return null
         val titleView = ToolbarConfig.findToolbarTitleView(toolbar)
         if (titleView != null) {
             return titleView
@@ -135,17 +133,13 @@ open class WebViewActivity : BaseActivity<EmptyViewModel, WebViewBinding>(), Web
     }
 
     override fun initData(bundle: Bundle) {
-        val config = WebViewConfig.fromBundle(bundle)
-        urlType = config.urlType
-        url = config.loadUrl
-        hasMenu = config.hasMenu
-        domain = config.domain
-        enableJsBridge = config.enableJsBridge
+        webViewConfig = WebViewConfig.fromBundle(bundle)
+        val config = webViewConfig
 
-        if (hasToolbar) {
+        if (config.hasToolbar) {
             toolbarBind?.toolbarConfig?.setTitle(config.title)
         }
-        if (hasToolbar && hasMenu) {
+        if (config.hasToolbar && config.hasMenu) {
             inflateToolbarMenu(R.menu.menu_browser) { item ->
                 if (item.itemId == R.id.toolbar_web_menu) {
                     showWebViewActionSheet()
@@ -156,14 +150,14 @@ open class WebViewActivity : BaseActivity<EmptyViewModel, WebViewBinding>(), Web
             }
         }
 
-        val loadUrl = url
+        val loadUrl = config.loadUrl
         if (loadUrl.isNullOrEmpty()) {
             showToast("目标地址不存在！")
             return
         }
 
-        binding.webView.setUrlType(urlType)
-        val domainValue = domain
+        binding.webView.urlType = config.urlType
+        val domainValue = config.domain
         if (!domainValue.isNullOrEmpty()) {
             binding.webView.setDomain(domainValue)
         }
@@ -184,7 +178,7 @@ open class WebViewActivity : BaseActivity<EmptyViewModel, WebViewBinding>(), Web
             }
         })
 
-        if (enableJsBridge) {
+        if (config.enableJsBridge) {
             val bridge = WebViewJsBridge(binding.webView, this)
             jsBridge = bridge
             binding.webView.addJavascriptInterface(bridge, WebViewJsBridge.BRIDGE_NAME)
@@ -227,7 +221,7 @@ open class WebViewActivity : BaseActivity<EmptyViewModel, WebViewBinding>(), Web
      * 底部菜单点击，默认处理内置项；子类可先处理自定义 id 再 super。
      */
     protected open fun onWebViewMenuActionSelected(action: WebViewMenuAction) {
-        if (url.isNullOrEmpty()) {
+        if (webViewConfig.loadUrl.isNullOrEmpty()) {
             showToast("目标地址为空！")
             return
         }
@@ -241,7 +235,7 @@ open class WebViewActivity : BaseActivity<EmptyViewModel, WebViewBinding>(), Web
      * 面板顶部「此网页由 xxx 提供」中的 xxx。
      */
     protected open fun resolveWebViewProviderLabel(): String {
-        val currentUrl = url
+        val currentUrl = webViewConfig.loadUrl
         if (WebViewLocalUrlResolver.isNetworkUrl(currentUrl)) {
             try {
                 val host = Uri.parse(currentUrl).host
@@ -253,7 +247,7 @@ open class WebViewActivity : BaseActivity<EmptyViewModel, WebViewBinding>(), Web
             }
             return currentUrl.orEmpty()
         }
-        val domainValue = domain
+        val domainValue = webViewConfig.domain
         if (!domainValue.isNullOrEmpty()) {
             return domainValue
         }
@@ -261,7 +255,7 @@ open class WebViewActivity : BaseActivity<EmptyViewModel, WebViewBinding>(), Web
     }
 
     private fun openInBrowser() {
-        val currentUrl = url
+        val currentUrl = webViewConfig.loadUrl
         if (currentUrl.isNullOrEmpty()) {
             showToast("目标地址为空！")
             return
@@ -272,7 +266,7 @@ open class WebViewActivity : BaseActivity<EmptyViewModel, WebViewBinding>(), Web
             WebViewLocalUrlResolver.resolveLoadUrl(
                 this,
                 binding.webView.domain,
-                urlType,
+                webViewConfig.urlType,
                 currentUrl,
             )
         }
@@ -280,7 +274,7 @@ open class WebViewActivity : BaseActivity<EmptyViewModel, WebViewBinding>(), Web
             showToast("本地页面无法在浏览器中打开")
             return
         }
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(openUrl)))
+        startActivity(Intent(Intent.ACTION_VIEW, openUrl.toUri()))
     }
 
     private fun copyUrlToClipboard() {
@@ -289,7 +283,7 @@ open class WebViewActivity : BaseActivity<EmptyViewModel, WebViewBinding>(), Web
             showToast("复制失败")
             return
         }
-        clipboard.setPrimaryClip(ClipData.newPlainText("网页链接", url.orEmpty()))
+        clipboard.setPrimaryClip(ClipData.newPlainText("网页链接", webViewConfig.loadUrl.orEmpty()))
         showToast("复制成功")
     }
 

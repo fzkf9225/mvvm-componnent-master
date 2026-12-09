@@ -1,5 +1,6 @@
 package io.coderf.arklab.common.utils.log;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.os.Build;
@@ -18,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
+import io.coderf.arklab.common.api.AppManager;
 import io.coderf.arklab.common.api.Config;
 
 /**
@@ -32,11 +34,14 @@ public class CrashHandler implements Thread.UncaughtExceptionHandler {
 
     public static final String TAG = CrashHandler.class.getSimpleName();
     private static final String CRASH_DIR = "crash";
+    @SuppressLint("ConstantLocale")
     private static final DateTimeFormatter LOG_TIME_FORMATTER =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
+    @SuppressLint("ConstantLocale")
     private static final DateTimeFormatter FILE_NAME_FORMATTER =
             DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS", Locale.getDefault());
 
+    @SuppressLint("StaticFieldLeak")
     private static final CrashHandler INSTANCE = new CrashHandler();
 
     private Thread.UncaughtExceptionHandler mDefaultHandler;
@@ -102,15 +107,8 @@ public class CrashHandler implements Thread.UncaughtExceptionHandler {
         Map<String, String> infos = new LinkedHashMap<>();
         if (ctx != null) {
             try {
-                PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
-                if (pi != null) {
-                    infos.put("versionName", String.valueOf(pi.versionName));
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        infos.put("versionCode", String.valueOf(pi.getLongVersionCode()));
-                    } else {
-                        infos.put("versionCode", String.valueOf(pi.versionCode));
-                    }
-                }
+                infos.put("versionName", AppManager.getAppManager().getVersion(ctx));
+                infos.put("versionCode", AppManager.getAppManager().getVersionCode(ctx) + "");
             } catch (Exception e) {
                 infos.put("packageInfoError", e.getClass().getSimpleName());
             }

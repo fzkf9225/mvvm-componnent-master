@@ -293,4 +293,7 @@
     <!-- ========== Live Photo ========== -->
     <string name="live_photo_badge">实况</string>
     <string name="preview_download">下载</string>
+
+    <string name="photo_stack_toggle_expand">展开 %d</string>
+    <string name="photo_stack_toggle_collapse">收起</string>
 </resources>

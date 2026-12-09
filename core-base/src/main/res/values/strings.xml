@@ -294,4 +294,7 @@
     <!-- ========== Live Photo ========== -->
     <string name="live_photo_badge">Live</string>
     <string name="preview_download">Download</string>
+
+    <string name="photo_stack_toggle_expand">Expand %d</string>
+    <string name="photo_stack_toggle_collapse">Collapse</string>
 </resources>

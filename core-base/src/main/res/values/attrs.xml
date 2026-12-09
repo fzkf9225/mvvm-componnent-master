@@ -1084,4 +1084,65 @@
         <!-- 胶囊圆角；足够大（如 999dp）即为完全胶囊形 -->
         <attr name="liveBadgeCornerRadius" format="dimension" />
     </declare-styleable>
+
+    <!-- 微信式多图堆叠气泡：卡片尺寸/圆角、探边、展开按钮文案与位置等 -->
+    <declare-styleable name="PhotoStackView">
+        <!-- 堆叠态单卡宽度 -->
+        <attr name="photoStackCardWidth" format="dimension" />
+        <!-- 堆叠态单卡高度 -->
+        <attr name="photoStackCardHeight" format="dimension" />
+        <!-- 第一层探边露出量 -->
+        <attr name="photoStackPeek" format="dimension" />
+        <!-- 更深一层相对上一层额外探出量 -->
+        <attr name="photoStackPeekStep" format="dimension" />
+        <!-- 展开竖排时相邻图片间距 -->
+        <attr name="photoStackExpandGap" format="dimension" />
+        <!-- 展开竖排时单图最大宽度（有原图宽高时按比例算高） -->
+        <attr name="photoStackExpandMaxWidth" format="dimension" />
+        <!-- 卡片统一圆角；四角未单独设置时使用 -->
+        <attr name="cornerRadius" />
+        <!-- 卡片左上圆角（优先于统一圆角） -->
+        <attr name="leftTopRadius" />
+        <!-- 卡片右上圆角 -->
+        <attr name="rightTopRadius" />
+        <!-- 卡片右下圆角 -->
+        <attr name="rightBottomRadius" />
+        <!-- 卡片左下圆角 -->
+        <attr name="leftBottomRadius" />
+        <!-- 卡片占位填充色（加载前底色） -->
+        <attr name="photoStackCardFillColor" format="color" />
+        <!-- Glide 占位图 -->
+        <attr name="photoStackPlaceholder" format="reference" />
+        <!-- Glide 错误图 -->
+        <attr name="photoStackError" format="reference" />
+        <!-- 是否显示内置展开/收起按钮（仍需 ≥3 张才显示） -->
+        <attr name="photoStackToggleVisible" format="boolean" />
+        <!-- 收起态按钮文案，可含 %d / %s 按数量格式化 -->
+        <attr name="photoStackToggleExpandText" format="string" />
+        <!-- 展开态按钮文案，默认「收起」 -->
+        <attr name="photoStackToggleCollapseText" format="string" />
+        <!-- 收起态是否在文案后追加数量（文案已含格式化占位符时无效） -->
+        <attr name="photoStackToggleShowCount" format="boolean" />
+        <!-- 展开按钮文字颜色 -->
+        <attr name="photoStackToggleTextColor" format="color" />
+        <!-- 展开按钮文字大小 -->
+        <attr name="photoStackToggleTextSize" format="dimension" />
+        <!-- 展开按钮背景色（胶囊填充） -->
+        <attr name="photoStackToggleBackgroundColor" format="color" />
+        <!-- 展开按钮圆角；足够大即为胶囊形 -->
+        <attr name="photoStackToggleCornerRadius" format="dimension" />
+        <!-- 展开按钮左右内边距 -->
+        <attr name="photoStackTogglePaddingHorizontal" format="dimension" />
+        <!-- 展开按钮上下内边距 -->
+        <attr name="photoStackTogglePaddingVertical" format="dimension" />
+        <!-- 展开按钮与卡片堆之间的间距 -->
+        <attr name="photoStackToggleMargin" format="dimension" />
+        <!-- 展开按钮相对卡片堆方位：start/end 收起态相对堆叠卡垂直居中、展开态相对第一张图垂直居中；top/bottom 为卡片上下 -->
+        <attr name="photoStackToggleGravity" format="enum">
+            <enum name="start" value="0" />
+            <enum name="end" value="1" />
+            <enum name="top" value="2" />
+            <enum name="bottom" value="3" />
+        </attr>
+    </declare-styleable>
 </resources>

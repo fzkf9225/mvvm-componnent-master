@@ -23,7 +23,7 @@ import io.coderf.arklab.core.utils.StringUtil;
  * @created 2023/12/28 17:00
  * @updated 2026/11/4
  */
-@Entity
+@Entity(ignoredColumns = {"mCallbacks"})
 public class AttachmentBean extends BaseObservable {
     /**
      * 移动端主键；业务侧应持有该 ID（或逗号拼接串）关联附件，而非反向写入业务外键。

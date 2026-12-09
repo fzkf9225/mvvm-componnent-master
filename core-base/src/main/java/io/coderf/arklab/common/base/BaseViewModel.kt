@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import io.coderf.arklab.core.bean.RequestOptions
 import io.coderf.arklab.core.bean.RequestResult
 import io.coderf.arklab.core.request.AppError
+import io.coderf.arklab.core.request.AppErrorThrowable
 import io.coderf.arklab.core.request.LoadingTicket
 import io.coderf.arklab.core.request.RequestSession
 import io.coderf.arklab.core.request.UiRequestTracker
@@ -31,12 +32,13 @@ import kotlinx.coroutines.withContext
  * launchRequest(options, state = _uiState, flow = { repository.load(id) })
  * ```
  *
- * **多步编排**（Session 版，块内须用 collectSuccess / collectRequest / collectToState）：
+ * **多步编排**（Session 版；依赖上一步结果时优先 await）：
  * ```
  * launchRequest(RequestOptions.cancellable()) {
- *     a().collectSuccess { }
- *     b().collectSuccess { }
+ *     val data = a().awaitSuccess()
+ *     b(data).awaitSuccess()
  * }
+ * // 无返回值串联仍可用 collectSuccess；失败不抛，后续顺序语句仍会执行。
  * ```
  *
  * **禁止**在 Session 块内对 `Flow<RequestResult<*>>` 裸 `.collect` / `.first()`：
@@ -47,9 +49,9 @@ import kotlinx.coroutines.withContext
  * Rx 存量见过时基类 [BaseRxViewModel]（Demo：`LegacyRxSampleViewModel`）。
  *
  * @author fz
- * @version 3.3
+ * @version 3.4
  * @since 1.0
- * @updated 2026/11/16
+ * @updated 2026/12/9
  */
 open class BaseViewModel(
     application: Application
@@ -97,8 +99,12 @@ open class BaseViewModel(
     /**
      * Session 版请求入口：登记 Job，按 [options] 控制 Loading；
      * 块内对 `Flow<RequestResult<T>>` 必须使用 [RequestSession.collectSuccess] /
-     * [RequestSession.collectRequest] / [RequestSession.collectToState]。
-     * 单次 Flow 请优先用带 [flow] 的重载。
+     * [RequestSession.collectRequest] / [RequestSession.collectToState] /
+     * [RequestSession.awaitSuccess] / [RequestSession.awaitRequest]。
+     * 单次 Flow 请优先用带 [flow] 的重载；多步依赖结果优先 await。
+     *
+     * [RequestSession.awaitSuccess] / [RequestSession.awaitRequest] 失败时会抛
+     * [AppErrorThrowable]（Host 已处理）；此处吞掉以免进入 CoroutineExceptionHandler，Loading 仍在 finally 关闭。
      */
     protected fun launchRequest(
         options: RequestOptions = RequestOptions.defaults(),
@@ -117,6 +123,8 @@ open class BaseViewModel(
             }
             try {
                 session.block()
+            } catch (_: AppErrorThrowable) {
+                // await* 已交 Host；短路后续步骤，不向上冒泡
             } finally {
                 if (loadingTicket.isActive) {
                     withContext(NonCancellable) {

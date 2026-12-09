@@ -17,7 +17,7 @@ import io.coderf.arklab.core.utils.StringUtil;
  * @since 1.0
  * @created 2024/11/6 13:29
  */
-@Entity
+@Entity(ignoredColumns = {"mCallbacks"})
 public abstract class BaseDaoBean extends BaseObservable {
 
     // 用于标识表中的主键以及主键自增

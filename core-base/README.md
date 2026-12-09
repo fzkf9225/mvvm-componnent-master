@@ -2,12 +2,46 @@
 
 框架核心 UI / MVVM 基座：Activity / Fragment / ViewModel、历史 widget、helper，以及 **common 体系的资源与 Binding**（R 包名保持 `io.coderf.arklab.common`）。
 
-当前版本：**2.3.0**  
-Maven：`io.coderf.arklab.core:base:2.3.0`  
+当前版本：**2.4.0**  
+Maven：`io.coderf.arklab.core:base:2.4.0`  
 namespace：`io.coderf.arklab.common`
 
 > 注意：本模块 ≠ Demo case 的 Gradle `:base`。Maven 坐标是 `core:base`，对应工程模块是 **`:core-base`**。  
 > 业务工程升级见 [UPGRADE.md](../UPGRADE.md)（**§0.0：2.2.0 ViewBinding 双轨**）、[MIGRATION-2.0.0.md](../MIGRATION-2.0.0.md)；协程下载见 [UPGRADE.md §0.2](../UPGRADE.md#02-协程下载真内核base-1100)；Loading 可取消见 [QuickStart.md](../QuickStart.md)。
+
+---
+
+## 2.4.0
+
+请求多步短路、`PhotoStackView` 可配置化、WebView 配置收口、预览页指示器开关；Room 实体忽略 DataBinding `mCallbacks`。建议同升 **core-network / core-db ≥2.0.8 / 2.0.5**、**core-form ≥3.10.0**、**core-media ≥4.2.0**。
+
+### 兼容增补
+
+| 项 | 说明 |
+|----|------|
+| `RequestSession.awaitSuccess` / `awaitRequest` | 成功返回数据；失败交 Host 后抛 `AppErrorThrowable`，整链短路。`BaseViewModel.launchRequest` Session 版已吞掉该异常，Loading 仍在 `finally` 关闭 |
+| `collectSuccess` 语义明确 | 失败**不抛**，后续顺序代码仍会执行；依赖上一步结果请改 `awaitSuccess` |
+| `PhotoStackView` | 内置展开/收起按钮；`ShapeableImageView` + `PhotoStackAppearance`；完整 XML attrs（尺寸 / 圆角 / 探边 / 按钮文案色位） |
+| `PreviewPhotoDialog.setShowPageIndicator` | 默认 `true`；大列表可关圆点指示器，避免海量子 View |
+| `WebViewActivity` | 分散字段收拢为 `webViewConfig`；子类统一读配置 |
+| `BaseDaoBean` | `@Entity(ignoredColumns = {"mCallbacks"})`，避免 Room 把 DataBinding 回调当列 |
+
+### 多步请求示例
+
+```kotlin
+// 单次（推荐 Flow 重载）
+launchRequest(flow = { repository.load(id) }) { detail -> … }
+
+// 多步：依赖上一步结果时用 await（任一步失败整链停止）
+launchRequest(RequestOptions.cancellable()) {
+    val row = repository.findInfoById(id).awaitSuccess()
+    repository.update(row).awaitSuccess()
+}
+```
+
+```gradle
+implementation 'io.coderf.arklab.core:base:2.4.0'
+```
 
 ---
 
@@ -155,10 +189,10 @@ implementation 'io.coderf.arklab.core:base:2.2.0'
 | 项 | 说明 |
 |----|------|
 | ViewModel | 无泛型 `BaseViewModel`；删除 `createRepository` / `ensureRepository` / `launchUiRequest` |
-| 请求入口 | `launchRequest`：推荐 Flow 重载（强制 Host）；多步用 Session + `collectSuccess` |
+| 请求入口 | `launchRequest`：推荐 Flow 重载（强制 Host）；多步用 Session + `awaitSuccess` / `collectSuccess`（**2.4.0** 起 await 失败短路） |
 | 可见性 | `trackUiRequest` → `protected` |
 | Loading 取消 | 仅系统返回 / 手势返回；点外侧不取消 |
-| Options | `RequestOptions` UI 字段仅对 `launchRequest` / `collect*` 生效 |
+| Options | `RequestOptions` UI 字段仅对 `launchRequest` / `collect*` / `await*` 生效 |
 
 ---
 
@@ -307,7 +341,7 @@ Material3 控件落地补丁：官方已经能表达的圆角 / 描边不再包�
 需要基类 / 通用 UI / Binding 资源时（推荐经 `common`，Maven 仍建议显式钉 base）：
 
 ```gradle
-implementation 'io.coderf.arklab.core:base:2.3.0'
+implementation 'io.coderf.arklab.core:base:2.4.0'
 // 或
 implementation project(':core-base')
 ```

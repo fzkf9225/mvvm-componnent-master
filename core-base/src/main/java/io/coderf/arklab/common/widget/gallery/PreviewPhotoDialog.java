@@ -47,7 +47,7 @@ import io.coderf.arklab.common.qrcode.decode.QrCodeDetector;
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/12/4 11:29
+ * @updated 2026/12/8 11:15
  */
 public class PreviewPhotoDialog extends Dialog implements io.coderf.arklab.common.widget.gallery.inter.PreviewItemActionHost {
     public final static String TAG = PreviewPhotoDialog.class.getSimpleName();
@@ -79,6 +79,11 @@ public class PreviewPhotoDialog extends Dialog implements io.coderf.arklab.commo
     private boolean showDownloadButton = true;
     /** 点击下载是否先弹出确认 Dialog，默认 false（直接下载） */
     private boolean downloadConfirmEnabled = false;
+    /**
+     * 是否显示底部圆点指示器，默认 {@code true}（与历史行为一致）。
+     * 相册等超大列表可关闭，避免创建海量圆点 View。
+     */
+    private boolean showPageIndicator = true;
     /**
      * 选中原点样式
      */
@@ -255,6 +260,23 @@ public class PreviewPhotoDialog extends Dialog implements io.coderf.arklab.commo
     public PreviewPhotoDialog setDownloadConfirmEnabled(boolean downloadConfirmEnabled) {
         this.downloadConfirmEnabled = downloadConfirmEnabled;
         return this;
+    }
+
+    /**
+     * 是否显示底部圆点页指示器。
+     * <p>默认 {@code true}，行为与改造前完全一致；传 {@code false} 时不创建圆点、隐藏指示条。
+     * 不影响翻页、缩放、下载等其它能力。</p>
+     *
+     * @param showPageIndicator 是否显示
+     */
+    public PreviewPhotoDialog setShowPageIndicator(boolean showPageIndicator) {
+        this.showPageIndicator = showPageIndicator;
+        return this;
+    }
+
+    /** @return 是否显示底部圆点指示器，默认 true */
+    public boolean isShowPageIndicator() {
+        return showPageIndicator;
     }
 
     /**
@@ -521,46 +543,6 @@ public class PreviewPhotoDialog extends Dialog implements io.coderf.arklab.commo
 //        viewPager.setOnTouchListener(onViewPagerTouchListener);
     }
 
-    /**
-     * 这个方法用来判断是否拦截ViewPager的触摸时间，但是不知道为什么无效不执行
-     */
-    private final View.OnTouchListener onViewPagerTouchListener = new View.OnTouchListener() {
-        @SuppressLint("ClickableViewAccessibility")
-        @Override
-        public boolean onTouch(View v, MotionEvent event) {
-            int pointerCount = event.getPointerCount();  // 获取当前触摸点的数量
-            switch (event.getAction() & MotionEvent.ACTION_MASK) {
-                case MotionEvent.ACTION_DOWN:
-                    // 记录按下的时间和位置
-                    downTime = System.currentTimeMillis();
-                    startX = event.getX();
-                    startY = event.getY();
-                    return false;
-                case MotionEvent.ACTION_MOVE:
-                    // 如果是单指且滑动距离超过100，允许ViewPager2处理事件
-                    if (pointerCount == 1) {
-                        float deltaX = Math.abs(event.getX() - startX);
-                        float deltaY = Math.abs(event.getY() - startY);
-                        long duration = System.currentTimeMillis() - downTime;
-
-                        // 满足单指且横向滑动超过100，且时间超过300毫秒
-                        if (duration > 300 && deltaX > 100 && deltaY < 50) {
-                            return false;  // ViewPager2可以处理事件
-                        }
-                    }
-                    // 如果是双指触摸，或者超过双指触摸，拦截事件交给子View
-                    return pointerCount < 2;  // 拦截事件交给子View
-
-                case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_CANCEL:
-                    // 单击且时间小于300毫秒，拦截事件交给子View
-                    long upTime = System.currentTimeMillis();
-                    return upTime - downTime > 300;  // 拦截事件交给子View
-            }
-            return false;
-        }
-    };
-
     /***
      * 初始化viewpager适配器
      */
@@ -582,15 +564,20 @@ public class PreviewPhotoDialog extends Dialog implements io.coderf.arklab.commo
     }
 
     /**
-     * 按图片数量创建底部指示点，只有一张时隐藏
+     * 按图片数量创建底部指示点。
+     * <ul>
+     *   <li>{@link #showPageIndicator} 为 false：清空并隐藏，不创建子 View</li>
+     *   <li>仅一张：隐藏（历史行为）</li>
+     *   <li>多张且开启：创建圆点（历史行为）</li>
+     * </ul>
      */
     private void initPoint() {
         llPoint.removeAllViews();
-        if (imageInfos.size() > 1) {
-            llPoint.setVisibility(View.VISIBLE);
-        } else {
+        if (!showPageIndicator || imageInfos.size() <= 1) {
             llPoint.setVisibility(View.INVISIBLE);
+            return;
         }
+        llPoint.setVisibility(View.VISIBLE);
         IntStream.range(0, imageInfos.size()).forEach(i -> {
             ShapeableImageView round = new ShapeableImageView(getContext());
             if (i == position) {

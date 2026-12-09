@@ -52,6 +52,20 @@
     <dimen name="image_xl">45dp</dimen>
     <dimen name="image_xxl">64dp</dimen>
 
+    <!-- PhotoStackView 堆叠卡片（仿微信合并展示） -->
+    <dimen name="photo_stack_card_width">168dp</dimen>
+    <dimen name="photo_stack_card_height">216dp</dimen>
+    <dimen name="photo_stack_peek">15dp</dimen>
+    <dimen name="photo_stack_peek_step">12dp</dimen>
+    <dimen name="photo_stack_card_radius">12dp</dimen>
+    <dimen name="photo_stack_expand_gap">8dp</dimen>
+    <dimen name="photo_stack_expand_max_width">200dp</dimen>
+    <dimen name="photo_stack_toggle_text">12sp</dimen>
+    <dimen name="photo_stack_toggle_padding_h">10dp</dimen>
+    <dimen name="photo_stack_toggle_padding_v">4dp</dimen>
+    <dimen name="photo_stack_toggle_margin">8dp</dimen>
+    <dimen name="photo_stack_toggle_radius">999dp</dimen>
+
 
     <dimen name="audio_course_item_seek_bar_progress_height">6dp</dimen>
     <dimen name="audio_course_item_seek_bar_radius">2dp</dimen>

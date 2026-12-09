@@ -6,16 +6,16 @@ import io.coderf.arklab.core.request.LoadingCancelPolicy
  * ViewModel 请求 UI 选项。
  *
  * 仅供 [io.coderf.arklab.common.base.BaseViewModel.launchRequest] /
- * `collectSuccess` / `collectRequest` 使用。
+ * `collectSuccess` / `collectRequest` / `awaitSuccess` / `awaitRequest` 使用。
  *
  * 仓库数据面（鉴权重试 / 退避 / 超时）请在
  * [io.coderf.arklab.core.network.BaseNetworkRepository.request] 上直接传参，
  * **不要**再塞进本类。
  *
  * @author fz
- * @version 2.0
+ * @version 2.1
  * @since 1.0
- * @updated 2026/12/3
+ * @updated 2026/12/9
  */
 data class RequestOptions(
     /**
@@ -35,7 +35,8 @@ data class RequestOptions(
      */
     val loadingCancelPolicy: LoadingCancelPolicy = LoadingCancelPolicy.None,
     /**
-     * 是否把业务错误交给 Host 展示（仅 `collectSuccess` / `collectRequest` 生效）。
+     * 是否把业务错误交给 Host 展示（`collectSuccess` / `collectRequest` /
+     * `awaitSuccess` / `awaitRequest` 生效）。
      */
     val deliverErrorToUi: Boolean = true,
     /**

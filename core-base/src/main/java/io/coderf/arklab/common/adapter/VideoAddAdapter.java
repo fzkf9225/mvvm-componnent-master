@@ -63,7 +63,7 @@ public class VideoAddAdapter extends BaseMediaRecyclerViewAdapter<AttachmentBean
     public void onBindHolder(BaseViewHolder<AdapterVideoAddItemBinding> holder, int pos) {
         holder.getBinding().ivClearImg.setLayoutParams(getClearLayoutParams(holder.getBinding().ivClearImg));
         holder.getBinding().ivClearImg.setImageDrawable(getClearImage() == null ? getClearDefaultImage() : getClearImage());
-        if (pos == mList.size() && (mList.size() < defaultMaxCount || defaultMaxCount == -1)) {
+        if (pos >= mList.size()) {
             holder.getBinding().ivPlayer.setVisibility(View.GONE);
             holder.getBinding().videoAdd.setVisibility(View.VISIBLE);
             holder.getBinding().ivVideoShow.setVisibility(View.GONE);
@@ -89,7 +89,11 @@ public class VideoAddAdapter extends BaseMediaRecyclerViewAdapter<AttachmentBean
 
     @Override
     public int getItemCount() {
-        return (super.getItemCount() == defaultMaxCount && defaultMaxCount != -1) ? super.getItemCount() : super.getItemCount() + 1;
+        int count = super.getItemCount();
+        if (defaultMaxCount != -1 && count >= defaultMaxCount) {
+            return count;
+        }
+        return count + 1;
     }
 
     public VideoAddListener getVideoAddListener() {
