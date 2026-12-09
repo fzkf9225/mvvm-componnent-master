@@ -18,6 +18,7 @@ import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.common.widget.recyclerview.FullyGridLayoutManager;
 import io.coderf.arklab.user.R;
 import io.coderf.arklab.user.databinding.FeedbackBinding;
+import io.coderf.arklab.base.gateway.ActivityMediaGateway;
 import io.coderf.arklab.base.gateway.MediaGateway;
 
 /**
@@ -34,6 +35,7 @@ public class FeedBackActivity extends BaseVbActivity<EmptyViewModel, FeedbackBin
 private ImageAddAdapter imageAddAdapter;
 
     @Inject
+    @ActivityMediaGateway
     MediaGateway mediaGateway;
 
     @Override

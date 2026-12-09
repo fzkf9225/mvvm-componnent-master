@@ -14,11 +14,13 @@ import kotlinx.coroutines.flow.Flow
  * Demo：人员表分页仓库（协程栈 [RoomPagingRepository]），可联合保存附件。
  *
  * 列表翻页走默认 [fetchPage]；Loading / 错误 UI 由 ViewModel `launchRequest` 处理。
+ * 多步串行示例见 [io.coderf.arklab.demo.viewmodel.VerifyViewModel.save]
+ * （`bindAttachments` → `upsertPerson` + `awaitRequest`）。
  *
  * @author fz
- * @version 1.3
+ * @version 1.4
  * @since 1.0
- * @updated 2026/12/4
+ * @updated 2026/12/9
  */
 class RoomPagingRepositoryImpl : RoomPagingRepository<Person, RoomPagingQuery, PersonDao> {
 
@@ -34,15 +36,16 @@ class RoomPagingRepositoryImpl : RoomPagingRepository<Person, RoomPagingQuery, P
     constructor(roomDao: PersonDao) : super(roomDao)
 
     /**
-     * 保存/更新人员，并用最新附件列表替换旧 ID 集合后回写到 Person。
+     * 用最新附件列表替换旧 ID 集合，并回写到 [person] 的 image/video/media/fileIds。
+     * 与 [upsertPerson] 拆开，便于 ViewModel 用 `await*` 串行编排。
      */
-    fun saveOrUpdateInfo(
+    fun bindAttachments(
         person: Person,
         images: List<AttachmentBean>? = null,
         videos: List<AttachmentBean>? = null,
         media: List<AttachmentBean>? = null,
         files: List<AttachmentBean>? = null
-    ): Flow<RequestResult<Unit>> {
+    ): Flow<RequestResult<Person>> {
         return execute(timeoutSeconds = 30) {
             val attachmentRepo = attachmentRepositoryImpl
             if (attachmentRepo != null) {
@@ -51,6 +54,15 @@ class RoomPagingRepositoryImpl : RoomPagingRepository<Person, RoomPagingQuery, P
                 person.mediaIds = attachmentRepo.replaceByMobileIds(media, person.mediaIds)
                 person.fileIds = attachmentRepo.replaceByMobileIds(files, person.fileIds)
             }
+            person
+        }
+    }
+
+    /**
+     * 持久化人员（upsert）。通常接在 [bindAttachments] 之后。
+     */
+    fun upsertPerson(person: Person): Flow<RequestResult<Unit>> {
+        return execute(timeoutSeconds = 30) {
             getRoomDao().upsertSuspend(person)
         }
     }

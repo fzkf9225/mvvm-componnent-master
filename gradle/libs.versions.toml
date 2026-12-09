@@ -1,10 +1,11 @@
 [versions]
 compileSdkVersion = "36"
 minSdkVersion = "26"
+mockitoCoreVersion = "5.14.2"
 targetSdkVersion = "35"
 agp = "8.13.0"
-kotlin = "2.1.20"
-kspVersion = "2.1.20-1.0.31"
+kotlin = "2.2.21"
+kspVersion = "2.2.21-2.0.5"
 
 exifinterfaceVersion = "1.4.2"
 kotlinxCoroutinesCoreVersion = "1.10.2"
@@ -75,6 +76,7 @@ androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 constraintlayout = { module = "androidx.constraintlayout:constraintlayout", version.ref = "constraintlayoutVersion" }
 androidx-recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "recyclerVersion" }
+mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockitoCoreVersion" }
 viewpager2 = { module = "androidx.viewpager2:viewpager2", version.ref = "viewpager2" }
 swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version.ref = "swiperefreshlayoutVersion" }
 activity = { module = "androidx.activity:activity", version.ref = "activityVersion" }

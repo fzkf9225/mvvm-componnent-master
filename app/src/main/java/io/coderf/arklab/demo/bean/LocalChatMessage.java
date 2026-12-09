@@ -14,7 +14,7 @@ import io.coderf.arklab.common.bean.BaseDaoBean;
  * @since 1.0
  * @created 2026/10/27
  */
-@Entity(tableName = "LocalChatMessage")
+@Entity(tableName = "LocalChatMessage", ignoredColumns = {"mCallbacks"})
 public class LocalChatMessage extends BaseDaoBean {
 
     @ColumnInfo

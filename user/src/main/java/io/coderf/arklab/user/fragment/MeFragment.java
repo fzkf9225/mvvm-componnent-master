@@ -16,6 +16,7 @@ import io.coderf.arklab.user.activity.PersonalCenterActivity;
 import io.coderf.arklab.user.activity.SettingActivity;
 import io.coderf.arklab.user.api.UserAccountHelper;
 import io.coderf.arklab.user.databinding.MeFragmentBinding;
+import io.coderf.arklab.base.gateway.FragmentMediaGateway;
 import io.coderf.arklab.base.gateway.MediaGateway;
 import io.coderf.arklab.userapi.router.UserRouterService;
 import io.coderf.arklab.common.utils.theme.ThemeAttrs;
@@ -35,6 +36,7 @@ public class MeFragment extends BaseFragment<EmptyViewModel, MeFragmentBinding> 
     UserRouterService userRouterService;
 
     @Inject
+    @FragmentMediaGateway
     MediaGateway mediaGateway;
 
     @Override

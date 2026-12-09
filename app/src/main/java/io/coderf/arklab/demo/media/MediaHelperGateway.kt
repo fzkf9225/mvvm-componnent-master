@@ -8,6 +8,7 @@ import io.coderf.arklab.base.gateway.MediaResultCallback
 import io.coderf.arklab.base.gateway.media.GatewayImageCompressOptions
 import io.coderf.arklab.base.gateway.media.GatewayVideoCompressOptions
 import io.coderf.arklab.base.gateway.media.GatewayVideoPreset
+import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog
 import io.coderf.arklab.media.MediaHelper
 import io.coderf.arklab.media.bean.MediaResult
 import io.coderf.arklab.media.compress.image.ImageCompressOptions
@@ -15,6 +16,7 @@ import io.coderf.arklab.media.compress.image.ImageOutputFormat
 import io.coderf.arklab.media.compress.video.VideoCompressOptions
 import io.coderf.arklab.media.compress.video.VideoExportPreset
 import io.coderf.arklab.media.dialog.OpenImageDialog
+import io.coderf.arklab.media.dialog.OpenShootDialog
 import io.coderf.arklab.media.enums.MediaTypeEnum
 
 /**
@@ -22,9 +24,12 @@ import io.coderf.arklab.media.enums.MediaTypeEnum
  * core-media 不依赖 :base / userapi。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
- * @updated 2026/11/26 core-media 4.0
+ * @param host 弹 Dialog / Preview 的窗口（一般为 ComponentActivity）
+ * @param mediaHelper 注册 Activity Result 的 Helper（Activity 或 Fragment 作用域）
+ * @param lifecycleOwner 观察 [MediaResult] 的生命周期（Fragment 场景应传 Fragment）
+ * @updated 2026/12/7 Activity/Fragment 双作用域 + pickVideos / compressMedia
  */
 class MediaHelperGateway(
     private val host: ComponentActivity,
@@ -36,16 +41,21 @@ class MediaHelperGateway(
     private var pickCallback: MediaResultCallback? = null
 
     @Volatile
+    private var expectedPickType: MediaTypeEnum? = null
+
+    @Volatile
     private var compressCallback: MediaResultCallback? = null
 
     init {
         mediaHelper.getMediaResultLiveData().observe(lifecycleOwner) { result ->
             when (result) {
                 is MediaResult.Pick -> {
+                    val expected = expectedPickType ?: return@observe
                     val bean = result.mediaBean
-                    if (bean.mediaType == MediaTypeEnum.IMAGE) {
+                    if (bean.mediaType == expected) {
                         pickCallback?.onResult(bean.mediaList.orEmpty())
                         pickCallback = null
+                        expectedPickType = null
                     }
                 }
                 is MediaResult.Compress -> {
@@ -67,10 +77,22 @@ class MediaHelperGateway(
 
     override fun pickImages(maxCount: Int, onResult: MediaResultCallback) {
         pickCallback = onResult
+        expectedPickType = MediaTypeEnum.IMAGE
         mediaHelper.getMediaBuilder().setImageMaxSelectedCount(maxCount)
         OpenImageDialog(host)
             .setMediaType(OpenImageDialog.CAMERA_ALBUM)
             .setOnOpenImageClickListener(mediaHelper)
+            .builder()
+            .show()
+    }
+
+    override fun pickVideos(maxCount: Int, onResult: MediaResultCallback) {
+        pickCallback = onResult
+        expectedPickType = MediaTypeEnum.VIDEO
+        mediaHelper.getMediaBuilder().setVideoMaxSelectedCount(maxCount)
+        OpenShootDialog(host)
+            .setMediaType(OpenShootDialog.CAMERA_ALBUM)
+            .setOnOpenVideoClickListener(mediaHelper)
             .builder()
             .show()
     }
@@ -93,8 +115,20 @@ class MediaHelperGateway(
         mediaHelper.startCompressVideo(uris, options.toMediaOptions())
     }
 
+    override fun compressMedia(uris: List<Uri>, onResult: MediaResultCallback) {
+        compressCallback = onResult
+        mediaHelper.startCompressMedia(uris)
+    }
+
     override fun previewImages(uris: List<Uri>, startIndex: Int) {
-        // 预览扩展点
+        if (uris.isEmpty()) {
+            return
+        }
+        val safeIndex = startIndex.coerceIn(0, uris.lastIndex)
+        PreviewPhotoDialog(host)
+            .createUriImageInfo(uris)
+            .currentPosition(safeIndex)
+            .show()
     }
 
     override fun isAvailable(): Boolean = true

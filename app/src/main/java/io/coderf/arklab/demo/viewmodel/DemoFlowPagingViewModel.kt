@@ -17,10 +17,12 @@ import javax.inject.Inject
  * 列表翻页走默认 [createPagingSource]（AppError → Host）；点击详情走 Flow 重载
  * [launchRequest]（内部强制 Host 错误处理），Loading 可取消。
  *
+ * 多步串行写法见 [loadThenReloadAsChainSample]（Session + awaitSuccess）。
+ *
  * @author fz
- * @version 1.3
+ * @version 1.4
  * @since 1.0
- * @updated 2026/11/13
+ * @updated 2026/12/9
  */
 @HiltViewModel
 class DemoFlowPagingViewModel @Inject constructor(
@@ -46,6 +48,24 @@ class DemoFlowPagingViewModel @Inject constructor(
             flow = { flowPagingRepository.getInfoById(id) }
         ) { bean ->
             _itemClickToast.value = ItemClickToast(position, bean.title)
+        }
+    }
+
+    /**
+     * **写法参考**：Session + [io.coderf.arklab.core.request.RequestSession.awaitSuccess] 多步串行。
+     *
+     * Demo 里没有真正的 load→save 链，这里用 [DemoFlowPagingRepositoryImpl.getInfoById] 调两次
+     * 模拟「先取数，再依赖结果发下一步」；任一步失败交 Host 后整链停止。
+     * **请勿从页面点击接入**，仅供阅读对照。
+     */
+    @Suppress("unused")
+    fun loadThenReloadAsChainSample(id: String, position: Int) {
+        launchRequest(RequestOptions.cancellable()) {
+            // 第一步：拉取详情
+            val first = flowPagingRepository.getInfoById(id).awaitSuccess()
+            // 第二步：假装用上一步结果再请求（真实业务里多为 save / 提交等）
+            val second = flowPagingRepository.getInfoById(first.id ?: id).awaitSuccess()
+            _itemClickToast.value = ItemClickToast(position, second.title)
         }
     }
 

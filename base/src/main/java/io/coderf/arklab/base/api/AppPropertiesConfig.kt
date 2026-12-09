@@ -2,7 +2,8 @@ package io.coderf.arklab.base.api
 
 /**
  * 当前变体的应用配置。字段与 assets/config.properties 一一对应。
- * appSecret 是请求 MD5 签名因子，不是私钥。
+ *
+ * <p>appId / appSecret 供业务侧自定义拦截器使用（如验签）；框架网络层不内置签名。</p>
  */
 data class AppPropertiesConfig(
     val baseUrl: String,

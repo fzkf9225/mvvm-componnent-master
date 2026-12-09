@@ -57,6 +57,7 @@ dependencies {
     implementation libs.androidx.appcompat
     implementation libs.material
     implementation libs.androidx.core.ktx
+    implementation libs.okhttp
 
     // case 基建依赖框架能力（经 common facade 或直接 core）
     api project(':common')

@@ -1,6 +1,7 @@
 # 模块说明与使用指南
 
-> 对应版本（以各模块 `build.gradle` 为准）：**common `4.8.1`** · **core-base `2.2.0`** · **core-network `2.0.4`** · **core-db `2.0.1`** · **core-ui `1.3.2`** · **core-utils `1.2.3`** · **core-log `1.2.1`** · **room-processor `1.2.0`** · **core-ws `1.0.1`** · **core-form `3.8.3`** · **core-media `4.0.0`** · **core-speak `1.1.0`** · **core-gnss `4.0.2`**  
+> 对应版本（以各模块 `build.gradle` 为准）：**common `4.8.1`** · **core-base `2.4.0`** · **core-network `2.0.8`** · **core-db `2.0.5`** · **core-ui `1.3.2`** · **core-utils `1.2.3`** · **core-log `1.2.1`** · **room-processor `1.2.0`** · **core-ws `1.0.1`** · **core-form `3.10.0`** · **core-media `4.2.0`** · **core-speak `1.1.3`** · **core-gnss `4.0.2`**  
+> **本轮（base 2.4 / form 3.10 / media 4.2 / network 2.0.8）：** `awaitSuccess`、半屏相册 `SHEET`、Form `chooseType` + 协程上传、ApiRetrofit 去内置验签。详见各模块 README / [UPGRADE.md](./UPGRADE.md)。  
 > **core-base 2.2.0** ViewBinding 双轨见 [UPGRADE.md §0.0](./UPGRADE.md#00-core-base-220viewbinding-双轨兼容增补)；Options 见 [UPGRADE.md §0](./UPGRADE.md#0-160network--db请求-options-完善)；剔除 `BaseView` 见 [UPGRADE.md §2](./UPGRADE.md#2-120彻底剔除-baseview--mvp-页面绑定)。  
 > 本文说明各模块职责、依赖关系与日常用法。升级请看 [UPGRADE.md](./UPGRADE.md)。
 
@@ -30,7 +31,7 @@ app（组装：Hilt / Demo）
 **业务侧推荐入口：**
 
 ```gradle
-implementation project(':common')   // 或 Maven: common:4.8.1；建议显式钉 base:2.2.0、network:2.0.4、db:2.0.1（见 UPGRADE 文首）
+implementation project(':common')   // 或 Maven: common:4.8.1；建议显式钉 base:2.4.0、network:2.0.8、db:2.0.5（见 UPGRADE 文首）
 implementation project(':base')     // Gateway / AppPropertiesConfig / BaseAppActivity 等
 implementation project(':userapi')  // 仅需要用户契约时
 ```
@@ -58,10 +59,10 @@ implementation project(':userapi')  // 仅需要用户契约时
 |----|------|
 | 职责 | Host + **DataBinding / ViewBinding 双轨**页面基类、`BaseViewModel`、历史 widget、helper、**全部 common 资源** |
 | namespace | `io.coderf.arklab.common`（保留旧 R / 包名，业务 import 基本不用改） |
-| 何时用 | 一般通过 `common` 间接依赖；Maven 宿主请显式钉 `io.coderf.arklab.core:base:2.2.0` |
+| 何时用 | 一般通过 `common` 间接依赖；Maven 宿主请显式钉 `io.coderf.arklab.core:base:2.4.0` |
 | 双轨 | DB：`BaseActivity` / `BaseFragment` / `Base*Adapter`；VB：`base.viewbinding.BaseVb*`；共享 `base.host` + `ActivityToolbarShell`。空壳页推荐 VB，真 `@{}` 页留 DB。见 [core-base/README.md](./core-base/README.md#220) |
 | 现状 | 体积仍大；widget / 重工具二次迁出尚未完成。主题为 Material3，`ActionToolbar` / `TitleBar` 为 `MaterialToolbar`。SmartPaging 壳已无 `<layout>`。 |
-| 请求 | **无泛型** `BaseViewModel` + 唯一入口 `launchRequest`（推荐 Flow 重载 / Session+collectSuccess）；页面 bind `networkRequestUiHost`。**【已过时】** `BaseRxViewModel`（Rx 存量）。已删除 `createRepository` / `ensureRepository` / `launchUiRequest`。 |
+| 请求 | **无泛型** `BaseViewModel` + 唯一入口 `launchRequest`（推荐 Flow 重载；多步 Session + `awaitSuccess` / `collectSuccess`）；页面 bind `networkRequestUiHost`。**【已过时】** `BaseRxViewModel`（Rx 存量）。已删除 `createRepository` / `ensureRepository` / `launchUiRequest`。 |
 
 ### `core-network`
 
@@ -94,7 +95,7 @@ fun load() {
 
 **【已过时】Rx**：可用 `BaseRxViewModel.subscribeRequest`（Demo：`LegacyRxSampleViewModel`）；勿在新功能扩展 Repository 内 UI 耦合。
 
-Demo 参考：`SampleCoreNetworkRepository`、`LoginViewModel`、`DemoFlowPagingViewModel`。
+Demo 参考：`SampleCoreNetworkRepository`、`LoginViewModel`、`DemoFlowPagingViewModel`（含 `awaitSuccess` 链式写法参考）、`VerifyViewModel`（Room 多步 `awaitRequest`）。
 
 ### `core-db`
 
@@ -136,11 +137,13 @@ Demo 参考：`SampleCoreNetworkRepository`、`LoginViewModel`、`DemoFlowPaging
 | 项 | 说明 |
 |----|------|
 | 职责 | 今日头条密度适配（AndroidAutoSize）：`AutoSize` / `AutoSizeConfig` / `InitProvider` |
-| Maven | `io.coderf.arklab.core:autosize:1.0.0` |
+| Maven | `io.coderf.arklab.core:autosize:1.1.0` |
 | namespace | `io.coderf.arklab.core.autosize` |
-| Java 包 | `io.coderf.arklab.core.autosize`（与 namespace / Maven 对齐；子包 `strategy` / `lifecycle` / `external` / `unit` / `util`） |
+| 包 | Kotlin 实现；与 namespace / Maven 对齐；子包 `strategy` / `lifecycle` / `external` / `unit` / `util` / `internal` |
+| 依赖 | **无** `core-utils` / 其它 project；Java 可调（无 ktx 双轨） |
 | 何时用 | 一般经 `core-base` / `common` 间接依赖；仅需适配时可显式依赖本模块 |
-| 开关 | `Config.setAutoSizeEnabled`（须在 `Config.init` 前）；宿主 meta：`design_width_in_dp` / `design_height_in_dp` |
+| 开关 | `Config.setAutoSizeEnabled`（须在 `Config.init` 前）；宿主 meta：`design_width_in_dp` / `design_height_in_dp`；Kotlin：`AutoSizeConfig.configure { }` |
+| 说明 | 详见 [core-autosize/README.md](./core-autosize/README.md)；下游应用升版本后回归即可，调用面一般无需改 |
 
 ---
 
@@ -180,10 +183,11 @@ Demo 参考：`SampleCoreNetworkRepository`、`LoginViewModel`、`DemoFlowPaging
 
 | 能力 | 建议 |
 |------|------|
-| `MediaHelper` 选图/拍照/预览 + app 侧 `MediaGateway` | **保留**（组件化主路径） |
+| `MediaHelper` 选图/拍照/压缩 + app 侧 `MediaGateway` | **保留**（组件化主路径）；`previewImages` 适配 `PreviewPhotoDialog` |
 | 压缩 4.0：Media3 Transformer + ImageDecoder/WebP | 已落地；业务经 `MediaGateway`，勿直接依赖 `core-media` |
+| `MediaBuilder` 默认 `PICK` | 与 Hilt / Form 一致；MIME 过滤用 `DEFAULT`；半屏相册用 `SHEET` + `setAlbumSheetConfig` |
 | 平行 `UIController` / `DebugUtil` / `LogUtil` | 计划删除，收敛到 core |
-| `core-form` → `implementation core-media` | 已知耦合；表单媒体行需要时再引，长期应改为 Gateway/可选依赖 |
+| `core-form` → `implementation core-media` | 已知耦合（Form 是框架 UI，可直连）；`bindLifecycle` 已自动设 Result key 前缀 |
 | `core-ws` | WebSocket（OkHttp，对齐 core-mqtt 分层） | 按需；业务信封勿写入框架 |
 | `annotation` / `room-processor` | 校验注解与 Room 处理器 | 按需 |
 | `app` | Demo 组装：Hilt Module、Gateway 适配与绑定 | 宿主样板 |
@@ -208,14 +212,21 @@ messageGateway.subscribe("topic/x") { topic, payload -> /* … */ }
 ### MediaGateway（媒体）
 
 ```java
-@Inject MediaGateway mediaGateway;
+// Activity
+@Inject @ActivityMediaGateway MediaGateway mediaGateway;
+// Fragment（Result / 观察跟 Fragment Lifecycle；Dialog 仍用宿主 Activity）
+@Inject @FragmentMediaGateway MediaGateway mediaGateway;
 
 mediaGateway.pickImages(1, uris -> { /* 上传头像等 */ });
+mediaGateway.pickVideos(2, uris -> { /* 选视频 / 录像 */ });
+mediaGateway.compressVideos(uris, out -> { /* … */ });
+mediaGateway.compressMedia(mixedUris, out -> { /* 按 MIME 分流压缩 */ });
+mediaGateway.previewImages(uris, 0);
 ```
 
-- 接口：`base/.../MediaGateway`（case，非框架）
-- 适配与绑定：`app/.../media/MediaHelperGateway`、`app/.../di/MediaGatewayModule`
-- 参考：`MeFragment`、`FeedBackActivity`
+- 接口 / 限定符：`base/.../MediaGateway`、`ActivityMediaGateway`、`FragmentMediaGateway`
+- 适配与绑定：`app/.../media/MediaHelperGateway`、`ActivityMediaGatewayModule` / `FragmentMediaGatewayModule`
+- 参考：`FeedBackActivity`（Activity）、`MeFragment`（Fragment）
 
 **禁止：** 在 `user` 等业务 module 的 `build.gradle` 里写 `mqttcomponent` / `core-media`。  
 **禁止：** `core-media` / `mqttcomponent` / `core-*` 依赖 `:base` / `userapi`。
@@ -236,19 +247,19 @@ mediaGateway.pickImages(1, uris -> { /* 上传头像等 */ });
 | 模块 | 坐标 |
 |------|------|
 | common | `io.coderf.arklab.common:common:4.8.1` |
-| core-base | `io.coderf.arklab.core:base:2.2.0`（Host + DataBinding/ViewBinding 双轨；见 [core-base/README.md](./core-base/README.md)） |
-| core-network | `io.coderf.arklab.core:network:2.0.4`（见 [core-network/README.md](./core-network/README.md)） |
-| core-db | `io.coderf.arklab.core:db:2.0.1`（见 [core-db/README.md](./core-db/README.md)） |
+| core-base | `io.coderf.arklab.core:base:2.4.0`（Host + 双轨；`awaitSuccess` / PhotoStack；见 [core-base/README.md](./core-base/README.md)） |
+| core-network | `io.coderf.arklab.core:network:2.0.8`（无内置验签；见 [core-network/README.md](./core-network/README.md)） |
+| core-db | `io.coderf.arklab.core:db:2.0.5`（见 [core-db/README.md](./core-db/README.md)） |
 | core-ui | `io.coderf.arklab.core:ui:1.3.2` |
 | core-utils | `io.coderf.arklab.core:utils:1.2.3` |
 | core-log | `io.coderf.arklab.core:log:1.2.1` |
-| core-autosize | `io.coderf.arklab.core:autosize:1.0.0` |
+| core-autosize | `io.coderf.arklab.core:autosize:1.1.0` |
 | room-processor | `io.coderf.arklab.room:room-processor:1.2.0`（见 [room-processor/README.md](./room-processor/README.md)） |
 | core-mqtt | `io.coderf.arklab.mqtt:mqtt:1.6.2` |
 | core-ws | `io.coderf.arklab.ws:ws:1.0.1` |
-| core-media | `io.coderf.arklab.media:media:4.0.0`（原模块名 `commonmedia`；包名 / Maven 坐标不变；4.0 压缩管线破坏性变更） |
-| core-speak | `io.coderf.arklab.speak:speak:1.1.0`（可选；见 [core-speak/README.md](./core-speak/README.md)） |
-| core-form | `io.coderf.arklab.ui:ui:3.8.3`（原模块名 `commonui`；包名 / Maven 坐标不变；`api` → core-base / core-network，另依赖 media） |
+| core-media | `io.coderf.arklab.media:media:4.2.0`（原 `commonmedia`；`PICK`/`DEFAULT`/`SHEET`；4.0 压缩管线破坏性变更） |
+| core-speak | `io.coderf.arklab.speak:speak:1.1.3`（可选；见 [core-speak/README.md](./core-speak/README.md)） |
+| core-form | `io.coderf.arklab.ui:ui:3.10.0`（原 `commonui`；`chooseType` + 协程自动上传；`api` → base/network，另依赖 media） |
 | core-gnss | `io.coderf.arklab.gnss:core-gnss:4.0.2`（原 `googlegps`，包名 `io.coderf.arklab.gnss`，无旧坐标兼容） |
 | annotation | `io.coderf.arklab.annotation:annotation:3.3.2` |
 

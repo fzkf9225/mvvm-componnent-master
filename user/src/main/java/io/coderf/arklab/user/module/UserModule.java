@@ -7,6 +7,7 @@ import dagger.Provides;
 import dagger.hilt.InstallIn;
 import dagger.hilt.components.SingletonComponent;
 import io.coderf.arklab.base.api.AppPropertiesConfig;
+import io.coderf.arklab.base.network.MockRequestSignInterceptor;
 import io.coderf.arklab.common.api.ApiRetrofit;
 import io.coderf.arklab.common.inter.ErrorService;
 import io.coderf.arklab.common.utils.log.LogUtil;
@@ -50,9 +51,8 @@ public class UserModule {
                 .Builder(application)
                 .setSingleInstance(false)
                 .setBaseUrl(baseUrl)
-                .setAppId(config.getAppId())
-                .setAppSecret(config.getAppSecret())
                 .setProtocolVersion(config.getProtocolVersion())
+                .addInterceptor(new MockRequestSignInterceptor(config.getAppId()))
                 .setErrorService(errorService)
                 .setTimeOut(15)
                 .builder()

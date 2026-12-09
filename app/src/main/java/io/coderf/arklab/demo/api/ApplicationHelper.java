@@ -48,9 +48,9 @@ public class ApplicationHelper extends BaseApplication {
                 .addStableImageCacheIgnoredQueryParams("X-Amz-Signature", "X-Amz-Date","X-Amz-Credential","X-Amz-Expires","X-Amz-Algorithm","X-Amz-SignedHeaders")
                 .init(this)
                 .enableDebug(BuildConfig.LOG_DEBUG, FileLogLevel.NONE);
-        GpsSettingConfig.getInstance().init(this);
 
         GpsSettingConfig.getInstance()
+                .init(this)
                 .setNotificationChannelId(getApplicationContext().getPackageName() + ".GPSService")
                 .setNotificationChannelName("位置服务")
                 .setNotificationImportance(NotificationManager.IMPORTANCE_HIGH)
@@ -59,7 +59,7 @@ public class ApplicationHelper extends BaseApplication {
                 .setMinTimeInterval(1000)
                 .setMinDistanceInterval(0)
                 .setFilterLargeJump(false)
-                .setMinAccuracy(100f)
+                .setMinAccuracy(50f)
                 .setFilterStaleLocation(false);
 
         ArkLog.init(this, LogConfig.builder()

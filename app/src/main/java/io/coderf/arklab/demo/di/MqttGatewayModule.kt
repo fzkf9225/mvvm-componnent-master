@@ -11,7 +11,7 @@ import javax.inject.Singleton
 
 /**
  * Demo 组装层：业务依赖 base.gateway.*；框架 media/mqtt 不感知 Gateway。
- * MediaGateway 见 [MediaGatewayModule]。
+ * MediaGateway 见 [ActivityMediaGatewayModule] / [FragmentMediaGatewayModule]。
  *
  * @author fz
  * @version 1.0
@@ -20,7 +20,7 @@ import javax.inject.Singleton
  */
 @Module
 @InstallIn(SingletonComponent::class)
-object GatewayModule {
+object MqttGatewayModule {
 
     @Provides
     @Singleton

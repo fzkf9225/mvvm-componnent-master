@@ -37,7 +37,7 @@ import io.coderf.arklab.demo.BR;
  * @since 1.0
  * @created 2023/9/5 18:32
  */
-@Entity
+@Entity(ignoredColumns = {"mCallbacks"})
 @VerifyEntity(sort = true)
 public class Person extends BaseDaoBean {
     @VerifyField({

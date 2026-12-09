@@ -1,6 +1,7 @@
 # 五分钟快速入门
 
-> 对应各模块 `build.gradle` 发布号：**common `4.8.1`** · **core-base `2.2.0`** · **core-network `2.0.4`** · **core-db `2.0.1`** · **core-ui `1.3.2`** · **core-utils `1.2.3`** · **core-log `1.2.1`** · **core-form `3.8.3`** · **core-media `4.0.0`** · **core-ws `1.0.1`** · **core-gnss `4.0.2`**。主题为 **Material3 DayNight**（Views + Material Components，不是 Compose）。
+> 对应各模块 `build.gradle` 发布号：**common `4.8.1`** · **core-base `2.4.0`** · **core-network `2.0.8`** · **core-db `2.0.5`** · **core-ui `1.3.2`** · **core-utils `1.2.3`** · **core-log `1.2.1`** · **core-form `3.10.0`** · **core-media `4.2.0`** · **core-speak `1.1.3`** · **core-ws `1.0.1`** · **core-gnss `4.0.2`**。主题为 **Material3 DayNight**（Views + Material Components，不是 Compose）。
+> **本轮：** `awaitSuccess`、Form `chooseType` / 协程上传、media `SHEET`、ApiRetrofit 去内置验签。见 [UPGRADE.md §0.0b](./UPGRADE.md#00b-本轮-base-240--network-208--db-205--form-310--media-42--speak-113)。
 > **core-base 2.2.0**：页面可走 DataBinding 或 ViewBinding（`BaseVb*`）；空壳页推荐 VB。见 [UPGRADE.md §0.0](./UPGRADE.md#00-core-base-220viewbinding-双轨兼容增补)。
 > 新代码只走协程：网络用 `BaseNetworkRepository`，本地库用 `RoomDataRepository`。RxJava3 的 `RepositoryImpl` / `RoomRepositoryImpl` 只留给存量，不要再写新接口。
 > 模块说明见 [MODULES.md](MODULES.md)。升级见 [UPGRADE.md](UPGRADE.md)。2.0 破坏性变更见 [MIGRATION-2.0.0.md](./MIGRATION-2.0.0.md)。
@@ -44,22 +45,22 @@
 
 ### 2.2 版本目录
 
-`libs.versions.toml` 按当前发布号填写。`common` 是门面，Maven 宿主仍要显式钉住 `core-base` / `core-network` / `core-db`，不要只升 `common`。`core-base` 请钉 **2.2.0**（ViewBinding 双轨）。
+`libs.versions.toml` 按当前发布号填写。`common` 是门面，Maven 宿主仍要显式钉住 `core-base` / `core-network` / `core-db`，不要只升 `common`。`core-base` 请钉 **2.4.0**。
 
 ```toml
 annotation = "3.3.2"
 roomProcessor = "1.2.0"
-coreForm = "3.8.3"
+coreForm = "3.10.0"
 coreGnss = "4.0.2"
-coreMedia = "4.0.0"
+coreMedia = "4.2.0"
 commonVersion = "4.8.1"
-coreNetwork = "2.0.4"
-coreDb = "2.0.1"
-coreBase = "2.2.0"
+coreNetwork = "2.0.8"
+coreDb = "2.0.5"
+coreBase = "2.4.0"
 coreUi = "1.3.2"
 coreUtils = "1.2.3"
 coreLog = "1.2.1"
-coreAutosize = "1.0.0"
+coreAutosize = "1.1.0"
 coreWs = "1.0.1"
 coreMqtt = "1.6.2"
 [libraries]
@@ -80,7 +81,7 @@ base-annotation = { module = "io.coderf.arklab.annotation:annotation", version.r
 room-processor = { module = "io.coderf.arklab.room:room-processor", version.ref = "roomProcessor" }
 ```
 
-业务模块（建议显式钉 base，确保拿到 2.2.0 双轨 API）：
+业务模块（建议显式钉 base，确保拿到 2.4.0 API）：
 
 ```groovy
 implementation libs.base.common
@@ -432,7 +433,7 @@ class EventRepository @Inject constructor(
 
 ### 7.4 ViewModel 与页面
 
-ViewModel 继承无泛型的 `BaseViewModel`，构造注入仓库。单次请求用 Flow 重载；多步用 Session 版，块里必须 `collectSuccess` / `collectRequest`，禁止对网络 Flow 裸 `collect`。
+ViewModel 继承无泛型的 `BaseViewModel`，构造注入仓库。单次请求用 Flow 重载；多步用 Session 版，块里须用 `collectSuccess` / `collectRequest` / `awaitSuccess` / `awaitRequest`（依赖上一步结果优先 `awaitSuccess`），禁止对网络 Flow 裸 `collect`。
 
 ```kotlin
 @HiltViewModel
@@ -471,8 +472,14 @@ class PersonRepository @Inject constructor(
 ) : RoomDataRepository<Person, PersonDao>(dao)
 
 fun save(person: Person) {
+    launchRequest(flow = { personRepository.insert(person) }) { }
+}
+
+// 多步（依赖上一步结果，任一步失败整链停止）
+fun updateThenReload(id: String) {
     launchRequest(RequestOptions.cancellable()) {
-        personRepository.insert(person).collectSuccess { }
+        val row = personRepository.findInfoById(id).awaitSuccess()
+        personRepository.update(row).awaitSuccess()
     }
 }
 ```
@@ -507,24 +514,27 @@ fun loadAll() = execute(RoomRequestOptions.silent()) {
 
 ```kotlin
 fun loadDetail(id: String) {
-    launchRequest(RequestOptions.cancellable()) {
-        repository.loadDetail(id).collectSuccess { detailLiveData.value = it }
-    }
+    launchRequest(
+        options = RequestOptions.cancellable(),
+        flow = { repository.loadDetail(id) }
+    ) { detailLiveData.value = it }
 }
 
 fun refreshSilent() {
-    launchRequest(RequestOptions.silent()) {
-        repository.loadDetail(id).collectSuccess { detailLiveData.value = it }
-    }
+    launchRequest(
+        options = RequestOptions.silent(),
+        flow = { repository.loadDetail(id) }
+    ) { detailLiveData.value = it }
 }
 ```
 
 约定：
 
 1. 页面只 observe ViewModel，不要在 Activity / Fragment 里 collect 仓库 Flow。
-2. `showLoading` / `deliverErrorToUi` 只对 `launchRequest` 和 `collectSuccess` 生效。
+2. `showLoading` / `deliverErrorToUi` 对 `launchRequest` 与 `collect*` / `await*` 生效。
 3. 静默请求用 `RequestOptions.silent()`。
 4. 业务码（登录过期、无权限）走 `showError(AppError)`，不要再覆写已删除的 `onErrorCode`。
+5. 多步串行 Demo：`VerifyViewModel.save`（Room）、`DemoFlowPagingViewModel.loadThenReloadAsChainSample`（网络写法参考）。
 
 ## 10. 分页
 

@@ -1,12 +1,54 @@
 # 升级与迁移说明
 
 > **当前主干（以各模块 `build.gradle` 发布号为准）：**  
-> **common `4.8.1`** · **core-base `2.2.0`** · **core-network `2.0.4`** · **core-db `2.0.1`** · **core-ui `1.3.2`** · **core-utils `1.2.3`** · **core-log `1.2.1`** · **core-autosize `1.0.0`** · **room-processor `1.2.0`** · **core-mqtt `1.6.2`** · **core-ws `1.0.1`** · **core-form `3.8.3`** · **core-media `4.0.0`** · **core-speak `1.1.0`** · **core-gnss `4.0.2`** · **annotation `3.3.2`**
+> **common `4.8.1`** · **core-base `2.4.0`** · **core-network `2.0.8`** · **core-db `2.0.5`** · **core-ui `1.3.2`** · **core-utils `1.2.3`** · **core-log `1.2.1`** · **core-autosize `1.1.0`** · **room-processor `1.2.0`** · **core-mqtt `1.6.2`** · **core-ws `1.0.1`** · **core-form `3.10.0`** · **core-media `4.2.0`** · **core-speak `1.1.3`** · **core-gnss `4.0.2`** · **annotation `3.3.2`**
 >
-> **本轮重点（core-base `2.2.0`）：** DataBinding / ViewBinding **双轨并存**（Host + `BaseVb*`）；存量 DB 页零改动；空壳页可迁 VB 减编译成本。详见 [§0.0](#00-core-base-220viewbinding-双轨兼容增补) / [core-base/README.md](./core-base/README.md)。  
-> **2.0.0 请求契约：** 无泛型 `BaseViewModel`、`launchRequest`、仓库无 UI —— 见 [**MIGRATION-2.0.0.md**](./MIGRATION-2.0.0.md)。  
-> 用法速查：[QuickStart.md](./QuickStart.md)；模块职责：[MODULES.md](./MODULES.md)；网络细项：[core-network/MIGRATION.md](./core-network/MIGRATION.md)；Room：[core-db/README.md](./core-db/README.md)。  
-> 历史：协程下载 [§0.2](#02-协程下载真内核base-1100)；Loading 可取消 [§0.3](#03-loading-可取消base-190--network-180--db-170)；剔除 BaseView [§2](#2-120彻底剔除-baseview--mvp-页面绑定)；Material3 [§1](#1-460appcompat-主题--material3)；4.4.x 拆分 [附录 A](#附录-a4451从-444x-单体拆到-core)。
+> **本轮重点：** `awaitSuccess` 多步短路；media 半屏 `SHEET`；Form `chooseType` + 协程自动上传；`ApiRetrofit` 去内置验签。详见 [§00b](#00b-本轮-base-240--network-208--db-205--form-310--media-42--speak-113) 与各模块 README。  
+> **core-autosize `1.1.0`：** Kotlin 化 + MetaData 同步等，见 [§0.0a](#00a-core-autosize-110)。  
+> **core-base `2.2.0` ViewBinding 双轨：** 见 [§0.0](#00-core-base-220viewbinding-双轨兼容增补)。  
+> **2.0.0 请求契约：** 见 [**MIGRATION-2.0.0.md**](./MIGRATION-2.0.0.md)。  
+> 用法速查：[QuickStart.md](./QuickStart.md)；模块职责：[MODULES.md](./MODULES.md)。
+
+---
+
+## 0.0b 本轮 base `2.4.0` / network `2.0.8` / db `2.0.5` / form `3.10.0` / media `4.2.0` / speak `1.1.3`
+
+| 模块 | 版本 | 要点 |
+|------|------|------|
+| core-base | **2.4.0** | `RequestSession.awaitSuccess` / `awaitRequest`；`PhotoStackView` XML 可配；`PreviewPhotoDialog.setShowPageIndicator`；`BaseDaoBean` 忽略 `mCallbacks` |
+| core-network | **2.0.8** | **删除**内置 `useDefaultSign` / `appId` / `appSecret`；验签改 `addInterceptor`；删 `DefaultNetworkRepository` |
+| core-db | **2.0.5** | 约定对齐 await；无 API 破坏 |
+| core-form | **3.10.0** | `app:chooseType`；自动上传 → `FormMediaUploadViewModel`；`FileApiService` 改 suspend；去掉 Form 侧 Rx |
+| core-media | **4.2.0** | `MediaPickerTypeEnum.SHEET` + `AlbumSheet*`；PICK 剩余槽位；压缩带 `sendOriginal` |
+| core-speak | **1.1.3** | `VoiceMessage` `ignoredColumns = mCallbacks` |
+
+```gradle
+implementation 'io.coderf.arklab.core:base:2.4.0'
+implementation 'io.coderf.arklab.core:network:2.0.8'
+implementation 'io.coderf.arklab.core:db:2.0.5'
+implementation 'io.coderf.arklab.ui:ui:3.10.0'
+implementation 'io.coderf.arklab.media:media:4.2.0'
+implementation 'io.coderf.arklab.speak:speak:1.1.3' // 可选
+```
+
+**迁移注意：**
+
+1. 曾用 `setUseDefaultSign(true)` → 业务自实现 `Interceptor` 挂到 `ApiRetrofit.Builder.addInterceptor`（Demo：`MockRequestSignInterceptor`）。
+2. Form 上传：去掉 `setRequestUi` / `setFileApiService`；确保 `MediaUploadConfig` 已注入 `FileApiService`，调用 `bindLifecycle`。
+3. 多步请求依赖结果：改用 `awaitSuccess`（`collectSuccess` 失败不短路）。
+4. 半屏相册：`setChooseType(SHEET)` 或 Form `app:chooseType="sheet"`。
+
+---
+
+## 0.0a core-autosize `1.1.0`
+
+| 项 | 说明 |
+|----|------|
+| 兼容 | 公开 API FQCN / 方法名保持；Java 调用方（`Config` / `DialogHostAdaptHelper` / Form）一般零改动 |
+| 行为 | Manifest 设计尺寸同步生效；`AutoSizeCompat` 与 `AutoSize` 横屏规则一致；InitProvider 默认不打 log |
+| 可选 | `AutoSizeConfig.getInstance().setUsePerActivityConfiguration(true)` — 默认关 |
+| Kotlin | `AutoSizeConfig.configure { setExcludeFontScale(true) }` |
+| 下游 | 将 `coreAutoSizeVersion` / catalog 升到 `1.1.0` 后回归横屏 / CustomAdapt / Dialog 即可 |
 
 ---
 
@@ -95,7 +137,7 @@ implementation 'io.coderf.arklab.core:db:2.0.0'
 ```
 
 **必删：** `createRepository` / `ensureRepository` / `launchUiRequest` / `BaseViewModel<IR>`。  
-**推荐：** `launchRequest(flow = { repo.xxx() }) { data -> … }`；多步用 Session + `collectSuccess`。  
+**推荐：** `launchRequest(flow = { repo.xxx() }) { data -> … }`；多步用 Session + `awaitSuccess`（或 `collectSuccess`）。  
 **禁止：** Session 内对 `RequestResult` 裸 collect；分页每页 `launchRequest`。
 
 ## 当前推荐 Maven 钉版本
@@ -104,16 +146,16 @@ implementation 'io.coderf.arklab.core:db:2.0.0'
 
 ```gradle
 implementation 'io.coderf.arklab.common:common:4.8.1'
-implementation 'io.coderf.arklab.core:base:2.2.0'
-implementation 'io.coderf.arklab.core:network:2.0.4'
-implementation 'io.coderf.arklab.core:db:2.0.1'
+implementation 'io.coderf.arklab.core:base:2.4.0'
+implementation 'io.coderf.arklab.core:network:2.0.8'
+implementation 'io.coderf.arklab.core:db:2.0.5'
 implementation 'io.coderf.arklab.core:ui:1.3.2'
 implementation 'io.coderf.arklab.core:utils:1.2.3'
 implementation 'io.coderf.arklab.core:log:1.2.1'
 ksp 'io.coderf.arklab.room:room-processor:1.2.0'   // 使用 @RoomObservedEntity 时
 // 按需：
-implementation 'io.coderf.arklab.ui:ui:3.8.3'
-implementation 'io.coderf.arklab.media:media:4.0.0'
+implementation 'io.coderf.arklab.ui:ui:3.10.0'
+implementation 'io.coderf.arklab.media:media:4.2.0'
 implementation 'io.coderf.arklab.mqtt:mqtt:1.6.2'
 implementation 'io.coderf.arklab.ws:ws:1.0.1'
 implementation 'io.coderf.arklab.gnss:core-gnss:4.0.2'
@@ -123,7 +165,7 @@ implementation 'io.coderf.arklab.gnss:core-gnss:4.0.2'
 
 ### core-form（原 commonui）
 
-Gradle 模块由 `:commonui` 重命名为 `:core-form`；**包名与 Maven 坐标不变**（`io.coderf.arklab.ui:ui:3.8.3`）。勿与 `:core-ui`（`io.coderf.arklab.core:ui`）混淆。
+Gradle 模块由 `:commonui` 重命名为 `:core-form`；**包名与 Maven 坐标不变**（`io.coderf.arklab.ui:ui:3.10.0`）。勿与 `:core-ui`（`io.coderf.arklab.core:ui`）混淆。
 
 ```gradle
 // 旧
@@ -131,12 +173,12 @@ implementation project(':commonui')
 // 新
 implementation project(':core-form')
 // Maven 仍为：
-implementation 'io.coderf.arklab.ui:ui:3.8.3'
+implementation 'io.coderf.arklab.ui:ui:3.10.0'
 ```
 
 ### core-media（原 commonmedia）
 
-Gradle 模块由 `:commonmedia` 重命名为 `:core-media`；**包名与 Maven 坐标不变**（`io.coderf.arklab.media:media:4.0.0`）。
+Gradle 模块由 `:commonmedia` 重命名为 `:core-media`；**包名与 Maven 坐标不变**（`io.coderf.arklab.media:media:4.2.0`）。
 
 ```gradle
 // 旧
@@ -144,7 +186,7 @@ implementation project(':commonmedia')
 // 新
 implementation project(':core-media')
 // Maven 仍为：
-implementation 'io.coderf.arklab.media:media:4.0.0'
+implementation 'io.coderf.arklab.media:media:4.2.0'
 ```
 
 ### core-gnss `4.0.0` 包名与模块重命名（原 googlegps）
@@ -169,19 +211,19 @@ import io.coderf.arklab.googlegps.*  →  import io.coderf.arklab.gnss.*
 | 模块 | 坐标 |
 |------|------|
 | common | `io.coderf.arklab.common:common:4.8.1` |
-| core-base | `io.coderf.arklab.core:base:2.2.0` |
-| core-network | `io.coderf.arklab.core:network:2.0.4` |
-| core-db | `io.coderf.arklab.core:db:2.0.1` |
+| core-base | `io.coderf.arklab.core:base:2.4.0` |
+| core-network | `io.coderf.arklab.core:network:2.0.8` |
+| core-db | `io.coderf.arklab.core:db:2.0.5` |
 | core-ui | `io.coderf.arklab.core:ui:1.3.2` |
 | core-utils | `io.coderf.arklab.core:utils:1.2.3` |
 | core-log | `io.coderf.arklab.core:log:1.2.1` |
-| core-autosize | `io.coderf.arklab.core:autosize:1.0.0` |
+| core-autosize | `io.coderf.arklab.core:autosize:1.1.0` |
 | room-processor | `io.coderf.arklab.room:room-processor:1.2.0` |
 | core-mqtt | `io.coderf.arklab.mqtt:mqtt:1.6.2` |
 | core-ws | `io.coderf.arklab.ws:ws:1.0.1` |
-| core-form | `io.coderf.arklab.ui:ui:3.8.3`（原模块名 `commonui`；包名 / Maven 坐标不变） |
-| core-media | `io.coderf.arklab.media:media:4.0.0`（原模块名 `commonmedia`；包名 / Maven 坐标不变） |
-| core-speak | `io.coderf.arklab.speak:speak:1.1.0`（可选） |
+| core-form | `io.coderf.arklab.ui:ui:3.10.0`（原模块名 `commonui`；包名 / Maven 坐标不变） |
+| core-media | `io.coderf.arklab.media:media:4.2.0`（原模块名 `commonmedia`；包名 / Maven 坐标不变） |
+| core-speak | `io.coderf.arklab.speak:speak:1.1.3`（可选） |
 | core-gnss | `io.coderf.arklab.gnss:core-gnss:4.0.2`（原 `googlegps`，包名 `io.coderf.arklab.gnss`，无旧坐标兼容） |
 | annotation | `io.coderf.arklab.annotation:annotation:3.3.2` |
 
@@ -599,7 +641,7 @@ Repository ──写──? NetworkRequestUiHost（RequestUi）──Binder─�
 - [ ] 网络 / Room 请求仍出现 Loading，失败 Toast / 业务码（`showError`）正常
 - [ ] 配置变更（旋转）后请求 UI 仍正常（Host 在 VM，页面只重新 bind）
 - [ ] 登录或其它「跳转」不再通过 View 接口，而是 observe 事件
-- [ ] 使用 core-form `FormMedia` 的页面已改为 `setRequestUi`
+- [ ] 使用 core-form `FormMedia`：`bindLifecycle` + `MediaUploadConfig`（**3.10.0** 起不再 `setRequestUi` / `setFileApiService`）
 - [ ] 使用 core-media 时加载框样式正常
 
 ```bash

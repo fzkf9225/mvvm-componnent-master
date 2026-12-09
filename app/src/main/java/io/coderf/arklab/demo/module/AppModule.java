@@ -7,6 +7,7 @@ import dagger.Provides;
 import dagger.hilt.InstallIn;
 import dagger.hilt.components.SingletonComponent;
 import io.coderf.arklab.base.api.AppPropertiesConfig;
+import io.coderf.arklab.base.network.MockRequestSignInterceptor;
 import io.coderf.arklab.common.api.ApiRetrofit;
 import io.coderf.arklab.common.inter.ErrorService;
 import io.coderf.arklab.common.inter.RetryService;
@@ -38,9 +39,8 @@ public class AppModule {
                 .Builder(application)
                 .setSingleInstance(false)
                 .setBaseUrl(config.getBaseUrl())
-                .setAppId(config.getAppId())
-                .setAppSecret(config.getAppSecret())
                 .setProtocolVersion(config.getProtocolVersion())
+                .addInterceptor(new MockRequestSignInterceptor(config.getAppId()))
                 .setRetryService(retryService)
                 .setTokenRefresher(tokenRefresher)
                 .setErrorService(errorService)
@@ -64,9 +64,9 @@ public class AppModule {
                 .Builder(application)
                 .setSingleInstance(false)
                 .setBaseUrl(baseUrl)
-                .setAppId(config.getAppId())
-                .setAppSecret(config.getAppSecret())
+                .setJumpAutoParse(true)
                 .setProtocolVersion(config.getProtocolVersion())
+                .addInterceptor(new MockRequestSignInterceptor(config.getAppId()))
                 .setTimeOut(30)
                 .setRetryService(retryService)
                 .setErrorService(errorService)
