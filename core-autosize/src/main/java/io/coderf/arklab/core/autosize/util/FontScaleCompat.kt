@@ -1,80 +1,77 @@
-package io.coderf.arklab.core.autosize.util;
+package io.coderf.arklab.core.autosize.util
 
-import android.content.res.Configuration;
-import android.content.res.Resources;
-import android.os.Build;
-import android.util.DisplayMetrics;
-
-import androidx.annotation.NonNull;
-
-import io.coderf.arklab.core.autosize.AutoSizeConfig;
+import android.content.res.Configuration
+import android.content.res.Resources
+import android.os.Build
+import android.util.DisplayMetrics
+import io.coderf.arklab.core.autosize.AutoSizeConfig
 
 /**
- * Android 14+（API 34）非线性字体缩放兼容：
- * {@link DisplayMetrics#scaledDensity} 已不可靠，优先用 {@link Configuration#fontScale}。
- * <p>
- * 不改变今日头条 density 适配主路径，仅修正 sp / 屏蔽系统字体时的计算与 Configuration。
+ * Android 14+ 非线性字体缩放兼容：
+ * [DisplayMetrics.scaledDensity] 已不可靠，优先用 [Configuration.fontScale]。
+ * 不改变 density 适配主路径，仅修正 sp / 屏蔽系统字体时的计算与 Configuration。
+ *
+ * @author fz
+ * @version 1.1
+ * @since 1.0
  */
-public final class FontScaleCompat {
-
-    private FontScaleCompat() {
-    }
+object FontScaleCompat {
 
     /**
-     * 目标 scaledDensity = targetDensity * 本方法返回值。
+     * 目标 scaledDensity = targetDensity * 本方法返回的字体倍率。
      */
-    public static float resolveTargetScaledDensity(float targetDensity) {
-        float privateScale = AutoSizeConfig.getInstance().getPrivateFontScale();
+    @JvmStatic
+    fun resolveTargetScaledDensity(targetDensity: Float): Float {
+        val privateScale = AutoSizeConfig.getInstance().getPrivateFontScale()
         if (privateScale > 0f) {
-            return targetDensity * privateScale;
+            return targetDensity * privateScale
         }
-        return targetDensity * resolveSystemFontScaleFactor();
+        return targetDensity * resolveSystemFontScaleFactor()
     }
 
     /**
-     * 相对「设计 density」的字体倍率：exclude 时为 1；API 34+ 读 fontScale；否则用 initScaled/initDensity。
+     * 相对设计 density 的字体倍率：exclude 时为 1；API 34+ 读 fontScale；否则用 initScaled/initDensity。
      */
-    public static float resolveSystemFontScaleFactor() {
+    @JvmStatic
+    fun resolveSystemFontScaleFactor(): Float {
         if (AutoSizeConfig.getInstance().isExcludeFontScale()) {
-            return 1f;
+            return 1f
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            float fontScale = Resources.getSystem().getConfiguration().fontScale;
-            return fontScale > 0f ? fontScale : 1f;
+            val fontScale = Resources.getSystem().configuration.fontScale
+            return if (fontScale > 0f) fontScale else 1f
         }
-        float initDensity = AutoSizeConfig.getInstance().getInitDensity();
+        val initDensity = AutoSizeConfig.getInstance().getInitDensity()
         if (initDensity <= 0f) {
-            return 1f;
+            return 1f
         }
-        return AutoSizeConfig.getInstance().getInitScaledDensity() / initDensity;
+        return AutoSizeConfig.getInstance().getInitScaledDensity() / initDensity
     }
 
     /**
-     * API 34+ 在屏蔽系统字体或使用私有倍率时，同步写 {@link Configuration#fontScale}，
-     * 避免仅改 scaledDensity 失效。
+     * API 34+ 在屏蔽系统字体或使用私有倍率时，同步写 [Configuration.fontScale]。
      */
-    public static void applyFontScaleConfiguration(@NonNull Resources resources) {
+    @JvmStatic
+    fun applyFontScaleConfiguration(resources: Resources) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            return;
+            return
         }
-        float desired;
-        float privateScale = AutoSizeConfig.getInstance().getPrivateFontScale();
-        if (privateScale > 0f) {
-            desired = privateScale;
-        } else if (AutoSizeConfig.getInstance().isExcludeFontScale()) {
-            desired = 1f;
-        } else {
-            return;
+        val privateScale = AutoSizeConfig.getInstance().getPrivateFontScale()
+        val desired = when {
+            privateScale > 0f -> privateScale
+            AutoSizeConfig.getInstance().isExcludeFontScale() -> 1f
+            else -> return
         }
-        setFontScaleIfNeeded(resources.getConfiguration(), desired);
+        setFontScaleIfNeeded(resources.configuration, desired)
         setFontScaleIfNeeded(
-                AutoSizeConfig.getInstance().getApplication().getResources().getConfiguration(),
-                desired);
+            AutoSizeConfig.getInstance().getApplication().resources.configuration,
+            desired,
+        )
     }
 
-    private static void setFontScaleIfNeeded(@NonNull Configuration configuration, float desired) {
-        if (Math.abs(configuration.fontScale - desired) > 0.001f) {
-            configuration.fontScale = desired;
+    private fun setFontScaleIfNeeded(configuration: Configuration, desired: Float) {
+        if (kotlin.math.abs(configuration.fontScale - desired) > 0.001f) {
+            configuration.fontScale = desired
         }
     }
 }

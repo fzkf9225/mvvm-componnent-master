@@ -1,41 +1,95 @@
-package io.coderf.arklab.core.autosize.strategy;
+package io.coderf.arklab.core.autosize.strategy
 
-import android.app.Activity;
-
-import io.coderf.arklab.core.autosize.AutoSizeConfig;
-import io.coderf.arklab.core.autosize.OnAdaptListener;
+import android.app.Activity
+import android.content.res.Resources
+import io.coderf.arklab.core.autosize.AutoSizeConfig
+import io.coderf.arklab.core.autosize.CancelAdapt
+import io.coderf.arklab.core.autosize.CustomAdapt
+import io.coderf.arklab.core.autosize.OnAdaptListener
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * {@link AutoAdaptStrategy} 的包装者, 用于给 {@link AutoAdaptStrategy} 的实现类增加一些额外的职责
- * <p>
+ * 包装策略：刷新屏幕尺寸、适配前后回调、按签名跳过重复 apply。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2018/10/30 15:07
  */
-public class WrapperAutoAdaptStrategy implements AutoAdaptStrategy {
-    private final AutoAdaptStrategy mAutoAdaptStrategy;
+class WrapperAutoAdaptStrategy(
+    private val mAutoAdaptStrategy: AutoAdaptStrategy?,
+) : AutoAdaptStrategy {
 
-    public WrapperAutoAdaptStrategy(AutoAdaptStrategy autoAdaptStrategy) {
-        mAutoAdaptStrategy = autoAdaptStrategy;
+    private val lastSignatures = ConcurrentHashMap<Int, Long>()
+
+    override fun applyAdapt(target: Any?, activity: Activity?) {
+        if (activity != null) {
+            AutoSizeConfig.getInstance().refreshScreenSize(activity)
+        }
+        val listener: OnAdaptListener? = AutoSizeConfig.getInstance().getOnAdaptListener()
+        if (target != null && activity != null) {
+            listener?.onAdaptBefore(target, activity)
+        }
+
+        if (target != null && activity != null && shouldSkip(target, activity)) {
+            if (target != null && activity != null) {
+                listener?.onAdaptAfter(target, activity)
+            }
+            return
+        }
+
+        mAutoAdaptStrategy?.applyAdapt(target, activity)
+
+        if (target != null && activity != null) {
+            lastSignatures[System.identityHashCode(activity)] = buildSignature(target, activity)
+            listener?.onAdaptAfter(target, activity)
+        }
     }
 
-    @Override
-    public void applyAdapt(Object target, Activity activity) {
-        // 旋转 / 分屏 / 多窗口：适配前刷新当前窗口尺寸
-        if (activity != null) {
-            AutoSizeConfig.getInstance().refreshScreenSize(activity);
+    private fun shouldSkip(target: Any, activity: Activity): Boolean {
+        val key = System.identityHashCode(activity)
+        val previous = lastSignatures[key] ?: return false
+        return previous == buildSignature(target, activity)
+    }
+
+    private fun buildSignature(target: Any, activity: Activity): Long {
+        val config = AutoSizeConfig.getInstance()
+        var sizeInDp = 0f
+        var baseOnWidth = config.isBaseOnWidth()
+        when (target) {
+            is CancelAdapt -> {
+                // 取消适配用固定哨兵，避免与正常适配签名碰撞
+                return (
+                    config.getMetricsGeneration().toLong() shl 32
+                    ) xor 0xCAFEL
+            }
+            is CustomAdapt -> {
+                sizeInDp = target.getSizeInDp()
+                baseOnWidth = target.isBaseOnWidth()
+            }
+            else -> {
+                sizeInDp = if (config.isBaseOnWidth()) {
+                    config.getDesignWidthInDp().toFloat()
+                } else {
+                    config.getDesignHeightInDp().toFloat()
+                }
+            }
         }
-        OnAdaptListener listener = AutoSizeConfig.getInstance().getOnAdaptListener();
-        if (listener != null) {
-            listener.onAdaptBefore(target, activity);
+        val fontScale = try {
+            Resources.getSystem().configuration.fontScale
+        } catch (_: Exception) {
+            1f
         }
-        if (mAutoAdaptStrategy != null) {
-            mAutoAdaptStrategy.applyAdapt(target, activity);
-        }
-        if (listener != null) {
-            listener.onAdaptAfter(target, activity);
-        }
+        val orientation = activity.resources.configuration.orientation
+        var hash = config.getMetricsGeneration().toLong()
+        hash = hash * 31 + config.getScreenWidth()
+        hash = hash * 31 + config.getScreenHeight()
+        hash = hash * 31 + orientation
+        hash = hash * 31 + java.lang.Float.floatToIntBits(fontScale)
+        hash = hash * 31 + java.lang.Float.floatToIntBits(sizeInDp)
+        hash = hash * 31 + if (baseOnWidth) 1 else 0
+        hash = hash * 31 + if (config.isUseDeviceSize()) 1 else 0
+        hash = hash * 31 + (target.javaClass.name.hashCode().toLong() and 0xffffffffL)
+        return hash
     }
 }

@@ -1,17 +1,14 @@
-package io.coderf.arklab.core.autosize;
+package io.coderf.arklab.core.autosize
 
-import android.app.Activity;
+import android.app.Activity
 
 /**
- * AndroidAutoSize 默认项目中的所有模块都使用适配功能, 三方库的 {@link Activity} 也不例外
- * 如果某个页面不想使用适配功能, 请让该页面 {@link Activity} 实现此接口
- * 实现此接口表示放弃适配, 所有的适配效果都将失效
- * <p>
+ * 默认项目内所有模块（含三方库 [Activity]）都会适配。
+ * 某页面若不需要适配，实现此接口即可取消适配效果。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2018/8/9 9:54
  */
-public interface CancelAdapt {
-}
+interface CancelAdapt

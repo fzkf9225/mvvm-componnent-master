@@ -1,100 +1,59 @@
-package io.coderf.arklab.core.autosize.lifecycle;
+package io.coderf.arklab.core.autosize.lifecycle
 
-import static io.coderf.arklab.core.autosize.AutoSizeConfig.DEPENDENCY_ANDROIDX;
-
-import android.app.Activity;
-import android.app.Application;
-import android.os.Bundle;
-
-import io.coderf.arklab.core.autosize.AutoSizeConfig;
-import io.coderf.arklab.core.autosize.strategy.AutoAdaptStrategy;
-
+import android.app.Activity
+import android.app.Application
+import android.os.Bundle
+import androidx.fragment.app.FragmentActivity
+import io.coderf.arklab.core.autosize.AutoSizeConfig
+import io.coderf.arklab.core.autosize.strategy.AutoAdaptStrategy
 
 /**
- * {@link ActivityLifecycleCallbacksImpl} 可用来代替在 BaseActivity 中加入适配代码的传统方式
- * {@link ActivityLifecycleCallbacksImpl} 这种方案类似于 AOP, 面向接口, 侵入性低, 方便统一管理, 扩展性强, 并且也支持适配三方库的 {@link Activity}
- * <p>
+ * 用 Activity 生命周期统一触发适配，侵入性低，并支持三方库 Activity。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2018/8/8 14:32
  */
-public class ActivityLifecycleCallbacksImpl implements Application.ActivityLifecycleCallbacks {
-    /**
-     * 屏幕适配逻辑策略类
-     */
-    private AutoAdaptStrategy mAutoAdaptStrategy;
-    /**
-     * 让 Fragment 支持自定义适配参数
-     */
-    private FragmentLifecycleCallbacksImpl mFragmentLifecycleCallbacks;
-    private FragmentLifecycleCallbacksImplToAndroidx mFragmentLifecycleCallbacksToAndroidx;
+class ActivityLifecycleCallbacksImpl(
+    autoAdaptStrategy: AutoAdaptStrategy?,
+) : Application.ActivityLifecycleCallbacks {
 
-    public ActivityLifecycleCallbacksImpl(AutoAdaptStrategy autoAdaptStrategy) {
-        if (DEPENDENCY_ANDROIDX) {
-            mFragmentLifecycleCallbacksToAndroidx = new FragmentLifecycleCallbacksImplToAndroidx(autoAdaptStrategy);
+    private var mAutoAdaptStrategy: AutoAdaptStrategy? = autoAdaptStrategy
+    private var mFragmentLifecycleCallbacks: FragmentLifecycleCallbacksImpl? =
+        if (AutoSizeConfig.DEPENDENCY_ANDROIDX) {
+            FragmentLifecycleCallbacksImpl(autoAdaptStrategy)
+        } else {
+            null
         }
-        mAutoAdaptStrategy = autoAdaptStrategy;
-    }
 
-    @Override
-    public void onActivityCreated(Activity activity, Bundle savedInstanceState) {
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
         if (AutoSizeConfig.getInstance().isCustomFragment()) {
-            if (mFragmentLifecycleCallbacksToAndroidx != null && activity instanceof androidx.fragment.app.FragmentActivity) {
-                ((androidx.fragment.app.FragmentActivity) activity).getSupportFragmentManager().registerFragmentLifecycleCallbacks(mFragmentLifecycleCallbacksToAndroidx, true);
+            val fragmentCallbacks = mFragmentLifecycleCallbacks
+            if (fragmentCallbacks != null && activity is FragmentActivity) {
+                activity.supportFragmentManager
+                    .registerFragmentLifecycleCallbacks(fragmentCallbacks, true)
             }
         }
-
-        //Activity 中的 setContentView(View) 一定要在 super.onCreate(Bundle); 之后执行
-        if (mAutoAdaptStrategy != null) {
-            mAutoAdaptStrategy.applyAdapt(activity, activity);
-        }
+        mAutoAdaptStrategy?.applyAdapt(activity, activity)
     }
 
-    @Override
-    public void onActivityStarted(Activity activity) {
-        if (mAutoAdaptStrategy != null) {
-            mAutoAdaptStrategy.applyAdapt(activity, activity);
-        }
+    override fun onActivityStarted(activity: Activity) {
+        mAutoAdaptStrategy?.applyAdapt(activity, activity)
     }
 
-    @Override
-    public void onActivityResumed(Activity activity) {
+    override fun onActivityResumed(activity: Activity) = Unit
 
-    }
+    override fun onActivityPaused(activity: Activity) = Unit
 
-    @Override
-    public void onActivityPaused(Activity activity) {
+    override fun onActivityStopped(activity: Activity) = Unit
 
-    }
+    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
 
-    @Override
-    public void onActivityStopped(Activity activity) {
+    override fun onActivityDestroyed(activity: Activity) = Unit
 
-    }
-
-    @Override
-    public void onActivitySaveInstanceState(Activity activity, Bundle outState) {
-
-    }
-
-    @Override
-    public void onActivityDestroyed(Activity activity) {
-
-    }
-
-    /**
-     * 设置屏幕适配逻辑策略类
-     *
-     * @param autoAdaptStrategy {@link AutoAdaptStrategy}
-     */
-    public void setAutoAdaptStrategy(AutoAdaptStrategy autoAdaptStrategy) {
-        mAutoAdaptStrategy = autoAdaptStrategy;
-        if (mFragmentLifecycleCallbacksToAndroidx != null) {
-            mFragmentLifecycleCallbacksToAndroidx.setAutoAdaptStrategy(autoAdaptStrategy);
-        } else if (mFragmentLifecycleCallbacks != null) {
-            mFragmentLifecycleCallbacks.setAutoAdaptStrategy(autoAdaptStrategy);
-        }
+    fun setAutoAdaptStrategy(autoAdaptStrategy: AutoAdaptStrategy?) {
+        mAutoAdaptStrategy = autoAdaptStrategy
+        mFragmentLifecycleCallbacks?.setAutoAdaptStrategy(autoAdaptStrategy)
     }
 }

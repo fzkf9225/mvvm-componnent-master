@@ -1,27 +1,23 @@
-package io.coderf.arklab.core.autosize.strategy;
+package io.coderf.arklab.core.autosize.strategy
 
-import android.app.Activity;
-import android.app.Application;
-import android.util.DisplayMetrics;
+import android.app.Activity
+import android.app.Application
+import android.util.DisplayMetrics
+import io.coderf.arklab.core.autosize.AutoSizeConfig
 
 /**
- * 屏幕适配逻辑策略类, 可通过 {@link AutoSizeConfig#init(Application, boolean, AutoAdaptStrategy)}
- * 和 {@link AutoSizeConfig#setAutoAdaptStrategy(AutoAdaptStrategy)} 切换策略
- *
- * @see DefaultAutoAdaptStrategy
+ * 屏幕适配逻辑策略。可通过 [AutoSizeConfig.init] /
+ * [AutoSizeConfig.setAutoAdaptStrategy] 切换。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2018/8/9 15:13
  */
-public interface AutoAdaptStrategy {
-
+fun interface AutoAdaptStrategy {
     /**
-     * 开始执行屏幕适配逻辑
-     *
-     * @param target   需要屏幕适配的对象 (可能是 {@link Activity} 或者 Fragment)
-     * @param activity 需要拿到当前的 {@link Activity} 才能修改 {@link DisplayMetrics#density}
+     * @param target 适配目标（[Activity] 或 Fragment）
+     * @param activity 用于修改 [DisplayMetrics.density] 的当前 [Activity]
      */
-    void applyAdapt(Object target, Activity activity);
+    fun applyAdapt(target: Any?, activity: Activity?)
 }

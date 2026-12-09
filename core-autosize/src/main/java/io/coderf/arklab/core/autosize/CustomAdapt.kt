@@ -1,34 +1,28 @@
-package io.coderf.arklab.core.autosize;
+package io.coderf.arklab.core.autosize
 
-import android.app.Activity;
+import android.app.Activity
 
 /**
- * 如果某些页面不想使用 AndroidAutoSize 初始化时设置的默认适配参数, 请让该页面 {@link Activity} 实现此接口
- * 实现此接口即可自定义用于适配的一些参数, 从而影响最终的适配效果
- * <p>
+ * 若某页面不想使用初始化时的默认适配参数，请让该页面 [Activity] 实现此接口以自定义适配参数。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2018/8/9 10:25
  */
-public interface CustomAdapt {
+interface CustomAdapt {
+    /**
+     * 是否按宽度等比例适配（高宽比不同时只能选宽或高之一作为基准）。
+     *
+     * @return `true` 按宽度；`false` 按高度
+     */
+    fun isBaseOnWidth(): Boolean
 
     /**
-     * 是否按照宽度进行等比例适配 (为了保证在高宽比不同的屏幕上也能正常适配, 所以只能在宽度和高度之中选一个作为基准进行适配)
-     *
-     * @return {@code true} 为按照宽度适配, {@code false} 为按照高度适配
+     * 设计图设计尺寸（dp）。须配合 [isBaseOnWidth]：
+     * - 返回 `true` 时应为设计图总宽度
+     * - 返回 `false` 时应为设计图总高度
+     * - 返回 `0` 表示继续使用 AndroidManifest 中的设计图尺寸
      */
-    boolean isBaseOnWidth();
-
-    /**
-     * 返回设计图上的设计尺寸, 单位 dp
-     * {@link #getSizeInDp} 须配合 {@link #isBaseOnWidth()} 使用, 规则如下:
-     * 如果 {@link #isBaseOnWidth()} 返回 {@code true}, {@link #getSizeInDp} 则应该返回设计图的总宽度
-     * 如果 {@link #isBaseOnWidth()} 返回 {@code false}, {@link #getSizeInDp} 则应该返回设计图的总高度
-     * 如果您不需要自定义设计图上的设计尺寸, 想继续使用在 AndroidManifest 中填写的设计图尺寸, {@link #getSizeInDp} 则返回 {@code 0}
-     *
-     * @return 设计图上的设计尺寸, 单位 dp
-     */
-    float getSizeInDp();
+    fun getSizeInDp(): Float
 }

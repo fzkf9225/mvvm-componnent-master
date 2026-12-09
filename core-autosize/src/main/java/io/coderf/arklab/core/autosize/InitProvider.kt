@@ -1,114 +1,79 @@
-package io.coderf.arklab.core.autosize;
+package io.coderf.arklab.core.autosize
 
-import android.app.Application;
-import android.content.ContentProvider;
-import android.content.ContentValues;
-import android.content.Context;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageManager;
-import android.content.res.Configuration;
-import android.database.Cursor;
-import android.net.Uri;
-import android.util.DisplayMetrics;
-
-import io.coderf.arklab.core.autosize.util.AutoSizeUtils;
-
+import android.app.Application
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.Context
+import android.content.res.Configuration
+import android.database.Cursor
+import android.net.Uri
+import android.util.DisplayMetrics
+import io.coderf.arklab.core.autosize.util.AutoSizeUtils
+import kotlin.math.pow
+import kotlin.math.sqrt
 
 /**
- * 通过声明 {@link ContentProvider} 自动完成初始化
+ * 通过声明 [ContentProvider] 自动完成初始化。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2018/8/19 11:55
  */
-public class InitProvider extends ContentProvider {
-    @Override
-    public boolean onCreate() {
-        Context application = getContext().getApplicationContext();
+class InitProvider : ContentProvider() {
+
+    override fun onCreate(): Boolean {
+        var application = context?.applicationContext
         if (application == null) {
-            application = AutoSizeUtils.getApplicationByReflect();
+            application = AutoSizeUtils.getApplicationByReflect()
         }
         AutoSizeConfig.getInstance()
-                .setLog(true)
-                .init((Application) application)
-                .setUseDeviceSize(false)
-                .setBaseOnWidth(!isPad(application));
-        return true;
+            .setLog(false)
+            .init(application as Application)
+            .setUseDeviceSize(false)
+            .setBaseOnWidth(!isPad(application))
+        return true
     }
 
     /**
-     * 平板判定：大屏 layout 或物理尺寸 ≥ 7 寸时按高度适配（与历史 DensityUtil.isPad 行为一致）。
+     * 平板判定：大屏 layout 或物理尺寸 ≥ 7 寸时按高度适配。
      */
-    private static boolean isPad(Context context) {
-        try {
-            boolean largeLayout = (context.getResources().getConfiguration().screenLayout
-                    & Configuration.SCREENLAYOUT_SIZE_MASK) >= Configuration.SCREENLAYOUT_SIZE_LARGE;
-            DisplayMetrics metrics = context.getApplicationContext().getResources().getDisplayMetrics();
-            double x = Math.pow(metrics.widthPixels / metrics.xdpi, 2);
-            double y = Math.pow(metrics.heightPixels / metrics.ydpi, 2);
-            double screenInches = Math.sqrt(x + y);
-            return largeLayout || screenInches >= 7.0;
-        } catch (Exception e) {
-            e.printStackTrace();
+    private fun isPad(context: Context): Boolean {
+        return try {
+            val largeLayout = (
+                context.resources.configuration.screenLayout
+                    and Configuration.SCREENLAYOUT_SIZE_MASK
+                ) >= Configuration.SCREENLAYOUT_SIZE_LARGE
+            val metrics: DisplayMetrics =
+                context.applicationContext.resources.displayMetrics
+            val x = (metrics.widthPixels / metrics.xdpi).toDouble().pow(2.0)
+            val y = (metrics.heightPixels / metrics.ydpi).toDouble().pow(2.0)
+            val screenInches = sqrt(x + y)
+            largeLayout || screenInches >= 7.0
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
         }
-        return false;
-    }
-    /**
-     * 屏幕适配尺寸，很多人把基准写在AndroidManifest中，但是我选择直接写BaseActivity中，是为了更好的支持各个Activity自愈更改
-     *
-     * @return 默认360dp
-     */
-    private float getDefaultWidth() {
-        try {
-            ApplicationInfo info =getContext().getPackageManager()
-                    .getApplicationInfo(getContext().getPackageName(),
-                            PackageManager.GET_META_DATA);
-            return info.metaData.getInt("design_width_in_dp", 360);
-        } catch (PackageManager.NameNotFoundException e) {
-            e.printStackTrace();
-        }
-        return 360;
     }
 
-    /**
-     * 屏幕适配尺寸，很多人把基准写在AndroidManifest中，但是我选择直接写BaseActivity中，是为了更好的支持各个Activity自愈更改
-     *
-     * @return 默认360dp
-     */
-    private float getDefaultHeight() {
-        try {
-            ApplicationInfo info = getContext().getPackageManager()
-                    .getApplicationInfo(getContext().getPackageName(),
-                            PackageManager.GET_META_DATA);
-            return info.metaData.getInt("design_height_in_dp", 640);
-        } catch (PackageManager.NameNotFoundException e) {
-            e.printStackTrace();
-        }
-        return 640;
-    }
-    @Override
-    public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
-        return null;
-    }
+    override fun query(
+        uri: Uri,
+        projection: Array<out String>?,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+        sortOrder: String?,
+    ): Cursor? = null
 
-    @Override
-    public String getType(Uri uri) {
-        return null;
-    }
+    override fun getType(uri: Uri): String? = null
 
-    @Override
-    public Uri insert(Uri uri, ContentValues values) {
-        return null;
-    }
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
 
-    @Override
-    public int delete(Uri uri, String selection, String[] selectionArgs) {
-        return 0;
-    }
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
 
-    @Override
-    public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) {
-        return 0;
-    }
+    override fun update(
+        uri: Uri,
+        values: ContentValues?,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+    ): Int = 0
 }

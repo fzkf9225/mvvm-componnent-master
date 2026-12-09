@@ -1,738 +1,450 @@
-package io.coderf.arklab.core.autosize;
+package io.coderf.arklab.core.autosize
 
-import android.app.Activity;
-import android.app.Application;
-import android.content.ComponentCallbacks;
-import android.content.Context;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageManager;
-import android.content.res.Configuration;
-import android.content.res.Resources;
-import android.util.DisplayMetrics;
-
-import java.lang.reflect.Field;
-
-import io.coderf.arklab.core.autosize.external.ExternalAdaptManager;
-import io.coderf.arklab.core.autosize.lifecycle.ActivityLifecycleCallbacksImpl;
-import io.coderf.arklab.core.autosize.strategy.AutoAdaptStrategy;
-import io.coderf.arklab.core.autosize.strategy.DefaultAutoAdaptStrategy;
-import io.coderf.arklab.core.autosize.strategy.WrapperAutoAdaptStrategy;
-import io.coderf.arklab.core.autosize.unit.Subunits;
-import io.coderf.arklab.core.autosize.unit.UnitsManager;
-import io.coderf.arklab.core.autosize.util.AutoSizeLog;
-import io.coderf.arklab.core.autosize.util.Preconditions;
-import io.coderf.arklab.core.autosize.util.ScreenUtils;
-
+import android.app.Activity
+import android.app.Application
+import android.content.ComponentCallbacks
+import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.content.res.Resources
+import android.os.Build
+import android.util.DisplayMetrics
+import io.coderf.arklab.core.autosize.external.ExternalAdaptManager
+import io.coderf.arklab.core.autosize.internal.DensityCalculator
+import io.coderf.arklab.core.autosize.lifecycle.ActivityLifecycleCallbacksImpl
+import io.coderf.arklab.core.autosize.strategy.AutoAdaptStrategy
+import io.coderf.arklab.core.autosize.strategy.DefaultAutoAdaptStrategy
+import io.coderf.arklab.core.autosize.strategy.WrapperAutoAdaptStrategy
+import io.coderf.arklab.core.autosize.unit.Subunits
+import io.coderf.arklab.core.autosize.unit.UnitsManager
+import io.coderf.arklab.core.autosize.util.AutoSizeLog
+import io.coderf.arklab.core.autosize.util.ScreenUtils
+import java.lang.reflect.Field
 
 /**
- * AndroidAutoSize 参数配置类, 给 AndroidAutoSize 配置一些必要的自定义参数
- * <p>
+ * AndroidAutoSize 参数配置。支持 Kotlin DSL：[configure]。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2018/8/8 9:58
  */
-public final class AutoSizeConfig {
-    private static volatile AutoSizeConfig sInstance;
-    private static final String KEY_DESIGN_WIDTH_IN_DP = "design_width_in_dp";
-    private static final String KEY_DESIGN_HEIGHT_IN_DP = "design_height_in_dp";
-    public static boolean DEPENDENCY_ANDROIDX = false;
-    private Application mApplication;
-    /**
-     * 用来管理外部三方库 {@link Activity} 的适配
-     */
-    private final ExternalAdaptManager mExternalAdaptManager = new ExternalAdaptManager();
-    /**
-     * 用来管理 AndroidAutoSize 支持的所有单位, AndroidAutoSize 支持五种单位 (dp、sp、pt、in、mm)
-     */
-    private final UnitsManager mUnitsManager = new UnitsManager();
-    /**
-     * 最初的 {@link DisplayMetrics#density}
-     */
-    private float mInitDensity = -1;
-    /**
-     * 最初的 {@link DisplayMetrics#densityDpi}
-     */
-    private int mInitDensityDpi;
-    /**
-     * 最初的 {@link DisplayMetrics#scaledDensity}
-     */
-    private float mInitScaledDensity;
-    /**
-     * 最初的 {@link DisplayMetrics#xdpi}
-     */
-    private float mInitXdpi;
-    /**
-     * 最初的 {@link Configuration#screenWidthDp}
-     */
-    private int mInitScreenWidthDp;
-    /**
-     * 最初的 {@link Configuration#screenHeightDp}
-     */
-    private int mInitScreenHeightDp;
-    /**
-     * 设计图上的总宽度, 单位 dp
-     */
-    private int mDesignWidthInDp;
-    /**
-     * 设计图上的总高度, 单位 dp
-     */
-    private int mDesignHeightInDp;
-    /**
-     * 设备的屏幕总宽度, 单位 px
-     */
-    private int mScreenWidth;
-    /**
-     * 设备的屏幕总高度, 单位 px, 如果 {@link #isUseDeviceSize} 为 {@code false}, 屏幕总高度会减去状态栏的高度
-     */
-    private int mScreenHeight;
-    /**
-     * 状态栏高度, 当 {@link #isUseDeviceSize} 为 {@code false} 时, AndroidAutoSize 会将 {@link #mScreenHeight} 减去状态栏高度
-     * AndroidAutoSize 默认使用 {@link ScreenUtils#getStatusBarHeight()} 方法获取状态栏高度
-     * AndroidAutoSize 使用者可使用 {@link #setStatusBarHeight(int)} 自行设置状态栏高度
-     */
-    private int mStatusBarHeight;
-    /**
-     * 为了保证在不同高宽比的屏幕上显示效果也能完全一致, 所以本方案适配时是以设计图宽度与设备实际宽度的比例或设计图高度与设备实际高度的比例应用到
-     * 每个 View 上 (只能在宽度和高度之中选一个作为基准), 从而使每个 View 的高和宽用同样的比例缩放, 避免在与设计图高宽比不一致的设备上出现适配的 View 高或宽变形的问题
-     * {@link #isBaseOnWidth} 为 {@code true} 时代表以宽度等比例缩放, {@code false} 代表以高度等比例缩放
-     * {@link #isBaseOnWidth} 为全局配置, 默认为 {@code true}, 每个 {@link Activity} 也可以单独选择使用高或者宽做等比例缩放
-     */
-    private boolean isBaseOnWidth = true;
-    /**
-     * 此字段表示是否使用设备的实际尺寸做适配
-     * {@link #isUseDeviceSize} 为 {@code true} 表示屏幕高度 {@link #mScreenHeight} 包含状态栏的高度
-     * {@link #isUseDeviceSize} 为 {@code false} 表示 {@link #mScreenHeight} 会减去状态栏的高度, 默认为 {@code true}
-     */
-    private boolean isUseDeviceSize = true;
-    /**
-     * {@link #mActivityLifecycleCallbacks} 可用来代替在 BaseActivity 中加入适配代码的传统方式
-     * {@link #mActivityLifecycleCallbacks} 这种方案类似于 AOP, 面向接口, 侵入性低, 方便统一管理, 扩展性强, 并且也支持适配三方库的 {@link Activity}
-     */
-    private ActivityLifecycleCallbacksImpl mActivityLifecycleCallbacks;
-    /**
-     * 框架具有 热插拔 特性, 支持在项目运行中动态停止和重新启动适配功能
-     *
-     * @see #stop(Activity)
-     * @see #restart()
-     */
-    private boolean isStop;
-    /**
-     * 是否让框架支持自定义 Fragment 的适配参数, 由于这个需求是比较少见的, 所以须要使用者手动开启
-     */
-    private boolean isCustomFragment;
-    /**
-     * 屏幕方向, {@code true} 为纵向, {@code false} 为横向
-     */
-    private boolean isVertical;
-    /**
-     * 是否屏蔽系统字体大小对 AndroidAutoSize 的影响, 如果为 {@code true}, App 内的字体的大小将不会跟随系统设置中字体大小的改变
-     * 如果为 {@code false}, 则会跟随系统设置中字体大小的改变, 默认为 {@code false}
-     */
-    private boolean isExcludeFontScale;
-    /**
-     * 区别于系统字体大小的放大比例, AndroidAutoSize 允许 APP 内部可以独立于系统字体大小之外，独自拥有全局调节 APP 字体大小的能力
-     * 当然, 在 APP 内您必须使用 sp 来作为字体的单位, 否则此功能无效, 将此值设为 0 则取消此功能
-     */
-    private float privateFontScale;
-    /**
-     * 是否是 Miui 系统
-     */
-    private boolean isMiui;
-    /**
-     * Miui 系统中的 mTmpMetrics 字段
-     */
-    private Field mTmpMetricsField;
-    /**
-     * 屏幕适配监听器，用于监听屏幕适配时的一些事件
-     */
-    private OnAdaptListener mOnAdaptListener;
+class AutoSizeConfig private constructor() {
 
-    static {
-        DEPENDENCY_ANDROIDX = findClassByClassName("androidx.fragment.app.FragmentActivity");
+    private var mApplication: Application? = null
+    private val mExternalAdaptManager = ExternalAdaptManager()
+    private val mUnitsManager = UnitsManager()
+
+    private var mInitDensity: Float = -1f
+    private var mInitDensityDpi: Int = 0
+    private var mInitScaledDensity: Float = 0f
+    private var mInitXdpi: Float = 0f
+    private var mInitScreenWidthDp: Int = 0
+    private var mInitScreenHeightDp: Int = 0
+
+    private var mDesignWidthInDp: Int = 0
+    private var mDesignHeightInDp: Int = 0
+    private var mScreenWidth: Int = 0
+    private var mScreenHeight: Int = 0
+    private var mStatusBarHeight: Int = 0
+
+    private var isBaseOnWidth: Boolean = true
+    private var isUseDeviceSize: Boolean = true
+    private var mActivityLifecycleCallbacks: ActivityLifecycleCallbacksImpl? = null
+    private var isStop: Boolean = false
+    private var isCustomFragment: Boolean = false
+    private var isVertical: Boolean = true
+    private var isExcludeFontScale: Boolean = false
+    private var privateFontScale: Float = 0f
+    private var isMiui: Boolean = false
+    private var mTmpMetricsField: Field? = null
+    private var mOnAdaptListener: OnAdaptListener? = null
+
+    /** 尺寸/字体配置代数；变化时递增以失效 density 缓存 */
+    private var metricsGeneration: Int = 0
+
+    /**
+     * 为 true 时只写 Activity/传入 Resources 的 metrics，不污染 Application 全局。
+     * 默认 false，行为与 1.0.0 一致。
+     */
+    private var usePerActivityConfiguration: Boolean = false
+
+    fun getApplication(): Application {
+        return checkNotNull(mApplication) { "Please call the AutoSizeConfig#init() first" }
     }
 
-    private static boolean findClassByClassName(String className) {
-        boolean hasDependency;
-        try {
-            Class.forName(className);
-            hasDependency = true;
-        } catch (ClassNotFoundException e) {
-            hasDependency = false;
-        }
-        return hasDependency;
-    }
+    @JvmOverloads
+    internal fun init(
+        application: Application,
+        isBaseOnWidth: Boolean = true,
+        strategy: AutoAdaptStrategy? = null,
+    ): AutoSizeConfig {
+        check(mInitDensity == -1f) { "AutoSizeConfig#init() can only be called once" }
+        mApplication = application
+        this.isBaseOnWidth = isBaseOnWidth
 
-    public static AutoSizeConfig getInstance() {
-        if (sInstance == null) {
-            synchronized (AutoSizeConfig.class) {
-                if (sInstance == null) {
-                    sInstance = new AutoSizeConfig();
-                }
-            }
-        }
-        return sInstance;
-    }
+        val displayMetrics = Resources.getSystem().displayMetrics
+        val configuration = Resources.getSystem().configuration
 
-    private AutoSizeConfig() {
-    }
-
-    public Application getApplication() {
-        Preconditions.checkNotNull(mApplication, "Please call the AutoSizeConfig#init() first");
-        return mApplication;
-    }
-
-    /**
-     * v0.7.0 以后, 框架会在 APP 启动时自动调用此方法进行初始化, 使用者无需手动初始化, 初始化方法只能调用一次, 否则报错
-     * 此方法默认使用以宽度进行等比例适配, 如想使用以高度进行等比例适配, 请调用 {@link #init(Application, boolean)}
-     *
-     * @param application {@link Application}
-     */
-    AutoSizeConfig init(Application application) {
-        return init(application, true, null);
-    }
-
-    /**
-     * v0.7.0 以后, 框架会在 APP 启动时自动调用此方法进行初始化, 使用者无需手动初始化, 初始化方法只能调用一次, 否则报错
-     * 此方法使用默认的 {@link AutoAdaptStrategy} 策略, 如想使用自定义的 {@link AutoAdaptStrategy} 策略
-     * 请调用 {@link #init(Application, boolean, AutoAdaptStrategy)}
-     *
-     * @param application   {@link Application}
-     * @param isBaseOnWidth 详情请查看 {@link #isBaseOnWidth} 的注释
-     */
-    AutoSizeConfig init(Application application, boolean isBaseOnWidth) {
-        return init(application, isBaseOnWidth, null);
-    }
-
-    /**
-     * v0.7.0 以后, 框架会在 APP 启动时自动调用此方法进行初始化, 使用者无需手动初始化, 初始化方法只能调用一次, 否则报错
-     *
-     * @param application   {@link Application}
-     * @param isBaseOnWidth 详情请查看 {@link #isBaseOnWidth} 的注释
-     * @param strategy      {@link AutoAdaptStrategy}, 传 {@code null} 则使用 {@link DefaultAutoAdaptStrategy}
-     */
-    AutoSizeConfig init(final Application application, boolean isBaseOnWidth, AutoAdaptStrategy strategy) {
-        Preconditions.checkArgument(mInitDensity == -1, "AutoSizeConfig#init() can only be called once");
-        Preconditions.checkNotNull(application, "application == null");
-        this.mApplication = application;
-        this.isBaseOnWidth = isBaseOnWidth;
-        final DisplayMetrics displayMetrics = Resources.getSystem().getDisplayMetrics();
-        final Configuration configuration = Resources.getSystem().getConfiguration();
-
-        //设置一个默认值, 避免在低配设备上因为获取 MetaData 过慢, 导致适配时未能正常获取到设计图尺寸
-        //建议使用者在低配设备上主动在 Application#onCreate 中调用 setDesignWidthInDp 替代以使用 AndroidManifest 配置设计图尺寸的方式
-        if (AutoSizeConfig.getInstance().getUnitsManager().getSupportSubunits() == Subunits.NONE) {
-            mDesignWidthInDp = 360;
-            mDesignHeightInDp = 640;
+        if (getUnitsManager().getSupportSubunits() == Subunits.NONE) {
+            mDesignWidthInDp = 360
+            mDesignHeightInDp = 640
         } else {
-            mDesignWidthInDp = 1080;
-            mDesignHeightInDp = 1920;
+            mDesignWidthInDp = 1080
+            mDesignHeightInDp = 1920
         }
 
-        getMetaData(application);
-        isVertical = application.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
-        int[] screenSize = ScreenUtils.getScreenSize(application);
-        mScreenWidth = screenSize[0];
-        mScreenHeight = screenSize[1];
-        mStatusBarHeight = ScreenUtils.getStatusBarHeight(application);
-        AutoSizeLog.d("designWidthInDp = " + mDesignWidthInDp + ", designHeightInDp = " + mDesignHeightInDp + ", screenWidth = " + mScreenWidth + ", screenHeight = " + mScreenHeight);
+        // 同步读 Manifest，避免首个 Activity 仍用默认设计尺寸
+        getMetaData(application)
 
-        mInitDensity = displayMetrics.density;
-        mInitDensityDpi = displayMetrics.densityDpi;
-        mInitScaledDensity = displayMetrics.scaledDensity;
-        // API 34+ scaledDensity 非线性，用 fontScale 校正初始值，供缓存 key / 旧倍率路径使用
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-                && configuration.fontScale > 0f && mInitDensity > 0f) {
-            mInitScaledDensity = mInitDensity * configuration.fontScale;
+        isVertical =
+            application.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+        refreshScreenSizeInternal(application)
+        AutoSizeLog.d(
+            "designWidthInDp = $mDesignWidthInDp, designHeightInDp = $mDesignHeightInDp, " +
+                "screenWidth = $mScreenWidth, screenHeight = $mScreenHeight",
+        )
+
+        mInitDensity = displayMetrics.density
+        mInitDensityDpi = displayMetrics.densityDpi
+        mInitScaledDensity = displayMetrics.scaledDensity
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            configuration.fontScale > 0f &&
+            mInitDensity > 0f
+        ) {
+            mInitScaledDensity = mInitDensity * configuration.fontScale
         }
-        mInitXdpi = displayMetrics.xdpi;
-        mInitScreenWidthDp = configuration.screenWidthDp;
-        mInitScreenHeightDp = configuration.screenHeightDp;
-        application.registerComponentCallbacks(new ComponentCallbacks() {
-            @Override
-            public void onConfigurationChanged(Configuration newConfig) {
-                if (newConfig != null) {
-                    if (newConfig.fontScale > 0) {
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-                                && mInitDensity > 0f) {
-                            mInitScaledDensity = mInitDensity * newConfig.fontScale;
-                        } else {
-                            mInitScaledDensity =
-                                    Resources.getSystem().getDisplayMetrics().scaledDensity;
-                        }
-                        AutoSizeLog.d("initScaledDensity = " + mInitScaledDensity + " on ConfigurationChanged");
+        mInitXdpi = displayMetrics.xdpi
+        mInitScreenWidthDp = configuration.screenWidthDp
+        mInitScreenHeightDp = configuration.screenHeightDp
+
+        application.registerComponentCallbacks(object : ComponentCallbacks {
+            override fun onConfigurationChanged(newConfig: Configuration) {
+                if (newConfig.fontScale > 0) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                        mInitDensity > 0f
+                    ) {
+                        mInitScaledDensity = mInitDensity * newConfig.fontScale
+                    } else {
+                        mInitScaledDensity =
+                            Resources.getSystem().displayMetrics.scaledDensity
                     }
-                    isVertical = newConfig.orientation == Configuration.ORIENTATION_PORTRAIT;
-                    int[] screenSize = ScreenUtils.getScreenSize(application);
-                    mScreenWidth = screenSize[0];
-                    mScreenHeight = screenSize[1];
-                    mStatusBarHeight = ScreenUtils.getStatusBarHeight(application);
+                    AutoSizeLog.d("initScaledDensity = $mInitScaledDensity on ConfigurationChanged")
                 }
+                isVertical = newConfig.orientation == Configuration.ORIENTATION_PORTRAIT
+                refreshScreenSizeInternal(application)
+                bumpMetricsGeneration()
             }
 
-            @Override
-            public void onLowMemory() {
+            override fun onLowMemory() = Unit
+        })
 
-            }
-        });
-        AutoSizeLog.d("initDensity = " + mInitDensity + ", initScaledDensity = " + mInitScaledDensity);
-        mActivityLifecycleCallbacks = new ActivityLifecycleCallbacksImpl(new WrapperAutoAdaptStrategy(strategy == null ? new DefaultAutoAdaptStrategy() : strategy));
-        application.registerActivityLifecycleCallbacks(mActivityLifecycleCallbacks);
-        if ("MiuiResources".equals(application.getResources().getClass().getSimpleName()) || "XResources".equals(application.getResources().getClass().getSimpleName())) {
-            isMiui = true;
-            try {
-                mTmpMetricsField = Resources.class.getDeclaredField("mTmpMetrics");
-                mTmpMetricsField.setAccessible(true);
-            } catch (Exception e) {
-                mTmpMetricsField = null;
+        AutoSizeLog.d("initDensity = $mInitDensity, initScaledDensity = $mInitScaledDensity")
+        val wrapped = WrapperAutoAdaptStrategy(strategy ?: DefaultAutoAdaptStrategy())
+        mActivityLifecycleCallbacks = ActivityLifecycleCallbacksImpl(wrapped)
+        application.registerActivityLifecycleCallbacks(mActivityLifecycleCallbacks)
+
+        val resourcesName = application.resources.javaClass.simpleName
+        if (resourcesName == "MiuiResources" || resourcesName == "XResources") {
+            isMiui = true
+            mTmpMetricsField = try {
+                Resources::class.java.getDeclaredField("mTmpMetrics").also {
+                    it.isAccessible = true
+                }
+            } catch (_: Exception) {
+                null
             }
         }
-        return this;
+        return this
     }
 
-    /**
-     * 重新开始框架的运行
-     * 框架具有 热插拔 特性, 支持在项目运行中动态停止和重新启动适配功能
-     */
-    public void restart() {
-        Preconditions.checkNotNull(mActivityLifecycleCallbacks, "Please call the AutoSizeConfig#init() first");
-        synchronized (AutoSizeConfig.class) {
+    fun restart() {
+        val callbacks = checkNotNull(mActivityLifecycleCallbacks) {
+            "Please call the AutoSizeConfig#init() first"
+        }
+        synchronized(AutoSizeConfig::class.java) {
             if (isStop) {
-                mApplication.registerActivityLifecycleCallbacks(mActivityLifecycleCallbacks);
-                isStop = false;
+                getApplication().registerActivityLifecycleCallbacks(callbacks)
+                isStop = false
             }
         }
     }
 
-    /**
-     * 停止框架的运行（Application 启动阶段无当前 Activity 时使用）。
-     */
-    public void stop() {
-        stop(null);
-    }
-
-    /**
-     * 停止框架的运行
-     * 框架具有 热插拔 特性, 支持在项目运行中动态停止和重新启动适配功能
-     */
-    public void stop(Activity activity) {
-        Preconditions.checkNotNull(mActivityLifecycleCallbacks, "Please call the AutoSizeConfig#init() first");
-        synchronized (AutoSizeConfig.class) {
+    @JvmOverloads
+    fun stop(activity: Activity? = null) {
+        val callbacks = checkNotNull(mActivityLifecycleCallbacks) {
+            "Please call the AutoSizeConfig#init() first"
+        }
+        synchronized(AutoSizeConfig::class.java) {
             if (!isStop) {
-                mApplication.unregisterActivityLifecycleCallbacks(mActivityLifecycleCallbacks);
+                getApplication().unregisterActivityLifecycleCallbacks(callbacks)
                 if (activity != null) {
-                    AutoSize.cancelAdapt(activity);
+                    AutoSize.cancelAdapt(activity)
                 }
-                isStop = true;
+                isStop = true
             }
         }
     }
 
     /**
      * 按当前 Context 窗口刷新宽高（旋转 / 分屏 / 多窗口）。
-     * 适配策略在每次 apply 前会自动调用；也可在自定义 {@link OnAdaptListener#onAdaptBefore} 中调用。
      */
-    public AutoSizeConfig refreshScreenSize(Context context) {
+    fun refreshScreenSize(context: Context?): AutoSizeConfig {
         if (context == null) {
-            return this;
+            return this
         }
-        int[] screenSize = ScreenUtils.getScreenSize(context);
-        mScreenWidth = screenSize[0];
-        mScreenHeight = screenSize[1];
-        mStatusBarHeight = ScreenUtils.getStatusBarHeight(context);
-        isVertical = context.getResources().getConfiguration().orientation
-                == Configuration.ORIENTATION_PORTRAIT;
-        return this;
+        val beforeW = mScreenWidth
+        val beforeH = mScreenHeight
+        refreshScreenSizeInternal(context)
+        if (beforeW != mScreenWidth || beforeH != mScreenHeight) {
+            bumpMetricsGeneration()
+        }
+        return this
     }
 
-    /**
-     * 设置屏幕适配逻辑策略类
-     *
-     * @param autoAdaptStrategy {@link AutoAdaptStrategy}
-     */
-    public AutoSizeConfig setAutoAdaptStrategy(AutoAdaptStrategy autoAdaptStrategy) {
-        Preconditions.checkNotNull(autoAdaptStrategy, "autoAdaptStrategy == null");
-        Preconditions.checkNotNull(mActivityLifecycleCallbacks, "Please call the AutoSizeConfig#init() first");
-        mActivityLifecycleCallbacks.setAutoAdaptStrategy(new WrapperAutoAdaptStrategy(autoAdaptStrategy));
-        return this;
-    }
-
-    /**
-     * 设置屏幕适配监听器
-     *
-     * @param onAdaptListener {@link OnAdaptListener}
-     */
-    public AutoSizeConfig setOnAdaptListener(OnAdaptListener onAdaptListener) {
-        Preconditions.checkNotNull(onAdaptListener, "onAdaptListener == null");
-        mOnAdaptListener = onAdaptListener;
-        return this;
-    }
-
-    /**
-     * 是否全局按照宽度进行等比例适配
-     *
-     * @param baseOnWidth {@code true} 为按照宽度, {@code false} 为按照高度
-     * @see #isBaseOnWidth 详情请查看这个字段的注释
-     */
-    public AutoSizeConfig setBaseOnWidth(boolean baseOnWidth) {
-        isBaseOnWidth = baseOnWidth;
-        return this;
-    }
-
-    /**
-     * 是否使用设备的实际尺寸做适配
-     *
-     * @param useDeviceSize {@code true} 为使用设备的实际尺寸 (包含状态栏), {@code false} 为不使用设备的实际尺寸 (不包含状态栏)
-     * @see #isUseDeviceSize 详情请查看这个字段的注释
-     */
-    public AutoSizeConfig setUseDeviceSize(boolean useDeviceSize) {
-        isUseDeviceSize = useDeviceSize;
-        return this;
-    }
-
-    /**
-     * 是否打印 Log
-     *
-     * @param log {@code true} 为打印
-     */
-    public AutoSizeConfig setLog(boolean log) {
-        AutoSizeLog.setDebug(log);
-        return this;
-    }
-
-    /**
-     * 是否让框架支持自定义 Fragment 的适配参数, 由于这个需求是比较少见的, 所以须要使用者手动开启
-     *
-     * @param customFragment {@code true} 为支持
-     */
-    public AutoSizeConfig setCustomFragment(boolean customFragment) {
-        isCustomFragment = customFragment;
-        return this;
-    }
-
-    /**
-     * 框架是否已经开启支持自定义 Fragment 的适配参数
-     *
-     * @return {@code true} 为支持
-     */
-    public boolean isCustomFragment() {
-        return isCustomFragment;
-    }
-
-    /**
-     * 框架是否已经停止运行
-     *
-     * @return {@code false} 框架正在运行, {@code true} 框架已经停止运行
-     */
-    public boolean isStop() {
-        return isStop;
-    }
-
-    /**
-     * {@link ExternalAdaptManager} 用来管理外部三方库 {@link Activity} 的适配
-     *
-     * @return {@link #mExternalAdaptManager}
-     */
-    public ExternalAdaptManager getExternalAdaptManager() {
-        return mExternalAdaptManager;
-    }
-
-    /**
-     * {@link UnitsManager} 用来管理 AndroidAutoSize 支持的所有单位, AndroidAutoSize 支持五种单位 (dp、sp、pt、in、mm)
-     *
-     * @return {@link #mUnitsManager}
-     */
-    public UnitsManager getUnitsManager() {
-        return mUnitsManager;
-    }
-
-    /**
-     * 返回 {@link #mOnAdaptListener}
-     *
-     * @return {@link #mOnAdaptListener}
-     */
-    public OnAdaptListener getOnAdaptListener() {
-        return mOnAdaptListener;
-    }
-
-    /**
-     * 返回 {@link #isBaseOnWidth}
-     *
-     * @return {@link #isBaseOnWidth}
-     */
-    public boolean isBaseOnWidth() {
-        return isBaseOnWidth;
-    }
-
-    /**
-     * 返回 {@link #isUseDeviceSize}
-     *
-     * @return {@link #isUseDeviceSize}
-     */
-    public boolean isUseDeviceSize() {
-        return isUseDeviceSize;
-    }
-
-    /**
-     * 返回 {@link #mScreenWidth}
-     *
-     * @return {@link #mScreenWidth}
-     */
-    public int getScreenWidth() {
-        return mScreenWidth;
-    }
-
-    /**
-     * 返回 {@link #mScreenHeight}
-     *
-     * @return {@link #mScreenHeight}
-     */
-    public int getScreenHeight() {
-        return isUseDeviceSize() ? mScreenHeight : mScreenHeight - mStatusBarHeight;
-    }
-
-    /**
-     * 获取 {@link #mDesignWidthInDp}
-     *
-     * @return {@link #mDesignWidthInDp}
-     */
-    public int getDesignWidthInDp() {
-        Preconditions.checkArgument(mDesignWidthInDp > 0, "you must set " + KEY_DESIGN_WIDTH_IN_DP + "  in your AndroidManifest file");
-        return mDesignWidthInDp;
-    }
-
-    /**
-     * 获取 {@link #mDesignHeightInDp}
-     *
-     * @return {@link #mDesignHeightInDp}
-     */
-    public int getDesignHeightInDp() {
-        Preconditions.checkArgument(mDesignHeightInDp > 0, "you must set " + KEY_DESIGN_HEIGHT_IN_DP + "  in your AndroidManifest file");
-        return mDesignHeightInDp;
-    }
-
-    /**
-     * 获取 {@link #mInitDensity}
-     *
-     * @return {@link #mInitDensity}
-     */
-    public float getInitDensity() {
-        return mInitDensity;
-    }
-
-    /**
-     * 获取 {@link #mInitDensityDpi}
-     *
-     * @return {@link #mInitDensityDpi}
-     */
-    public int getInitDensityDpi() {
-        return mInitDensityDpi;
-    }
-
-    /**
-     * 获取 {@link #mInitScaledDensity}
-     *
-     * @return {@link #mInitScaledDensity}
-     */
-    public float getInitScaledDensity() {
-        return mInitScaledDensity;
-    }
-
-    /**
-     * 获取 {@link #mInitXdpi}
-     *
-     * @return {@link #mInitXdpi}
-     */
-    public float getInitXdpi() {
-        return mInitXdpi;
-    }
-
-    /**
-     * 获取 {@link #mInitScreenWidthDp}
-     *
-     * @return {@link #mInitScreenWidthDp}
-     */
-    public int getInitScreenWidthDp() {
-        return mInitScreenWidthDp;
-    }
-
-    /**
-     * 获取 {@link #mInitScreenHeightDp}
-     *
-     * @return {@link #mInitScreenHeightDp}
-     */
-    public int getInitScreenHeightDp() {
-        return mInitScreenHeightDp;
-    }
-
-    /**
-     * 获取屏幕方向
-     *
-     * @return {@code true} 为纵向, {@code false} 为横向
-     */
-    public boolean isVertical() {
-        return isVertical;
-    }
-
-    /**
-     * 返回 {@link #isMiui}
-     *
-     * @return {@link #isMiui}
-     */
-    public boolean isMiui() {
-        return isMiui;
-    }
-
-    /**
-     * 返回 {@link #mTmpMetricsField}
-     *
-     * @return {@link #mTmpMetricsField}
-     */
-    public Field getTmpMetricsField() {
-        return mTmpMetricsField;
-    }
-
-    /**
-     * 设置屏幕方向
-     *
-     * @param vertical {@code true} 为纵向, {@code false} 为横向
-     */
-    public AutoSizeConfig setVertical(boolean vertical) {
-        isVertical = vertical;
-        return this;
-    }
-
-    /**
-     * 是否屏蔽系统字体大小对 AndroidAutoSize 的影响, 如果为 {@code true}, App 内的字体的大小将不会跟随系统设置中字体大小的改变
-     * 如果为 {@code false}, 则会跟随系统设置中字体大小的改变, 默认为 {@code false}
-     *
-     * @return {@link #isExcludeFontScale}
-     */
-    public boolean isExcludeFontScale() {
-        return isExcludeFontScale;
-    }
-
-    /**
-     * 是否屏蔽系统字体大小对 AndroidAutoSize 的影响, 如果为 {@code true}, App 内的字体的大小将不会跟随系统设置中字体大小的改变
-     * 如果为 {@code false}, 则会跟随系统设置中字体大小的改变, 默认为 {@code false}
-     * <p>
-     * Android 14+ 另会同步写 {@link Configuration#fontScale}（{@link io.coderf.arklab.core.autosize.util.FontScaleCompat}）。
-     *
-     * @param excludeFontScale 是否屏蔽
-     */
-    public AutoSizeConfig setExcludeFontScale(boolean excludeFontScale) {
-        isExcludeFontScale = excludeFontScale;
-        return this;
-    }
-
-    /**
-     * 区别于系统字体大小的放大比例, AndroidAutoSize 允许 APP 内部可以独立于系统字体大小之外，独自拥有全局调节 APP 字体大小的能力
-     * 当然, 在 APP 内您必须使用 sp 来作为字体的单位, 否则此功能无效
-     *
-     * @param fontScale 字体大小放大的比例, 设为 0 则取消此功能
-     */
-    public AutoSizeConfig setPrivateFontScale(float fontScale) {
-        privateFontScale = fontScale;
-        return this;
-    }
-
-    /**
-     * 区别于系统字体大小的放大比例, AndroidAutoSize 允许 APP 内部可以独立于系统字体大小之外，独自拥有全局调节 APP 字体大小的能力
-     * 当然, 在 APP 内您必须使用 sp 来作为字体的单位, 否则此功能无效
-     *
-     * @return 私有的字体大小放大比例
-     */
-    public float getPrivateFontScale() {
-        return privateFontScale;
-    }
-
-    /**
-     * 设置屏幕宽度
-     *
-     * @param screenWidth 屏幕宽度
-     */
-    public AutoSizeConfig setScreenWidth(int screenWidth) {
-        Preconditions.checkArgument(screenWidth > 0, "screenWidth must be > 0");
-        mScreenWidth = screenWidth;
-        return this;
-    }
-
-    /**
-     * 设置屏幕高度
-     *
-     * @param screenHeight 屏幕高度 (需要包含状态栏)
-     */
-    public AutoSizeConfig setScreenHeight(int screenHeight) {
-        Preconditions.checkArgument(screenHeight > 0, "screenHeight must be > 0");
-        mScreenHeight = screenHeight;
-        return this;
-    }
-
-    /**
-     * 设置全局设计图宽度
-     *
-     * @param designWidthInDp 设计图宽度
-     */
-    public AutoSizeConfig setDesignWidthInDp(int designWidthInDp) {
-        Preconditions.checkArgument(designWidthInDp > 0, "designWidthInDp must be > 0");
-        mDesignWidthInDp = designWidthInDp;
-        return this;
-    }
-
-    /**
-     * 设置全局设计图高度
-     *
-     * @param designHeightInDp 设计图高度
-     */
-    public AutoSizeConfig setDesignHeightInDp(int designHeightInDp) {
-        Preconditions.checkArgument(designHeightInDp > 0, "designHeightInDp must be > 0");
-        mDesignHeightInDp = designHeightInDp;
-        return this;
-    }
-
-    /**
-     * 设置状态栏高度
-     *
-     * @param statusBarHeight 状态栏高度
-     */
-    public AutoSizeConfig setStatusBarHeight(int statusBarHeight) {
-        Preconditions.checkArgument(statusBarHeight > 0, "statusBarHeight must be > 0");
-        mStatusBarHeight = statusBarHeight;
-        return this;
-    }
-
-    /**
-     * 获取使用者在 AndroidManifest 中填写的 Meta 信息
-     * <p>
-     * Example usage:
-     * <pre>
-     * <meta-data android:name="design_width_in_dp"
-     *            android:value="360"/>
-     * <meta-data android:name="design_height_in_dp"
-     *            android:value="640"/>
-     * </pre>
-     *
-     * @param context {@link Context}
-     */
-    private void getMetaData(final Context context) {
-        new Thread(() -> {
-            PackageManager packageManager = context.getPackageManager();
-            ApplicationInfo applicationInfo;
-            try {
-                applicationInfo = packageManager.getApplicationInfo(context
-                        .getPackageName(), PackageManager.GET_META_DATA);
-                if (applicationInfo != null && applicationInfo.metaData != null) {
-                    if (applicationInfo.metaData.containsKey(KEY_DESIGN_WIDTH_IN_DP)) {
-                        mDesignWidthInDp = (int) applicationInfo.metaData.get(KEY_DESIGN_WIDTH_IN_DP);
-                    }
-                    if (applicationInfo.metaData.containsKey(KEY_DESIGN_HEIGHT_IN_DP)) {
-                        mDesignHeightInDp = (int) applicationInfo.metaData.get(KEY_DESIGN_HEIGHT_IN_DP);
-                    }
-                }
-            } catch (PackageManager.NameNotFoundException e) {
-                e.printStackTrace();
+    private fun refreshScreenSizeInternal(context: Context) {
+        val screenSize = ScreenUtils.getScreenSize(context)
+        mScreenWidth = screenSize[0]
+        mScreenHeight = screenSize[1]
+        mStatusBarHeight = if (!isUseDeviceSize) {
+            // 用内容区反推状态栏占用，优先 Insets
+            val content = ScreenUtils.getContentHeight(context, excludeNavigationBar = false)
+            if (content > 0 && mScreenHeight > content) {
+                mScreenHeight - content
+            } else {
+                ScreenUtils.getStatusBarHeight(context)
             }
-        }).start();
+        } else {
+            ScreenUtils.getStatusBarHeight(context)
+        }
+        isVertical =
+            context.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+    }
+
+    fun bumpMetricsGeneration() {
+        metricsGeneration++
+        DensityCalculator.clearCache()
+    }
+
+    fun getMetricsGeneration(): Int = metricsGeneration
+
+    fun setAutoAdaptStrategy(autoAdaptStrategy: AutoAdaptStrategy?): AutoSizeConfig {
+        requireNotNull(autoAdaptStrategy) { "autoAdaptStrategy == null" }
+        val callbacks = checkNotNull(mActivityLifecycleCallbacks) {
+            "Please call the AutoSizeConfig#init() first"
+        }
+        callbacks.setAutoAdaptStrategy(WrapperAutoAdaptStrategy(autoAdaptStrategy))
+        return this
+    }
+
+    fun setOnAdaptListener(onAdaptListener: OnAdaptListener?): AutoSizeConfig {
+        requireNotNull(onAdaptListener) { "onAdaptListener == null" }
+        mOnAdaptListener = onAdaptListener
+        return this
+    }
+
+    fun setBaseOnWidth(baseOnWidth: Boolean): AutoSizeConfig {
+        isBaseOnWidth = baseOnWidth
+        bumpMetricsGeneration()
+        return this
+    }
+
+    fun setUseDeviceSize(useDeviceSize: Boolean): AutoSizeConfig {
+        isUseDeviceSize = useDeviceSize
+        bumpMetricsGeneration()
+        return this
+    }
+
+    fun setLog(log: Boolean): AutoSizeConfig {
+        AutoSizeLog.setDebug(log)
+        return this
+    }
+
+    fun setCustomFragment(customFragment: Boolean): AutoSizeConfig {
+        isCustomFragment = customFragment
+        return this
+    }
+
+    fun isCustomFragment(): Boolean = isCustomFragment
+
+    fun isStop(): Boolean = isStop
+
+    fun getExternalAdaptManager(): ExternalAdaptManager = mExternalAdaptManager
+
+    fun getUnitsManager(): UnitsManager = mUnitsManager
+
+    fun getOnAdaptListener(): OnAdaptListener? = mOnAdaptListener
+
+    fun isBaseOnWidth(): Boolean = isBaseOnWidth
+
+    fun isUseDeviceSize(): Boolean = isUseDeviceSize
+
+    fun getScreenWidth(): Int = mScreenWidth
+
+    fun getScreenHeight(): Int {
+        return if (isUseDeviceSize()) mScreenHeight else mScreenHeight - mStatusBarHeight
+    }
+
+    fun getDesignWidthInDp(): Int {
+        check(mDesignWidthInDp > 0) {
+            "you must set $KEY_DESIGN_WIDTH_IN_DP  in your AndroidManifest file"
+        }
+        return mDesignWidthInDp
+    }
+
+    fun getDesignHeightInDp(): Int {
+        check(mDesignHeightInDp > 0) {
+            "you must set $KEY_DESIGN_HEIGHT_IN_DP  in your AndroidManifest file"
+        }
+        return mDesignHeightInDp
+    }
+
+    fun getInitDensity(): Float = mInitDensity
+
+    fun getInitDensityDpi(): Int = mInitDensityDpi
+
+    fun getInitScaledDensity(): Float = mInitScaledDensity
+
+    fun getInitXdpi(): Float = mInitXdpi
+
+    fun getInitScreenWidthDp(): Int = mInitScreenWidthDp
+
+    fun getInitScreenHeightDp(): Int = mInitScreenHeightDp
+
+    fun isVertical(): Boolean = isVertical
+
+    fun isMiui(): Boolean = isMiui
+
+    fun getTmpMetricsField(): Field? = mTmpMetricsField
+
+    fun setVertical(vertical: Boolean): AutoSizeConfig {
+        isVertical = vertical
+        return this
+    }
+
+    fun isExcludeFontScale(): Boolean = isExcludeFontScale
+
+    fun setExcludeFontScale(excludeFontScale: Boolean): AutoSizeConfig {
+        isExcludeFontScale = excludeFontScale
+        bumpMetricsGeneration()
+        return this
+    }
+
+    fun setPrivateFontScale(fontScale: Float): AutoSizeConfig {
+        privateFontScale = fontScale
+        bumpMetricsGeneration()
+        return this
+    }
+
+    fun getPrivateFontScale(): Float = privateFontScale
+
+    fun setScreenWidth(screenWidth: Int): AutoSizeConfig {
+        require(screenWidth > 0) { "screenWidth must be > 0" }
+        mScreenWidth = screenWidth
+        bumpMetricsGeneration()
+        return this
+    }
+
+    fun setScreenHeight(screenHeight: Int): AutoSizeConfig {
+        require(screenHeight > 0) { "screenHeight must be > 0" }
+        mScreenHeight = screenHeight
+        bumpMetricsGeneration()
+        return this
+    }
+
+    fun setDesignWidthInDp(designWidthInDp: Int): AutoSizeConfig {
+        require(designWidthInDp > 0) { "designWidthInDp must be > 0" }
+        mDesignWidthInDp = designWidthInDp
+        bumpMetricsGeneration()
+        return this
+    }
+
+    fun setDesignHeightInDp(designHeightInDp: Int): AutoSizeConfig {
+        require(designHeightInDp > 0) { "designHeightInDp must be > 0" }
+        mDesignHeightInDp = designHeightInDp
+        bumpMetricsGeneration()
+        return this
+    }
+
+    fun setStatusBarHeight(statusBarHeight: Int): AutoSizeConfig {
+        require(statusBarHeight > 0) { "statusBarHeight must be > 0" }
+        mStatusBarHeight = statusBarHeight
+        bumpMetricsGeneration()
+        return this
+    }
+
+    /**
+     * 仅改 Activity/传入 Resources，不写 Application 全局 metrics。默认 false。
+     */
+    fun setUsePerActivityConfiguration(enabled: Boolean): AutoSizeConfig {
+        usePerActivityConfiguration = enabled
+        return this
+    }
+
+    fun isUsePerActivityConfiguration(): Boolean = usePerActivityConfiguration
+
+    private fun getMetaData(context: Context) {
+        try {
+            val applicationInfo = context.packageManager.getApplicationInfo(
+                context.packageName,
+                PackageManager.GET_META_DATA,
+            )
+            val meta = applicationInfo.metaData ?: return
+            readMetaInt(meta, KEY_DESIGN_WIDTH_IN_DP)?.let { mDesignWidthInDp = it }
+            readMetaInt(meta, KEY_DESIGN_HEIGHT_IN_DP)?.let { mDesignHeightInDp = it }
+        } catch (e: PackageManager.NameNotFoundException) {
+            e.printStackTrace()
+        }
+    }
+
+    private fun readMetaInt(meta: android.os.Bundle, key: String): Int? {
+        if (!meta.containsKey(key)) {
+            return null
+        }
+        return when (val value = meta.get(key)) {
+            is Int -> value
+            is Number -> value.toInt()
+            else -> null
+        }
+    }
+
+    companion object {
+        private const val KEY_DESIGN_WIDTH_IN_DP = "design_width_in_dp"
+        private const val KEY_DESIGN_HEIGHT_IN_DP = "design_height_in_dp"
+
+        @JvmField
+        var DEPENDENCY_ANDROIDX: Boolean = findClassByClassName(
+            "androidx.fragment.app.FragmentActivity",
+        )
+
+        @Volatile
+        private var sInstance: AutoSizeConfig? = null
+
+        @JvmStatic
+        fun getInstance(): AutoSizeConfig {
+            val existing = sInstance
+            if (existing != null) {
+                return existing
+            }
+            return synchronized(AutoSizeConfig::class.java) {
+                sInstance ?: AutoSizeConfig().also { sInstance = it }
+            }
+        }
+
+        /**
+         * Kotlin DSL：在同一单例上配置，非第二套 Config。
+         */
+        inline fun configure(block: AutoSizeConfig.() -> Unit): AutoSizeConfig {
+            return getInstance().apply(block)
+        }
+
+        private fun findClassByClassName(className: String): Boolean {
+            return try {
+                Class.forName(className)
+                true
+            } catch (_: ClassNotFoundException) {
+                false
+            }
+        }
     }
 }

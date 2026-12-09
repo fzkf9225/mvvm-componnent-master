@@ -1,63 +1,87 @@
-package io.coderf.arklab.core.autosize.strategy;
+package io.coderf.arklab.core.autosize.strategy
 
-import android.app.Activity;
-import android.app.Application;
-
-import java.util.Locale;
-
-import io.coderf.arklab.core.autosize.AutoSize;
-import io.coderf.arklab.core.autosize.AutoSizeConfig;
-import io.coderf.arklab.core.autosize.CancelAdapt;
-import io.coderf.arklab.core.autosize.CustomAdapt;
-import io.coderf.arklab.core.autosize.external.ExternalAdaptInfo;
-import io.coderf.arklab.core.autosize.util.AutoSizeLog;
+import android.app.Activity
+import io.coderf.arklab.core.autosize.AutoSize
+import io.coderf.arklab.core.autosize.AutoSizeConfig
+import io.coderf.arklab.core.autosize.CancelAdapt
+import io.coderf.arklab.core.autosize.CustomAdapt
+import io.coderf.arklab.core.autosize.external.ExternalAdaptInfo
+import io.coderf.arklab.core.autosize.util.AutoSizeLog
+import java.util.Locale
 
 /**
- * 屏幕适配逻辑策略默认实现类, 可通过 {@link AutoSizeConfig#init(Application, boolean, AutoAdaptStrategy)}
- * 和 {@link AutoSizeConfig#setAutoAdaptStrategy(AutoAdaptStrategy)} 切换策略
- *
- * @see AutoAdaptStrategy
+ * 默认适配策略。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2018/8/9 15:57
  */
-public class DefaultAutoAdaptStrategy implements AutoAdaptStrategy {
-    @Override
-    public void applyAdapt(Object target, Activity activity) {
-
-        //检查是否开启了外部三方库的适配模式, 只要不主动调用 ExternalAdaptManager 的方法, 下面的代码就不会执行
-        if (AutoSizeConfig.getInstance().getExternalAdaptManager().isRun()) {
-            if (AutoSizeConfig.getInstance().getExternalAdaptManager().isCancelAdapt(target.getClass())) {
-                AutoSizeLog.w(String.format(Locale.ENGLISH, "%s canceled the adaptation!", target.getClass().getName()));
-                AutoSize.cancelAdapt(activity);
-                return;
-            } else {
-                ExternalAdaptInfo info = AutoSizeConfig.getInstance().getExternalAdaptManager()
-                        .getExternalAdaptInfoOfActivity(target.getClass());
-                if (info != null) {
-                    AutoSizeLog.d(String.format(Locale.ENGLISH, "%s used %s for adaptation!", target.getClass().getName(), ExternalAdaptInfo.class.getName()));
-                    AutoSize.autoConvertDensityOfExternalAdaptInfo(activity, info);
-                    return;
-                }
+class DefaultAutoAdaptStrategy : AutoAdaptStrategy {
+    override fun applyAdapt(target: Any?, activity: Activity?) {
+        if (target == null || activity == null) {
+            return
+        }
+        val external = AutoSizeConfig.getInstance().getExternalAdaptManager()
+        if (external.isRun()) {
+            if (external.isCancelAdapt(target.javaClass)) {
+                AutoSizeLog.w(
+                    String.format(
+                        Locale.ENGLISH,
+                        "%s canceled the adaptation!",
+                        target.javaClass.name,
+                    ),
+                )
+                AutoSize.cancelAdapt(activity)
+                return
+            }
+            val info: ExternalAdaptInfo? =
+                external.getExternalAdaptInfoOfActivity(target.javaClass)
+            if (info != null) {
+                AutoSizeLog.d(
+                    String.format(
+                        Locale.ENGLISH,
+                        "%s used %s for adaptation!",
+                        target.javaClass.name,
+                        ExternalAdaptInfo::class.java.name,
+                    ),
+                )
+                AutoSize.autoConvertDensityOfExternalAdaptInfo(activity, info)
+                return
             }
         }
 
-        //如果 target 实现 CancelAdapt 接口表示放弃适配, 所有的适配效果都将失效
-        if (target instanceof CancelAdapt) {
-            AutoSizeLog.w(String.format(Locale.ENGLISH, "%s canceled the adaptation!", target.getClass().getName()));
-            AutoSize.cancelAdapt(activity);
-            return;
+        if (target is CancelAdapt) {
+            AutoSizeLog.w(
+                String.format(
+                    Locale.ENGLISH,
+                    "%s canceled the adaptation!",
+                    target.javaClass.name,
+                ),
+            )
+            AutoSize.cancelAdapt(activity)
+            return
         }
 
-        //如果 target 实现 CustomAdapt 接口表示该 target 想自定义一些用于适配的参数, 从而改变最终的适配效果
-        if (target instanceof CustomAdapt) {
-            AutoSizeLog.d(String.format(Locale.ENGLISH, "%s implemented by %s!", target.getClass().getName(), CustomAdapt.class.getName()));
-            AutoSize.autoConvertDensityOfCustomAdapt(activity, (CustomAdapt) target);
+        if (target is CustomAdapt) {
+            AutoSizeLog.d(
+                String.format(
+                    Locale.ENGLISH,
+                    "%s implemented by %s!",
+                    target.javaClass.name,
+                    CustomAdapt::class.java.name,
+                ),
+            )
+            AutoSize.autoConvertDensityOfCustomAdapt(activity, target)
         } else {
-            AutoSizeLog.d(String.format(Locale.ENGLISH, "%s used the global configuration.", target.getClass().getName()));
-            AutoSize.autoConvertDensityOfGlobal(activity);
+            AutoSizeLog.d(
+                String.format(
+                    Locale.ENGLISH,
+                    "%s used the global configuration.",
+                    target.javaClass.name,
+                ),
+            )
+            AutoSize.autoConvertDensityOfGlobal(activity)
         }
     }
 }
