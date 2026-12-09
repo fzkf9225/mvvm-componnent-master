@@ -12,7 +12,7 @@ import io.coderf.arklab.common.bean.BaseDaoBean
  * @since 1.0
  * @created 2026/11/25 13:42
  */
-@Entity(tableName = "VoiceMessage")
+@Entity(tableName = "VoiceMessage", ignoredColumns = ["mCallbacks"])
 class VoiceMessage : BaseDaoBean() {
 
     @ColumnInfo

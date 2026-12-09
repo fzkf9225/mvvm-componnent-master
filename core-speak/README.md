@@ -6,8 +6,8 @@
 
 | 项 | 值 |
 |----|-----|
-| 当前版本 | **1.1.2** |
-| Maven | `io.coderf.arklab.speak:speak:1.1.2` |
+| 当前版本 | **1.1.3** |
+| Maven | `io.coderf.arklab.speak:speak:1.1.3` |
 | namespace | `io.coderf.arklab.speak` |
 | Gradle 模块 | `:core-speak` |
 
@@ -57,7 +57,7 @@ Manifest：`RECORD_AUDIO`。权限申请要求宿主为 `ComponentActivity`。
 ## 何时依赖
 
 ```gradle
-implementation 'io.coderf.arklab.speak:speak:1.1.2'
+implementation 'io.coderf.arklab.speak:speak:1.1.3'
 // 或
 implementation project(':core-speak')
 ```
@@ -156,6 +156,10 @@ val repo = VoiceMessageRepository(
 ## 版本变更
 
 > 新版本请插在本节最上方。
+
+### 1.1.3 — 2026-12-09
+
+跟随 **core-base 2.4.0** / **core-db 2.0.5**：`VoiceMessage` `@Entity(ignoredColumns = ["mCallbacks"])`，避免 Room 把 DataBinding `BaseObservable` 回调字段当列。建议同升 base / db。
 
 ### 1.1.2 — 2026-12-04
 
