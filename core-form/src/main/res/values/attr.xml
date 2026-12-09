@@ -281,6 +281,15 @@
         <attr name="requireUriPermission" format="boolean" />
         <!--是否显示协议dialog-->
         <attr name="protocolDialog" format="boolean" />
+        <!--媒体选择器类型，默认 pick（系统 Photo Picker）-->
+        <attr name="chooseType" format="enum">
+            <!--OPEN_DOCUMENT 等系统文档选择器-->
+            <enum name="default" value="0" />
+            <!--系统 Photo Picker-->
+            <enum name="pick" value="1" />
+            <!--自研半屏相册-->
+            <enum name="sheet" value="2" />
+        </attr>
         <!--媒体选择总数显示提示文字的大小-->
         <attr name="formCountLabelTextSize" format="dimension"/>
         <!--媒体选择总数显示提示文字颜色-->

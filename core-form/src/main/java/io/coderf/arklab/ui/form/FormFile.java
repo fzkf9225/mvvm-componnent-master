@@ -33,7 +33,6 @@ import io.coderf.arklab.media.MediaHelper;
 import io.coderf.arklab.media.bean.MediaBean;
 import io.coderf.arklab.media.bean.MediaResult;
 import io.coderf.arklab.media.dialog.OpenFileDialog;
-import io.coderf.arklab.media.enums.MediaPickerTypeEnum;
 import io.coderf.arklab.media.listener.MediaListener;
 import io.coderf.arklab.ui.R;
 import io.coderf.arklab.ui.adapter.FileAddAdapter;
@@ -281,8 +280,9 @@ public class FormFile extends FormMedia implements FileAddAdapter.FileClearListe
     public void bindLifecycle(LifecycleOwner lifecycleOwner) {
         mediaHelper = new MediaBuilder(getContext())
                 .bindLifeCycle(lifecycleOwner)
+                .setActivityResultKeyPrefix(resolveMediaResultKeyPrefix("FormFile"))
                 .setFileMaxSelectedCount(maxCount == -1 ? Integer.MAX_VALUE : maxCount)
-                .setChooseType(MediaPickerTypeEnum.PICK)
+                .setChooseType(chooseType)
                 .setShowPermissionDialog(protocolDialog)
                 .setFileType(fileType)
                 .setFileSelectedListener(new MediaListener() {

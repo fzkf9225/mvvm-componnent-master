@@ -1,10 +1,11 @@
 package io.coderf.arklab.ui.form;
 
+import android.app.Application;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.res.TypedArray;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import android.os.Handler;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.TypedValue;
@@ -18,25 +19,34 @@ import androidx.annotation.StyleRes;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.constraintlayout.widget.ConstraintSet;
 import androidx.core.content.ContextCompat;
+import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.ViewModelProvider;
+import androidx.lifecycle.ViewModelStoreOwner;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.imageview.ShapeableImageView;
 import com.google.android.material.textview.MaterialTextView;
 
+import java.util.List;
+
 import io.coderf.arklab.common.adapter.BaseMediaRecyclerViewAdapter;
 import io.coderf.arklab.common.api.Config;
+import io.coderf.arklab.common.bean.AttachmentBean;
+import io.coderf.arklab.common.base.NetworkRequestUiBinder;
+import io.coderf.arklab.common.enums.UploadStatusEnum;
 import io.coderf.arklab.core.request.RequestUi;
 import io.coderf.arklab.core.utils.DensityUtil;
 import io.coderf.arklab.common.widget.customview.CornerConstraintLayout;
 import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog;
 import io.coderf.arklab.common.widget.recyclerview.FullyGridLayoutManager;
 import io.coderf.arklab.common.widget.recyclerview.GridSpacingItemDecoration;
+import io.coderf.arklab.media.enums.MediaPickerTypeEnum;
 import io.coderf.arklab.ui.R;
-import io.coderf.arklab.ui.api.FileApiService;
 import io.coderf.arklab.ui.api.FormUiConfig;
 import io.coderf.arklab.ui.api.MediaUploadConfig;
 import io.coderf.arklab.ui.enums.LabelTextStyleEnum;
 import io.coderf.arklab.common.utils.theme.ThemeAttrs;
+import io.coderf.arklab.ui.viewmodel.FormMediaUploadViewModel;
 
 /**
  * FormMedia 类。
@@ -44,7 +54,7 @@ import io.coderf.arklab.common.utils.theme.ThemeAttrs;
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/17 formStyle / dimens / FormUiConfig 与 FormConstraintLayout 对齐
+ * @updated 2026/12/7 自动上传：FormMediaUploadViewModel + NetworkRequestUiBinder
  */
 public abstract class FormMedia extends CornerConstraintLayout implements FormValidatable {
     public static final String TAG = "FormUi";
@@ -235,6 +245,11 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
      */
     protected boolean protocolDialog;
     /**
+     * 媒体选择器类型，默认 [MediaPickerTypeEnum.PICK]
+     */
+    @NonNull
+    protected MediaPickerTypeEnum chooseType = MediaPickerTypeEnum.PICK;
+    /**
      * 是否调用uri的持久化权限takeUriPermission，默认为true
      */
     protected boolean requireUriPermission;
@@ -243,11 +258,7 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
      */
     protected int labelTextStyle;
     /**
-     * 文件上传服务
-     */
-    protected FileApiService fileApiService = MediaUploadConfig.getInstance().getFileApiService();
-    /**
-     * 数量标签控件
+     * 自动上传接口相对地址（对应 FileApiService.@Url）
      */
     protected String uploadUrl = MediaUploadConfig.getInstance().getUploadUrl();
     /**
@@ -255,14 +266,10 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
      */
     protected boolean autoUpload = false;
     /**
-     * 是否自动上传成功后的回调
-     */
-    protected Handler handler = null;
-    /**
-     * 请求 UI（上传错误 Toast 等）
+     * 自动上传 ViewModel（bindLifecycle 中创建）
      */
     @Nullable
-    protected RequestUi requestUi;
+    protected FormMediaUploadViewModel uploadViewModel;
     /**
      * 右上角占位按钮图片
      */
@@ -347,6 +354,8 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
         writeCaptureExifMetadata = typedArray.getBoolean(R.styleable.FormUI_writeCaptureExifMetadata, true);
         requireUriPermission = typedArray.getBoolean(R.styleable.FormUI_requireUriPermission, true);
         protocolDialog = typedArray.getBoolean(R.styleable.FormUI_protocolDialog, true);
+        chooseType = MediaPickerTypeEnum.fromValue(
+                typedArray.getInt(R.styleable.FormUI_chooseType, MediaPickerTypeEnum.PICK.value));
         labelTextColor = typedArray.getColor(R.styleable.FormUI_labelTextColor, ThemeAttrs.onSurface(ctx));
         bottomBorder = typedArray.getBoolean(R.styleable.FormUI_bottomBorder, true);
         formLabelTextSize = typedArray.getDimension(R.styleable.FormUI_formLabelTextSize, defLabelSize);
@@ -438,30 +447,105 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
     public abstract String[] defaultFileType();
 
     /**
-     * 设置视频自动上传接口地址
-     *
-     * @param uploadUrl 上传接口地址，相对地址
+     * 设置自动上传接口地址（相对地址，对应 FileApiService.@Url）。
      */
     public void setUploadUrl(String uploadUrl) {
         this.uploadUrl = uploadUrl;
+        if (uploadViewModel != null) {
+            uploadViewModel.setUploadUrl(uploadUrl);
+        }
     }
 
     /**
-     * 设置请求 UI（上传失败 Toast / 错误码）。
-     *
-     * @param requestUi 应传 ViewModel 的 {@link io.coderf.arklab.common.base.NetworkRequestUiHost}（或其它 RequestUi 实现），勿直接传 Activity/Fragment
+     * 是否开启选完即传。
      */
-    public void setRequestUi(@Nullable RequestUi requestUi) {
-        this.requestUi = requestUi;
+    public void setAutoUpload(boolean autoUpload) {
+        this.autoUpload = autoUpload;
+    }
+
+    public boolean isAutoUpload() {
+        return autoUpload;
     }
 
     /**
-     * 设置文件上传接口服务
-     *
-     * @param fileApiService 代理
+     * 设置媒体选择器类型，需在 {@code bindLifecycle} 之前调用。
      */
-    public void setFileApiService(FileApiService fileApiService) {
-        this.fileApiService = fileApiService;
+    public void setChooseType(@NonNull MediaPickerTypeEnum chooseType) {
+        this.chooseType = chooseType;
+    }
+
+    @NonNull
+    public MediaPickerTypeEnum getChooseType() {
+        return chooseType;
+    }
+
+    /**
+     * 创建上传 ViewModel、绑定页面 RequestUi、观察状态。
+     * 子类 {@code bindLifecycle} 开头应调用；{@code typeTag} 用于同页多 Form 的 ViewModel key。
+     */
+    protected void bindUploadViewModel(@NonNull LifecycleOwner owner, @NonNull String typeTag) {
+        if (!(owner instanceof ViewModelStoreOwner)) {
+            throw new IllegalArgumentException(
+                    "bindLifecycle LifecycleOwner must be a ViewModelStoreOwner (Activity/Fragment)");
+        }
+        ViewModelStoreOwner storeOwner = (ViewModelStoreOwner) owner;
+        Application application = (Application) getContext().getApplicationContext();
+        String key = resolveMediaResultKeyPrefix(typeTag + "Upload");
+        uploadViewModel = new ViewModelProvider(
+                storeOwner,
+                new FormMediaUploadViewModel.Factory(application)
+        ).get(key, FormMediaUploadViewModel.class);
+        uploadViewModel.setUploadUrl(uploadUrl);
+
+        RequestUi requestUi = resolveRequestUi(owner);
+        if (requestUi != null) {
+            NetworkRequestUiBinder.bind(owner, uploadViewModel.getNetworkRequestUiHost(), requestUi);
+        }
+
+        uploadViewModel.getUploadStatus().observe(owner, ui -> {
+            if (ui == null) {
+                return;
+            }
+            onUploadStatusChanged(ui.getMobileId(), ui.getStatus(), ui.getMessage());
+        });
+    }
+
+    /**
+     * 从页面 Host 解析 RequestUi（Activity / Fragment 实现）。
+     */
+    @Nullable
+    protected RequestUi resolveRequestUi(@NonNull LifecycleOwner owner) {
+        if (owner instanceof RequestUi) {
+            return (RequestUi) owner;
+        }
+        Context ctx = getContext();
+        while (ctx instanceof ContextWrapper) {
+            if (ctx instanceof RequestUi) {
+                return (RequestUi) ctx;
+            }
+            ctx = ((ContextWrapper) ctx).getBaseContext();
+        }
+        return null;
+    }
+
+    /**
+     * 上传状态回写；子类转给对应 adapter.updateUploadStatus。
+     */
+    protected void onUploadStatusChanged(
+            @Nullable String mobileId,
+            @NonNull UploadStatusEnum status,
+            @NonNull String message) {
+    }
+
+    /**
+     * 统一附件上传入口（走 FormMediaUploadViewModel）。
+     */
+    protected void uploadAttachments(@Nullable List<AttachmentBean> attachmentList) {
+        if (uploadViewModel == null) {
+            throw new IllegalStateException("bindLifecycle must be called before upload");
+        }
+        uploadViewModel.setUploadUrl(uploadUrl);
+        uploadViewModel.uploadAttachments(getContext(), attachmentList);
     }
 
     protected void init() {
@@ -945,6 +1029,19 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
             adapter.setShowLiveBadge(showLiveBadge);
             adapter.setOnPreviewPhotoConfigure(previewConfigureListener);
         }
+    }
+
+    /**
+     * 同页多个 Form 媒体控件 + 页面级 MediaHelper 并存时，为 Activity Result registry
+     * 生成稳定唯一前缀，避免 key 冲突。
+     */
+    @NonNull
+    protected String resolveMediaResultKeyPrefix(@NonNull String typeTag) {
+        int id = getId();
+        if (id != NO_ID) {
+            return typeTag + "_" + id;
+        }
+        return typeTag + "_" + System.identityHashCode(this);
     }
 
 }

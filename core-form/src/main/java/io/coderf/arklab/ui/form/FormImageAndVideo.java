@@ -4,8 +4,6 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.TypedArray;
 import android.net.Uri;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.View;
@@ -14,7 +12,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.google.android.material.textview.MaterialTextView;
 import androidx.constraintlayout.widget.ConstraintSet;
-import androidx.core.content.ContextCompat;
 import androidx.lifecycle.LifecycleOwner;
 
 import org.jetbrains.annotations.NotNull;
@@ -24,31 +21,20 @@ import java.util.Collections;
 import java.util.List;
 
 import io.coderf.arklab.common.adapter.MediaAddAdapter;
-import io.coderf.arklab.common.api.ErrorConsumer;
-import io.coderf.arklab.common.bean.ApiRequestOptions;
 import io.coderf.arklab.common.bean.AttachmentBean;
 import io.coderf.arklab.common.enums.UploadStatusEnum;
 import io.coderf.arklab.common.listener.OnUploadRetryClickListener;
 import io.coderf.arklab.common.utils.common.AttachmentUtil;
-import io.coderf.arklab.core.utils.CollectionUtil;
 import io.coderf.arklab.core.utils.DensityUtil;
-import io.coderf.arklab.common.utils.common.FileUploadUtil;
-import io.coderf.arklab.core.utils.FileUtil;
 import io.coderf.arklab.media.MediaBuilder;
 import io.coderf.arklab.media.MediaHelper;
 import io.coderf.arklab.media.bean.MediaBean;
 import io.coderf.arklab.media.bean.MediaResult;
 import io.coderf.arklab.media.dialog.OpenMediaDialog;
-import io.coderf.arklab.media.enums.MediaPickerTypeEnum;
 import io.coderf.arklab.media.enums.MediaTypeEnum;
 import io.coderf.arklab.media.compress.video.VideoExportPreset;
 import io.coderf.arklab.media.listener.MediaListener;
 import io.coderf.arklab.ui.R;
-import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
-import io.reactivex.rxjava3.core.Observable;
-import io.reactivex.rxjava3.disposables.Disposable;
-import io.reactivex.rxjava3.schedulers.Schedulers;
-import okhttp3.MultipartBody;
 import io.coderf.arklab.common.utils.theme.ThemeAttrs;
 
 /**
@@ -218,56 +204,6 @@ public class FormImageAndVideo extends FormMedia implements MediaAddAdapter.Medi
     public void setMediaType(int mediaType) {
         this.mediaType = mediaType;
     }
-    public void upload(String url, List<AttachmentBean> attachmentList) {
-        if (CollectionUtil.isEmpty(attachmentList)) {
-            return;
-        }
-
-        if (fileApiService == null) {
-            throw new NullPointerException("fileApiService is null");
-        }
-        Disposable disposable = Observable.fromIterable(attachmentList)
-                .flatMap(attachmentBean -> {
-                    // 创建文件部分并处理上传进度
-                    MultipartBody.Part filePart = FileUploadUtil.createTempFilePart(getContext(),
-                            Uri.parse(attachmentBean.getPath()),
-                            (uri, currentPos, totalCount, percent) -> handler.post(() ->
-                                    mediaAddAdapter.updateUploadStatus(attachmentBean.getMobileId(),
-                                            percent == 100 ? UploadStatusEnum.SUCCESS : UploadStatusEnum.UPLOADING,
-                                            percent + "")
-                            ));
-                    // 执行上传请求
-                    return fileApiService.performUpload(url, filePart)
-                            .doOnSubscribe(dis-> handler.post(() ->
-                                    mediaAddAdapter.updateUploadStatus(attachmentBean.getMobileId(),
-                                            UploadStatusEnum.UPLOADING, "开始上传")
-                            ))
-                            .doOnNext(responseBody -> {
-                                attachmentBean.setUploadInfo(responseBody);
-                                handler.post(() ->
-                                        mediaAddAdapter.updateUploadStatus(attachmentBean.getMobileId(),
-                                                UploadStatusEnum.SUCCESS, "上传成功")
-                                );
-                            })
-                            .onErrorResumeNext(throwable -> {
-                                handler.post(() ->
-                                        mediaAddAdapter.updateUploadStatus(attachmentBean.getMobileId(),
-                                                UploadStatusEnum.FAILURE, "点击重试")
-                                );
-                                return Observable.empty();
-                            });
-                })
-                .subscribeOn(Schedulers.io())
-                .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(response -> {
-                    // 处理成功响应
-                }, requestUi == null ? error -> {
-                    // 处理错误
-                } : new ErrorConsumer(requestUi, new ApiRequestOptions.Builder()
-                        .setShowDialog(false)
-                        .setShowToast(true)
-                        .build()));
-    }
 
     public MediaAddAdapter getAdapter() {
         return mediaAddAdapter;
@@ -416,10 +352,12 @@ public class FormImageAndVideo extends FormMedia implements MediaAddAdapter.Medi
 
     @SuppressLint({"NotifyDataSetChanged", "SetTextI18n"})
     public void bindLifecycle(LifecycleOwner lifecycleOwner) {
+        bindUploadViewModel(lifecycleOwner, "FormImageAndVideo");
         mediaHelper = new MediaBuilder(getContext())
                 .bindLifeCycle(lifecycleOwner)
+                .setActivityResultKeyPrefix(resolveMediaResultKeyPrefix("FormImageAndVideo"))
                 .setMediaMaxSelectedCount(maxCount == -1 ? Integer.MAX_VALUE : maxCount)
-                .setChooseType(MediaPickerTypeEnum.PICK)
+                .setChooseType(chooseType)
                 .setImageTargetSizeKb(compressImageSize)
                 .setImageSkipUnderKb(compressImageSize)
                 .setWriteCaptureExifMetadata(writeCaptureExifMetadata)
@@ -446,56 +384,55 @@ public class FormImageAndVideo extends FormMedia implements MediaAddAdapter.Medi
                 if (mediaBean.getMediaType() != MediaTypeEnum.IMAGE_AND_VIDEO) {
                     return;
                 }
-                if (compress) {
+                // 半屏勾选「原图」时不再压缩；未勾选原图由 MediaHelper 压完后走 Compress
+                if (compress && !mediaBean.getSendOriginal()) {
                     mediaHelper.startCompressMedia(mediaBean.getMediaList());
-                } else {
-                    List<AttachmentBean> attachmentList = AttachmentUtil.uriListToAttachmentList(mediaBean.getMediaList());
-
-                    mediaAddAdapter.getList().addAll(attachmentList);
-                    mediaAddAdapter.notifyDataSetChanged();
-                    // 异步识别实况，供九宫格角标与大图预览使用
-                    AttachmentUtil.enrichLiveInfoAsync(getContext(), attachmentList,
-                            () -> mediaAddAdapter.notifyDataSetChanged());
-                    if (requireUriPermission) {
-                        AttachmentUtil.takeUriPermission(getContext(), mediaBean.getMediaList());
-                    }
-                    refreshCountLabel();
-                    if (!autoUpload) {
-                        return;
-                    }
-                    if (handler == null) {
-                        handler = new Handler(Looper.getMainLooper());
-                    }
-                    upload(uploadUrl, attachmentList);
+                    return;
                 }
+                appendMediaAndMaybeUpload(mediaBean.getMediaList());
             } else if (result instanceof MediaResult.Compress) {
                 if (mediaBean.getMediaType() != MediaTypeEnum.IMAGE_AND_VIDEO) {
                     return;
                 }
-                List<AttachmentBean> attachmentList = AttachmentUtil.uriListToAttachmentList(mediaBean.getMediaList());
-
-                mediaAddAdapter.getList().addAll(attachmentList);
-                mediaAddAdapter.notifyDataSetChanged();
-                AttachmentUtil.enrichLiveInfoAsync(getContext(), attachmentList,
-                        () -> mediaAddAdapter.notifyDataSetChanged());
-                if (requireUriPermission) {
-                    AttachmentUtil.takeUriPermission(getContext(), mediaBean.getMediaList());
-                }
-                refreshCountLabel();
-                if (!autoUpload) {
-                    return;
-                }
-                if (handler == null) {
-                    handler = new Handler(Looper.getMainLooper());
-                }
-                upload(uploadUrl, attachmentList);
+                appendMediaAndMaybeUpload(mediaBean.getMediaList());
             }
         });
     }
 
+    /**
+     * Pick（未开压缩）与 Compress 共用：入列表、实况识别、权限、计数、可选自动上传。
+     */
+    @SuppressLint("NotifyDataSetChanged")
+    private void appendMediaAndMaybeUpload(List<Uri> uris) {
+        List<AttachmentBean> attachmentList = AttachmentUtil.uriListToAttachmentList(uris);
+        mediaAddAdapter.getList().addAll(attachmentList);
+        mediaAddAdapter.notifyDataSetChanged();
+        // 异步识别实况，供九宫格角标与大图预览使用
+        AttachmentUtil.enrichLiveInfoAsync(getContext(), attachmentList,
+                () -> mediaAddAdapter.notifyDataSetChanged());
+        if (requireUriPermission) {
+            AttachmentUtil.takeUriPermission(getContext(), uris);
+        }
+        refreshCountLabel();
+        if (!autoUpload) {
+            return;
+        }
+        uploadAttachments(attachmentList);
+    }
+
+    @Override
+    protected void onUploadStatusChanged(
+            @Nullable String mobileId,
+            @NonNull UploadStatusEnum status,
+            @NonNull String message) {
+        if (mediaAddAdapter != null) {
+            mediaAddAdapter.updateUploadStatus(mobileId, status, message);
+        }
+    }
+
     @Override
     public void onRetryClick(@NotNull View v, int pos) {
-        upload(uploadUrl, Collections.singletonList(mediaAddAdapter.getList().get(pos)));
+        uploadAttachments(Collections.singletonList(mediaAddAdapter.getList().get(pos)));
     }
 
 }

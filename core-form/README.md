@@ -4,19 +4,54 @@
 
 | 项 | 值 |
 |----|-----|
-| 当前版本 | **3.9.2** |
-| Maven | `io.coderf.arklab.ui:ui:3.9.2` |
+| 当前版本 | **3.10.0** |
+| Maven | `io.coderf.arklab.ui:ui:3.10.0` |
 | namespace | `io.coderf.arklab.ui` |
 | Gradle 模块 | `:core-form`（原 `:commonui`） |
 
 > **模块重命名**：工程模块由 `commonui` 改为 `core-form`；**包名与 Maven 坐标不变**（`io.coderf.arklab.ui:ui`）。依赖请写 `project(':core-form')` 或上述 Maven 坐标。  
 > 勿与 `io.coderf.arklab.core:ui`（`:core-ui`，Activity 委托层）混淆。
 
-需要与 **core-base ≥2.3.0** 一起使用（`api` 传递；跟随 WebView / 视频 Helper）。升级说明见 [UPGRADE.md](../UPGRADE.md)。
+需要与 **core-base ≥2.4.0**、**core-media ≥4.2.0**、**core-network ≥2.0.8** 一起使用。升级说明见 [UPGRADE.md](../UPGRADE.md)。
 
 ---
 
 ## 版本
+
+### 3.10.0
+
+媒体表单自动上传协程化；选择器类型可 XML / 代码配置。
+
+#### 破坏性
+
+| 项 | 说明 |
+|----|------|
+| `FileApiService.performUpload` | `Observable` → **`suspend`**，返回 `Map` |
+| `FormMedia.setRequestUi` / `setFileApiService` | 上传路径移除；改由 `bindLifecycle` 内 `FormMediaUploadViewModel` + `MediaUploadConfig` |
+| `FormMediaUploadHelper` | **删除**；上传走 `MediaUploadRepository` |
+| Rx 依赖 | 本模块不再直接依赖 RxJava / RxAndroid / retrofit rx adapter |
+
+#### 兼容增补
+
+| 项 | 说明 |
+|----|------|
+| `app:chooseType` | `default` / `pick`（默认）/ `sheet`；对应 `MediaPickerTypeEnum`；也可 `setChooseType`（须在 `bindLifecycle` 前） |
+| `FormMediaUploadViewModel` | 选完即传 / 重试；状态经 LiveData 回写 adapter；无全屏 Loading |
+| `MediaUploadRepository` | 继承 `BaseNetworkRepository`，挂 `MediaUploadConfig.fileApiService` |
+| 压缩与原图 | 半屏勾选「原图」时跳过压缩（依赖 media `sendOriginal`） |
+| Result key | `bindLifecycle` 自动按控件 id 生成 Activity Result 前缀 |
+
+```xml
+<io.coderf.arklab.ui.form.FormImage
+    app:chooseType="sheet"
+    app:autoUpload="true"
+    … />
+```
+
+```java
+formImage.setChooseType(MediaPickerTypeEnum.SHEET);
+formImage.bindLifecycle(this);
+```
 
 ### 3.9.2
 
@@ -142,7 +177,7 @@ Material3 DayNight；日历选中日默认字色为 `onPrimary`。详见仓库 [
 需要表单 / 通用 UI、超出 `core-base` 内置 widget 时：
 
 ```gradle
-implementation 'io.coderf.arklab.ui:ui:3.9.2'
+implementation 'io.coderf.arklab.ui:ui:3.10.0'
 // 或
 implementation project(':core-form')
 ```

@@ -72,10 +72,9 @@ dependencies {
     implementation libs.constraintlayout
     implementation libs.androidx.recyclerview
     implementation libs.github.glide
-    implementation libs.reactivex.rxandroid
-    implementation libs.rxjava3.rxjava
     implementation libs.gson
     implementation libs.kotlinx.coroutines.core
+    implementation libs.kotlinx.coroutines.android
     implementation libs.lifecycle.runtime.ktx
     // 直接依赖实现层，不经 common facade（表单用到 Base*/widget/R + ErrorConsumer）
     api project(':core-base')
@@ -87,11 +86,8 @@ dependencies {
 
     implementation libs.okhttp
     implementation libs.retrofit
-    implementation libs.reactivex.rxandroid
-    implementation libs.rxjava3.rxjava
     implementation libs.retrofit2.converter.scalars
     implementation libs.retrofit2.converter.gson
-    implementation libs.retrofit2.adapter.rxjava3
 }
 
 // Publish: ./gradlew :core-form:publish (env: ALIYUN_USER_NAME / ALIYUN_PASSWORD)
@@ -104,7 +100,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.ui'
                 artifactId = 'ui'
-                version = '3.9.2'
+                version = '3.10.0'
             }
         }
         repositories {
