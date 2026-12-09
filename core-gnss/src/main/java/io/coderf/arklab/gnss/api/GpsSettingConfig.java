@@ -270,8 +270,9 @@ public class GpsSettingConfig {
         this.application = application;
     }
 
-    public void init(Application application) {
+    public GpsSettingConfig init(Application application) {
         this.application = application;
+        return this;   // 原来是 void，改为返回 this
     }
 
     public Application getApplication() {
