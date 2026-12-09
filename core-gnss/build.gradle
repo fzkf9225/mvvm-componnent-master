@@ -81,7 +81,7 @@ dependencies {
     api libs.lifecycle.runtime.ktx
     api libs.kotlinx.coroutines.android
     testImplementation libs.junit
-    testImplementation "org.mockito:mockito-core:5.14.2"
+    testImplementation libs.mockito.core
     implementation libs.gson
 }
 // Publish: ./gradlew :core-gnss:publish（或 IDE 点 publish；会自动依赖 assembleRelease）
@@ -96,7 +96,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.gnss'
                 artifactId = 'core-gnss'
-                version = '4.1.1'
+                version = '4.1.2'
             }
         }
         repositories {
