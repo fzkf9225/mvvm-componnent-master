@@ -72,7 +72,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.core'
                 artifactId = 'db'
-                version = '2.0.4'
+                version = '2.0.5'
             }
         }
         repositories {

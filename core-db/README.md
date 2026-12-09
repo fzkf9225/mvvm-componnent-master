@@ -2,11 +2,32 @@
 
 本地持久化：Room Database / DAO / Entity，以及 Rx / 协程两套 Repository。
 
-当前版本：**2.0.4**  
-Maven：`io.coderf.arklab.core:db:2.0.4`  
+当前版本：**2.0.5**  
+Maven：`io.coderf.arklab.core:db:2.0.5`  
 namespace：`io.coderf.arklab.core.db`  
 配套 KSP：`io.coderf.arklab.room:room-processor:1.2.0`（见 [room-processor/README.md](../room-processor/README.md)）  
 升级说明：[UPGRADE.md](../UPGRADE.md)；Loading 可取消见 [QuickStart.md](../QuickStart.md)
+
+---
+
+## 2.0.5
+
+跟随 **core-base 2.4.0**：仓库 KDoc / Demo 约定改为单次用 Flow 重载、多步优先 `awaitSuccess`。API 签名无破坏；实体若继承 `BaseDaoBean`，请同升 base（`ignoredColumns = mCallbacks`）。
+
+```kotlin
+// 单次
+launchRequest(flow = { repository.insert(person) }) { }
+
+// 多步（依赖结果；Demo：VerifyViewModel.save）
+launchRequest(RequestOptions.cancellable()) {
+    val row = repository.findInfoById(id).awaitSuccess()
+    repository.update(row).awaitSuccess()
+}
+```
+
+```gradle
+implementation 'io.coderf.arklab.core:db:2.0.5'
+```
 
 ---
 
@@ -164,9 +185,12 @@ Loading 可取消（配合 **core-base ≥1.9.0**），与网络 `RequestOptions
 class PersonRepository(dao: PersonDao) :
     RoomDataRepository<Person, PersonDao>(dao)
 
-launchRequest {
-    repository.insert(person, RoomRequestOptions.cancellable())
-        .collect { it.onSuccess { }.onError { } }
+// 单次
+launchRequest(flow = { repository.insert(person) }) { }
+// 多步（依赖结果；Demo：VerifyViewModel.save）
+launchRequest(RequestOptions.cancellable()) {
+    val row = repository.findInfoById(id).awaitSuccess()
+    repository.update(row).awaitSuccess()
 }
 
 // 分页（2.0.4+ 推荐）
@@ -278,7 +302,7 @@ repo.deleteByMobileIds(bean.attachIds)
 - `ksp` → `:room-processor` **1.2.0**（或同源工程 `project(':room-processor')`）
 
 ```gradle
-implementation 'io.coderf.arklab.core:db:2.0.4'
+implementation 'io.coderf.arklab.core:db:2.0.5'
 ksp 'io.coderf.arklab.room:room-processor:1.2.0'
 // 或本仓库
 implementation project(':core-db')

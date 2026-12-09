@@ -17,7 +17,8 @@ import kotlin.time.Duration.Companion.seconds
  * Room 协程仓库基类（对齐 [io.coderf.arklab.core.network.BaseNetworkRepository]）。
  *
  * **不负责 UI**：Loading / Toast / 业务错误由 ViewModel
- * [io.coderf.arklab.common.base.BaseViewModel.launchRequest] + collectSuccess 处理。
+ * [io.coderf.arklab.common.base.BaseViewModel.launchRequest] +
+ * `collectSuccess` / `awaitSuccess` 处理。
  *
  * 本类只接受数据面参数：[timeoutSeconds] / [throwOnEmptyList]。
  * Rx 栈请继续使用 [io.coderf.arklab.common.bean.RoomRequestOptions]。
@@ -27,16 +28,19 @@ import kotlin.time.Duration.Companion.seconds
  *     fun loadAll() = execute { dao.findAllSuspend() }
  *     fun loadRequired() = execute(throwOnEmptyList = true) { dao.findAllSuspend() }
  * }
- * // ViewModel:
+ * // ViewModel（单次）：
+ * launchRequest(flow = { repository.loadAll() }) { list -> ... }
+ * // ViewModel（多步依赖结果）：
  * launchRequest(RequestOptions.cancellable()) {
- *     repository.loadAll().collectSuccess { ... }
+ *     val data = repository.loadAll().awaitSuccess()
+ *     repository.save(data).awaitSuccess()
  * }
  * ```
  *
  * @author fz
- * @version 3.0
+ * @version 3.1
  * @since 1.0
- * @updated 2026/12/3
+ * @updated 2026/12/9
  */
 open class BaseRoomRepository : RoomRepository {
 

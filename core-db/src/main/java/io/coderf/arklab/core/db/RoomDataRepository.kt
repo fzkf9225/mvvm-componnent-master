@@ -8,7 +8,8 @@ import kotlinx.coroutines.flow.Flow
  * 带实体类型的 Room 协程数据仓库：在 [BaseRoomRepository] 上封装常用 CRUD。
  *
  * 与 Rx 栈 [io.coderf.arklab.common.repository.RoomRepositoryImpl] **并行独立**，内部只调 Dao 的
- * Room 原生 `*Suspend`，无 Rx / blocking 桥接。UI 由 ViewModel `launchRequest` + `collectSuccess` 处理。
+ * Room 原生 `*Suspend`，无 Rx / blocking 桥接。UI 由 ViewModel `launchRequest` +
+ * `collectSuccess` / `awaitSuccess` 处理。
  *
  * 默认超时 15s；需要自定义超时 / 空列表策略时用 [execute]：
  * ```
@@ -18,9 +19,12 @@ import kotlinx.coroutines.flow.Flow
  * ```
  * class PersonRepository(dao: PersonDao) : RoomDataRepository<Person, PersonDao>(dao)
  *
- * // ViewModel
+ * // ViewModel（单次）
+ * launchRequest(flow = { repository.insert(person) }) { }
+ * // ViewModel（多步）
  * launchRequest(RequestOptions.cancellable()) {
- *     repository.insert(person).collectSuccess { }
+ *     val row = repository.findInfoById(id).awaitSuccess()
+ *     repository.update(row).awaitSuccess()
  * }
  * ```
  *
@@ -28,9 +32,9 @@ import kotlinx.coroutines.flow.Flow
  * @param DB 继承 [BaseRoomDao] 的 Dao
  *
  * @author fz
- * @version 3.0
+ * @version 3.1
  * @since 1.0
- * @updated 2026/12/3
+ * @updated 2026/12/9
  */
 open class RoomDataRepository<T : Any, DB : BaseRoomDao<T>>(
     private val roomDao: DB

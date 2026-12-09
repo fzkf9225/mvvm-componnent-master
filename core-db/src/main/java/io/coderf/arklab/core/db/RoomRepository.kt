@@ -7,15 +7,15 @@ import kotlinx.coroutines.flow.Flow
  * 新版 Room 协程 Repository 契约：统一 [execute] 入口，返回 [Flow]&lt;[RequestResult]&gt;。
  *
  * 对齐网络层 [io.coderf.arklab.core.network.NetworkRepository]：仓库**无 UI**；
- * Loading / 错误由 ViewModel `launchRequest` + `collectSuccess` 处理。
+ * Loading / 错误由 ViewModel `launchRequest` + `collectSuccess` / `awaitSuccess` 处理。
  * 业务块内使用 Dao 的 Room 原生 suspend。
  *
  * Rx 栈仍使用 [io.coderf.arklab.common.bean.RoomRequestOptions]，与本接口无关。
  *
  * @author fz
- * @version 2.0
+ * @version 2.1
  * @since 1.0
- * @updated 2026/12/3
+ * @updated 2026/12/9
  */
 interface RoomRepository {
     /**

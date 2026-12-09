@@ -13,7 +13,8 @@ import kotlinx.coroutines.flow.map
  * 对齐网络侧 [io.coderf.arklab.core.network.NetworkPagingRepository]：
  * 业务通过 [fetchPage] 提供一页列表；[loadPage] 供 PagingSource 消费。
  *
- * 分页本身无 UI；删除 / 详情等非 Paging 请求请经 ViewModel `launchRequest` 处理。
+ * 分页本身无 UI；删除 / 详情等非 Paging 请求请经 ViewModel `launchRequest`
+ *（`collectSuccess` / `awaitSuccess`）处理。
  *
  * 业务筛选条件通过 [Q] 从 ViewModel 经 PagingSource 快照传入 [fetchPage]，
  * **禁止**在 [fetchPage] 内强转 Fragment/Activity 取参。
