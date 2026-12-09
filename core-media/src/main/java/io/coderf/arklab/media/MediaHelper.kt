@@ -31,6 +31,9 @@ import io.coderf.arklab.media.dialog.OpenMediaDialog
 import io.coderf.arklab.media.dialog.OpenShootDialog
 import io.coderf.arklab.media.dialog.PermissionReminderDialog
 import io.coderf.arklab.media.dialog.TipDialog
+import io.coderf.arklab.media.sheet.AlbumFilter
+import io.coderf.arklab.media.sheet.AlbumSheetDialog
+import io.coderf.arklab.media.sheet.AlbumSheetResult
 import io.coderf.arklab.media.enums.MediaPickerTypeEnum
 import io.coderf.arklab.media.enums.MediaTypeEnum
 import io.coderf.arklab.media.compress.common.CompressScheduler
@@ -443,17 +446,30 @@ class MediaHelper :
                 .builder()
                 .show()
         }
-        if (action != null) {
-            action.run()
-        }
+        action?.run()
     }
 
+    /** 仅拍照：不申请 RECORD_AUDIO */
     private fun ensureCameraPermission(onReady: Runnable): Boolean {
+        val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            ConstantsHelper.PERMISSIONS_CAMERA_PHOTO_R
+        } else {
+            ConstantsHelper.PERMISSIONS_CAMERA_PHOTO
+        }
+        return ensurePermissions(permissions, onReady)
+    }
+
+    /** 录像：相机 + 录音（API 30 以下另含写存储） */
+    private fun ensureVideoCapturePermission(onReady: Runnable): Boolean {
         val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             ConstantsHelper.PERMISSIONS_CAMERA_R
         } else {
             ConstantsHelper.PERMISSIONS_CAMERA
         }
+        return ensurePermissions(permissions, onReady)
+    }
+
+    private fun ensurePermissions(permissions: Array<String>, onReady: Runnable): Boolean {
         if (lacksPermissions(mediaBuilder.getContext(), *permissions)) {
             checkPermission(permissions) {
                 // 二次进入时若仍缺权限则停止，避免拒绝后死循环弹窗
@@ -479,11 +495,22 @@ class MediaHelper :
      * @param images  源图 Uri
      * @param options 非 null 时覆盖 Builder 配置
      */
-    fun startCompressImage(images: List<Uri>?, options: ImageCompressOptions?) {
+    @JvmOverloads
+    fun startCompressImage(
+        images: List<Uri>?,
+        options: ImageCompressOptions?,
+        mergeDisplay: Boolean = false,
+        sendOriginal: Boolean = false,
+    ) {
         if (releasedFlag || images.isNullOrEmpty()) {
             return
         }
-        CompressScheduler(this, handlerLooper()).startImages(images, options)
+        CompressScheduler(this, handlerLooper()).startImages(
+            images,
+            options,
+            mergeDisplay,
+            sendOriginal,
+        )
     }
 
     override
@@ -725,19 +752,31 @@ class MediaHelper :
         if (!ensureLaunchersReady()) {
             return
         }
+        if (mediaBuilder.getChooseType() == MediaPickerTypeEnum.SHEET) {
+            openSheet(MediaTypeEnum.IMAGE)
+            return
+        }
         if (mediaBuilder.getChooseType() == MediaPickerTypeEnum.PICK) {
-            if (mediaBuilder.getImageMaxSelectedCount() == 1) {
-                mediaLifecycleObserver.pickImageSelectorLauncher.launch(
-                    PickVisualMediaRequest.Builder()
-                        .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        .build()
+            if (isMoreThanMaxImage()) {
+                return
+            }
+            val remaining = remainingPickSlots(MediaTypeEnum.IMAGE)
+            if (remaining <= 0) {
+                return
+            }
+            val request = PickVisualMediaRequest.Builder()
+                .setMediaType(
+                    resolvePickVisualMediaType(
+                        customImageType,
+                        mediaBuilder.getImageType(),
+                        ActivityResultContracts.PickVisualMedia.ImageOnly,
+                    ),
                 )
+                .build()
+            if (remaining == 1) {
+                mediaLifecycleObserver.pickImageSelectorLauncher.launch(request)
             } else {
-                mediaLifecycleObserver.pickMuLtiImageSelectorLauncher.launch(
-                    PickVisualMediaRequest.Builder()
-                        .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        .build()
-                )
+                mediaLifecycleObserver.pickMuLtiImageSelectorLauncher.launch(request)
             }
         } else {
             if (!hasImageReadAccess()) {
@@ -775,19 +814,31 @@ class MediaHelper :
         if (!ensureLaunchersReady()) {
             return
         }
+        if (mediaBuilder.getChooseType() == MediaPickerTypeEnum.SHEET) {
+            openSheet(MediaTypeEnum.IMAGE_AND_VIDEO)
+            return
+        }
         if (mediaBuilder.getChooseType() == MediaPickerTypeEnum.PICK) {
-            if (mediaBuilder.getMediaMaxSelectedCount() == 1) {
-                mediaLifecycleObserver.pickMediaSelectorLauncher.launch(
-                    PickVisualMediaRequest.Builder()
-                        .setMediaType(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                        .build()
+            if (isMoreThanMaxMedia()) {
+                return
+            }
+            val remaining = remainingPickSlots(MediaTypeEnum.IMAGE_AND_VIDEO)
+            if (remaining <= 0) {
+                return
+            }
+            val request = PickVisualMediaRequest.Builder()
+                .setMediaType(
+                    resolvePickVisualMediaType(
+                        customMediaType,
+                        mediaBuilder.getMediaType(),
+                        ActivityResultContracts.PickVisualMedia.ImageAndVideo,
+                    ),
                 )
+                .build()
+            if (remaining == 1) {
+                mediaLifecycleObserver.pickMediaSelectorLauncher.launch(request)
             } else {
-                mediaLifecycleObserver.pickMuLtiMediaSelectorLauncher.launch(
-                    PickVisualMediaRequest.Builder()
-                        .setMediaType(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                        .build()
-                )
+                mediaLifecycleObserver.pickMuLtiMediaSelectorLauncher.launch(request)
             }
         } else {
             // 图片或视频任一侧缺少读权限都要申请（原先用「与」会漏掉只缺一侧的场景）
@@ -828,12 +879,12 @@ class MediaHelper :
         if (!ensureLaunchersReady()) {
             return
         }
-        if (!ensureCameraPermission(Runnable { camera() })) {
+        if (!ensureCameraPermission { camera() }) {
             return
         }
-        ensureCaptureExifLocationPermission(Runnable {
+        ensureCaptureExifLocationPermission {
             mediaLifecycleObserver.cameraLauncher.launch(MediaTypeEnum.IMAGE)
-        })
+        }
     }
 
     /**
@@ -843,12 +894,12 @@ class MediaHelper :
         if (!ensureLaunchersReady()) {
             return
         }
-        if (!ensureCameraPermission(Runnable { mediaCamera() })) {
+        if (!ensureCameraPermission { mediaCamera() }) {
             return
         }
-        ensureCaptureExifLocationPermission(Runnable {
+        ensureCaptureExifLocationPermission {
             mediaLifecycleObserver.cameraLauncher.launch(MediaTypeEnum.IMAGE_AND_VIDEO)
-        })
+        }
     }
 
     /**
@@ -863,22 +914,48 @@ class MediaHelper :
      *
      * @param videos  源视频 Uri
      * @param options 非 null 时覆盖 Builder 配置
+     * @param mergeDisplay 半屏「合并展示」标记，写入压缩结果
+     * @param sendOriginal 是否原图（压缩路径一般为 false）
      */
-    fun startCompressVideo(videos: List<Uri>?, options: VideoCompressOptions?) {
+    @JvmOverloads
+    fun startCompressVideo(
+        videos: List<Uri>?,
+        options: VideoCompressOptions?,
+        mergeDisplay: Boolean = false,
+        sendOriginal: Boolean = false,
+    ) {
         if (releasedFlag || videos.isNullOrEmpty()) {
             return
         }
-        CompressScheduler(this, handlerLooper()).startVideos(videos, options)
+        CompressScheduler(this, handlerLooper()).startVideos(
+            videos,
+            options,
+            mergeDisplay,
+            sendOriginal,
+        )
     }
 
     /**
      * 开始压缩（按 MIME 分流图片/视频，串行）。
+     *
+     * @param mediaList 混合媒体 Uri
+     * @param mergeDisplay 半屏「合并展示」标记，写入压缩结果
+     * @param sendOriginal 是否原图（压缩路径一般为 false）
      */
-    fun startCompressMedia(mediaList: List<Uri>?) {
+    @JvmOverloads
+    fun startCompressMedia(
+        mediaList: List<Uri>?,
+        mergeDisplay: Boolean = false,
+        sendOriginal: Boolean = false,
+    ) {
         if (releasedFlag || mediaList.isNullOrEmpty()) {
             return
         }
-        CompressScheduler(this, handlerLooper()).startMixed(mediaList)
+        CompressScheduler(this, handlerLooper()).startMixed(
+            mediaList,
+            mergeDisplay,
+            sendOriginal,
+        )
     }
 
     override fun shootClick(mediaType: Int) {
@@ -899,7 +976,7 @@ class MediaHelper :
         if (!ensureLaunchersReady()) {
             return
         }
-        if (!ensureCameraPermission(this::shoot)) {
+        if (!ensureVideoCapturePermission(this::shoot)) {
             return
         }
         mediaLifecycleObserver.shootLauncher.launch(MediaTypeEnum.VIDEO)
@@ -912,7 +989,7 @@ class MediaHelper :
         if (!ensureLaunchersReady()) {
             return
         }
-        if (!ensureCameraPermission(this::mediaShoot)) {
+        if (!ensureVideoCapturePermission(this::mediaShoot)) {
             return
         }
         mediaLifecycleObserver.shootLauncher.launch(MediaTypeEnum.IMAGE_AND_VIDEO)
@@ -929,19 +1006,31 @@ class MediaHelper :
         if (!ensureLaunchersReady()) {
             return
         }
+        if (mediaBuilder.getChooseType() == MediaPickerTypeEnum.SHEET) {
+            openSheet(MediaTypeEnum.VIDEO)
+            return
+        }
         if (mediaBuilder.getChooseType() == MediaPickerTypeEnum.PICK) {
-            if (mediaBuilder.getVideoMaxSelectedCount() == 1) {
-                mediaLifecycleObserver.pickVideoSelectorLauncher.launch(
-                    PickVisualMediaRequest.Builder()
-                        .setMediaType(ActivityResultContracts.PickVisualMedia.VideoOnly)
-                        .build()
+            if (isMoreThanMaxVideo()) {
+                return
+            }
+            val remaining = remainingPickSlots(MediaTypeEnum.VIDEO)
+            if (remaining <= 0) {
+                return
+            }
+            val request = PickVisualMediaRequest.Builder()
+                .setMediaType(
+                    resolvePickVisualMediaType(
+                        customVideoType,
+                        mediaBuilder.getVideoType(),
+                        ActivityResultContracts.PickVisualMedia.VideoOnly,
+                    ),
                 )
+                .build()
+            if (remaining == 1) {
+                mediaLifecycleObserver.pickVideoSelectorLauncher.launch(request)
             } else {
-                mediaLifecycleObserver.pickMuLtiVideoSelectorLauncher.launch(
-                    PickVisualMediaRequest.Builder()
-                        .setMediaType(ActivityResultContracts.PickVisualMedia.VideoOnly)
-                        .build()
-                )
+                mediaLifecycleObserver.pickMuLtiVideoSelectorLauncher.launch(request)
             }
         } else {
             if (!hasVideoReadAccess()) {
@@ -969,6 +1058,147 @@ class MediaHelper :
     }
 
     /**
+     * 打开半屏相册，只选图片。不改 [MediaBuilder] 的选择器类型。
+     */
+    fun openSheetImage() {
+        openSheet(MediaTypeEnum.IMAGE)
+    }
+
+    /**
+     * 打开半屏相册，只选视频。不改 [MediaBuilder] 的选择器类型。
+     */
+    fun openSheetVideo() {
+        openSheet(MediaTypeEnum.VIDEO)
+    }
+
+    /**
+     * 打开半屏相册，图片和视频混选。不改 [MediaBuilder] 的选择器类型。
+     */
+    fun openSheetMedia() {
+        openSheet(MediaTypeEnum.IMAGE_AND_VIDEO)
+    }
+
+    /**
+     * 读权限通过后再打开半屏。关闭不回调，发送走 [MediaResult.Pick]，并带上原图、合并展示标记。
+     *
+     * API 34+「选择部分照片」只给 [android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED]，
+     * 也算可用：直接打开半屏（网格里只有用户已授权的那些）。
+     * 切勿在回调里再要求「完整读权限」后递归 [openSheet]，否则会反复弹出系统选图授权页。
+     */
+    private fun openSheet(type: MediaTypeEnum) {
+        if (!ensureLaunchersReady()) {
+            return
+        }
+        when (type) {
+            MediaTypeEnum.VIDEO -> {
+                if (!hasVideoReadAccess()) {
+                    checkPermission(resolveVideoReadPermissions()) {
+                        if (hasVideoReadAccess()) {
+                            showAlbumSheet(MediaTypeEnum.VIDEO)
+                        }
+                    }
+                    return
+                }
+            }
+
+            MediaTypeEnum.IMAGE_AND_VIDEO -> {
+                if (!hasImageReadAccess() && !hasVideoReadAccess()) {
+                    checkPermission(resolveMediaReadPermissions()) {
+                        if (hasImageReadAccess() || hasVideoReadAccess()) {
+                            showAlbumSheet(MediaTypeEnum.IMAGE_AND_VIDEO)
+                        }
+                    }
+                    return
+                }
+            }
+
+            else -> {
+                if (!hasImageReadAccess()) {
+                    checkPermission(resolveImageReadPermissions()) {
+                        if (hasImageReadAccess()) {
+                            showAlbumSheet(MediaTypeEnum.IMAGE)
+                        }
+                    }
+                    return
+                }
+            }
+        }
+        showAlbumSheet(type)
+    }
+
+    private fun showAlbumSheet(type: MediaTypeEnum) {
+        val host = mediaBuilder.getContext()
+        if (host is android.app.Activity && (host.isFinishing || host.isDestroyed)) {
+            return
+        }
+        val filter = when (type) {
+            MediaTypeEnum.VIDEO -> AlbumFilter.VIDEO
+            MediaTypeEnum.IMAGE_AND_VIDEO -> AlbumFilter.BOTH
+            else -> AlbumFilter.IMAGE
+        }
+        val maxCount = when (type) {
+            MediaTypeEnum.VIDEO -> mediaBuilder.getVideoMaxSelectedCount()
+            MediaTypeEnum.IMAGE_AND_VIDEO -> mediaBuilder.getMediaMaxSelectedCount()
+            else -> mediaBuilder.getImageMaxSelectedCount()
+        }.coerceAtLeast(1)
+        AlbumSheetDialog(host, filter, maxCount, mediaBuilder.getAlbumSheetConfig()) { result ->
+            deliverAlbumSheetResult(type, result)
+        }.show()
+    }
+
+    /**
+     * 半屏发送：勾选原图直接 [postPickResult]；未勾选则走项目压缩（带 Loading），完成后 [postCompressResult]。
+     */
+    private fun deliverAlbumSheetResult(
+        type: MediaTypeEnum,
+        result: AlbumSheetResult,
+    ) {
+        if (result.uris.isEmpty()) {
+            postPickResult(
+                MediaBean(
+                    result.uris,
+                    type,
+                    result.original,
+                    result.mergeDisplay,
+                ),
+            )
+            return
+        }
+        if (result.original) {
+            postPickResult(
+                MediaBean(
+                    result.uris,
+                    type,
+                    true,
+                    result.mergeDisplay,
+                ),
+            )
+            return
+        }
+        when (type) {
+            MediaTypeEnum.VIDEO -> startCompressVideo(
+                result.uris,
+                null,
+                result.mergeDisplay,
+                false,
+            )
+
+            MediaTypeEnum.IMAGE_AND_VIDEO -> startCompressMedia(
+                result.uris,
+                result.mergeDisplay,
+                false,
+            )
+
+            else -> startCompressImage(
+                result.uris,
+                null,
+                result.mergeDisplay,
+                false,
+            )
+        }
+    }
+
+    /**
      * 解析选择器 MIME：自定义优先，其次 Builder，最后默认值。
      */
     private fun resolveMimeTypes(
@@ -983,8 +1213,59 @@ class MediaHelper :
         }
     }
 
-    override
-    fun mediaClick(mediaType: Int) {
+    /**
+     * 本次 Photo Picker 还可选几张（上限 − 已选）。
+     * 未设置 SelectedListener 时按 Builder 绝对上限；多选合约会再 coerce 到平台 max。
+     */
+    internal fun remainingPickSlots(type: MediaTypeEnum): Int {
+        val (max, selected) = when (type) {
+            MediaTypeEnum.VIDEO -> mediaBuilder.getVideoMaxSelectedCount() to
+                (mediaBuilder.getVideoSelectedListener()?.onSelectedCount() ?: 0)
+            MediaTypeEnum.IMAGE_AND_VIDEO -> mediaBuilder.getMediaMaxSelectedCount() to
+                (mediaBuilder.getImageAndVideoSelectedListener()?.onSelectedCount() ?: 0)
+            else -> mediaBuilder.getImageMaxSelectedCount() to
+                (mediaBuilder.getImageSelectedListener()?.onSelectedCount() ?: 0)
+        }
+        return (max - selected).coerceAtLeast(0)
+    }
+
+    /**
+     * 将 custom / Builder MIME 映射为 Photo Picker 的 VisualMediaType。
+     * 单条具体 MIME 用 SingleMimeType；image 星 / video 星 用 ImageOnly / VideoOnly；
+     * 多条同大类收成 Only；否则用 fallback。
+     */
+    private fun resolvePickVisualMediaType(
+        custom: Array<String>?,
+        fromBuilder: Array<String>?,
+        fallback: ActivityResultContracts.PickVisualMedia.VisualMediaType,
+    ): ActivityResultContracts.PickVisualMedia.VisualMediaType {
+        val types = when {
+            !custom.isNullOrEmpty() -> custom
+            !fromBuilder.isNullOrEmpty() -> fromBuilder
+            else -> return fallback
+        }.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        if (types.isEmpty()) {
+            return fallback
+        }
+        if (types.size == 1) {
+            val mime = types[0]
+            return when {
+                mime == "image/*" -> ActivityResultContracts.PickVisualMedia.ImageOnly
+                mime == "video/*" -> ActivityResultContracts.PickVisualMedia.VideoOnly
+                mime == "*/*" -> fallback
+                else -> ActivityResultContracts.PickVisualMedia.SingleMimeType(mime)
+            }
+        }
+        val allImage = types.all { it.startsWith("image/") }
+        val allVideo = types.all { it.startsWith("video/") }
+        return when {
+            allImage -> ActivityResultContracts.PickVisualMedia.ImageOnly
+            allVideo -> ActivityResultContracts.PickVisualMedia.VideoOnly
+            else -> fallback
+        }
+    }
+
+    override fun mediaClick(mediaType: Int) {
         if (isMoreThanMaxMedia()) {
             return
         }
@@ -997,8 +1278,7 @@ class MediaHelper :
         }
     }
 
-    override
-    fun imageClick(mediaType: Int) {
+    override fun imageClick(mediaType: Int) {
         if (isMoreThanMaxImage()) {
             return
         }

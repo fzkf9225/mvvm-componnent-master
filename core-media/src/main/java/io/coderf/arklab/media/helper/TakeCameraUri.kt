@@ -1,5 +1,7 @@
 package io.coderf.arklab.media.helper
 
+import android.app.Activity
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -23,19 +25,23 @@ import java.io.File
  * @version 1.0
  * @since 1.0
  * @created 2023/4/25 17:23
- * @updated 2026/12/1
+ * @updated 2026/12/7 取消时清理预创建输出，避免空 MediaStore 行 / 空文件
  */
 class TakeCameraUri(
     private val mediaBuilder: MediaBuilder,
 ) : ActivityResultContract<MediaTypeEnum, Uri>() {
 
     private var uri: Uri? = null
+    private var outputFile: File? = null
+    private var appContext: Context? = null
     private var mediaTypeEnum: MediaTypeEnum? = null
 
     fun getMediaType(): MediaTypeEnum? = mediaTypeEnum
 
     override fun createIntent(context: Context, input: MediaTypeEnum): Intent {
         mediaTypeEnum = input
+        appContext = context.applicationContext
+        outputFile = null
         val mimeType = mediaBuilder.getCaptureImageMimeType()
         val fileName = mediaBuilder.buildCaptureImageFileName()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -65,6 +71,7 @@ class TakeCameraUri(
                 if (parent != null && !parent.exists()) {
                     parent.mkdirs()
                 }
+                outputFile = file
                 uri = mediaBuilder.fileProviderUri(file)
             }
         } else {
@@ -73,6 +80,7 @@ class TakeCameraUri(
             if (parent != null && !parent.exists()) {
                 parent.mkdirs()
             }
+            outputFile = file
             uri = mediaBuilder.fileProviderUri(file)
         }
         val outputUri = uri
@@ -86,6 +94,34 @@ class TakeCameraUri(
     override fun parseResult(resultCode: Int, intent: Intent?): Uri {
         LogUtil.logger(MediaHelper.TAG, "拍照回调resultCode：$resultCode")
         val outputUri = uri
+        if (resultCode != Activity.RESULT_OK) {
+            cleanupCancelledOutput(outputUri)
+            uri = null
+            outputFile = null
+            return Uri.EMPTY
+        }
         return outputUri ?: Uri.EMPTY
+    }
+
+    private fun cleanupCancelledOutput(outputUri: Uri?) {
+        if (outputUri == null || outputUri == Uri.EMPTY) {
+            return
+        }
+        val ctx = appContext
+        try {
+            val file = outputFile
+            if (file != null) {
+                if (file.exists() && !file.delete()) {
+                    LogUtil.logger(MediaHelper.TAG, "取消拍照：临时文件删除失败 ${file.absolutePath}")
+                }
+                return
+            }
+            if (ctx != null && ContentResolver.SCHEME_CONTENT == outputUri.scheme) {
+                val deleted = ctx.contentResolver.delete(outputUri, null, null)
+                LogUtil.logger(MediaHelper.TAG, "取消拍照：清理 MediaStore 行 deleted=$deleted uri=$outputUri")
+            }
+        } catch (e: Exception) {
+            LogUtil.logger(MediaHelper.TAG, "取消拍照清理失败：${e.message}")
+        }
     }
 }

@@ -19,6 +19,7 @@ import java.io.File
 import io.coderf.arklab.media.R
 
 import io.coderf.arklab.media.enums.MediaPickerTypeEnum
+import io.coderf.arklab.media.sheet.AlbumSheetConfig
 import io.coderf.arklab.media.utils.MediaUtil
 import io.coderf.arklab.media.compress.image.ImageCompressOptions
 import io.coderf.arklab.media.compress.image.ImageOutputFormat
@@ -180,7 +181,7 @@ class MediaBuilder {
     private var videoType: Array<String>? = null
 
     /**
-     * 是否将拍摄的图片和视频保存到公共目录，默认false
+     * 是否将拍摄的图片和视频保存到公共目录，默认 true（与历史宿主行为一致）。
      */
     private var savePublicPath: Boolean = true
 
@@ -272,9 +273,12 @@ class MediaBuilder {
     private var hasPermissionNegativeTextColor: Boolean = false
 
     /**
-     * 选择器类型，默认为DEFAULT，枚举MediaPickerTypeEnum
+     * 选择器类型，默认 [MediaPickerTypeEnum.PICK]（与 Hilt MediaModule / Form 一致）。
      */
-    private var chooseType: MediaPickerTypeEnum = MediaPickerTypeEnum.DEFAULT
+    private var chooseType: MediaPickerTypeEnum = MediaPickerTypeEnum.PICK
+
+    /** 半屏相册的列数、原图、合并、发送按钮等展示配置 */
+    private var albumSheetConfig: AlbumSheetConfig = AlbumSheetConfig()
 
     /**
      * 系统相机拍照完成后是否写入姿态/GPS 等到 EXIF（失败则跳过，不影响回调）
@@ -811,14 +815,23 @@ class MediaBuilder {
     }
 
     /**
-     * 选择类型，枚举MediaPickerTypeEnum
-     * @param chooseType 默认为0，PICK_TYPE-1 DEFAULT_TYPE-0(默认的选择传统选择器)
-     * @return this
+     * 选择类型，枚举 [MediaPickerTypeEnum]。
+     * 默认 [MediaPickerTypeEnum.PICK]（Photo Picker）；[MediaPickerTypeEnum.DEFAULT] 为 OPEN_DOCUMENT。
      */
     fun setChooseType(chooseType: MediaPickerTypeEnum): MediaBuilder {
         this.chooseType = chooseType
         return this
     }
+
+    /**
+     * 半屏相册展示配置。只影响 [MediaPickerTypeEnum.SHEET] 和 openSheet*，不改变默认选图方式。
+     */
+    fun setAlbumSheetConfig(config: AlbumSheetConfig?): MediaBuilder {
+        this.albumSheetConfig = config ?: AlbumSheetConfig()
+        return this
+    }
+
+    fun getAlbumSheetConfig(): AlbumSheetConfig = albumSheetConfig
 
     /**
      * 设置水印文字
@@ -1037,7 +1050,7 @@ class MediaBuilder {
     /**
      * 相册最大选择数量
      *
-     * @param imageMaxSelectedCount 最大选择的图片数量，最多9张
+     * @param imageMaxSelectedCount 最大选择的图片数量。PICK 模式下每次打开按「上限 − 已选」限制系统可选数
      * @return this
      */
     fun setImageMaxSelectedCount(imageMaxSelectedCount: Int): MediaBuilder {

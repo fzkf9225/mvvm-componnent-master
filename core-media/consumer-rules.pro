@@ -1,4 +1,4 @@
-# 保留 Media 框架核心类
+# 保留 Media 框架核心类（含半屏选图 sheet / model / data / adapter 对外 API）
 -keep class io.coderf.arklab.media.** { *; }
 -dontwarn io.coderf.arklab.media.**
 
@@ -13,10 +13,6 @@
 -keep class io.coderf.arklab.media.MediaBuilder { *; }
 -keep class io.coderf.arklab.media.MediaHelper { *; }
 -keep class io.coderf.arklab.media.utils.** { *; }
-
-# Gateway / Hilt 绑定（解耦后对外实现）
--keep class io.coderf.arklab.media.gateway.** { *; }
--dontwarn io.coderf.arklab.media.gateway.**
 
 # 保留回调接口
 -keep class io.coderf.arklab.media.callback.** { *; }

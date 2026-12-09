@@ -9,11 +9,24 @@ import android.Manifest
  * @version 1.0
  * @since 1.0
  * @created 2024/10/25 13:53
- * @updated 2026/12/1
+ * @updated 2026/12/7 拍照与录像权限拆分（拍照不再申请 RECORD_AUDIO）
  */
 object ConstantsHelper {
 
-    /** API < 30：相机 + 录音 + 写存储 */
+    /** API < 30：仅拍照（相机 + 写存储，不含录音） */
+    @JvmField
+    val PERMISSIONS_CAMERA_PHOTO = arrayOf(
+        Manifest.permission.CAMERA,
+        Manifest.permission.WRITE_EXTERNAL_STORAGE,
+    )
+
+    /** API 30+：仅拍照 */
+    @JvmField
+    val PERMISSIONS_CAMERA_PHOTO_R = arrayOf(
+        Manifest.permission.CAMERA,
+    )
+
+    /** API < 30：录像（相机 + 录音 + 写存储） */
     @JvmField
     val PERMISSIONS_CAMERA = arrayOf(
         Manifest.permission.CAMERA,
@@ -21,7 +34,7 @@ object ConstantsHelper {
         Manifest.permission.WRITE_EXTERNAL_STORAGE,
     )
 
-    /** API 30+：相机 + 录音（Scoped Storage 下不再申请 WRITE） */
+    /** API 30+：录像（相机 + 录音） */
     @JvmField
     val PERMISSIONS_CAMERA_R = arrayOf(
         Manifest.permission.CAMERA,
@@ -50,12 +63,6 @@ object ConstantsHelper {
     @JvmField
     val PERMISSIONS_AUDIT_READ_TIRAMISU = arrayOf(
         Manifest.permission.READ_MEDIA_AUDIO,
-    )
-
-    /** API 34：用户已选媒体（部分授权） */
-    @JvmField
-    val PERMISSIONS_IMAGE_VIDEO_TEMP = arrayOf(
-        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
     )
 
     /** API 34+：读图片（含部分授权） */

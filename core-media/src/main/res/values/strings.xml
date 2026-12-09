@@ -65,4 +65,20 @@
     <string name="media_crop_load_failed">Failed to load image</string>
     <string name="media_crop_failed">Crop failed</string>
     <string name="media_crop_save_failed">Failed to save cropped image</string>
+
+    <!-- Half-screen album -->
+    <string name="media_sheet_recent">Recents</string>
+    <string name="media_sheet_all_video">All videos</string>
+    <string name="media_sheet_close">Close</string>
+    <string name="media_sheet_albums">Albums</string>
+    <string name="media_sheet_live">Live</string>
+    <string name="media_sheet_expand">Full screen</string>
+    <string name="media_sheet_collapse">Half screen</string>
+    <string name="media_sheet_original">Original</string>
+    <string name="media_sheet_send">Done</string>
+    <string name="media_sheet_send_count">Done (%1$d)</string>
+    <string name="media_sheet_merge">Merge display</string>
+    <string name="media_sheet_empty">Nothing here</string>
+    <string name="media_sheet_video">Video</string>
+    <string name="media_sheet_max_selected">You can select up to %1$d items</string>
 </resources>

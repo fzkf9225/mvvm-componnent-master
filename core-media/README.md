@@ -4,8 +4,8 @@
 
 | 项 | 值                                    |
 |----|--------------------------------------|
-| 当前版本 | **4.1.0**                            |
-| Maven | `io.coderf.arklab.media:media:4.1.0` |
+| 当前版本 | **4.2.0**                            |
+| Maven | `io.coderf.arklab.media:media:4.2.0` |
 | namespace | `io.coderf.arklab.media`             |
 | Gradle 模块 | `:core-media`（原 `:commonmedia`）      |
 
@@ -16,14 +16,27 @@
 ## 职责
 
 - 选图、拍摄、文件/音频选择、压缩、水印、独立裁剪页
+- 三种选择器：`PICK`（系统 Photo Picker，默认）/ `DEFAULT`（OPEN_DOCUMENT）/ `SHEET`（自研半屏相册）
 - 提供 Hilt 作用域下的 `MediaHelper`（`MediaModule`）
 - **不**依赖 case 层 `userapi` / `:base`；Gateway 适配写在宿主 app
 
 ---
 
+## 接入路径（怎么选）
+
+| 场景 | 用法 |
+|------|------|
+| 业务 module（如 `:user`） | 只注入 `:base` 的 `MediaGateway`；由 app 的 `MediaHelperGateway` 适配 |
+| 框架 UI（`core-form` Form* / WebView 选文件） | 可直连 `MediaHelper` / `MediaBuilder`（Form 已自动设 Result key 前缀；可用 `app:chooseType`） |
+| Demo / 组装层 | 可直连 `MediaHelper` 验证全能力 |
+| 自定义相机预览控件 | 用 `core-base` 的 `CameraHelper` / `CameraView`，**不是** `MediaHelper.camera()`（后者调系统相机） |
+| 大图预览 | `core-base` 的 `PreviewPhotoDialog`；Gateway.`previewImages` 已适配到该 Dialog |
+
+---
+
 ## 依赖
 
-- 工程内：`api project(':core-log')`、`implementation project(':core-utils')`
+- 工程内：`api project(':core-log')`、`implementation project(':core-utils')`、`implementation project(':core-base')`（半屏 Adapter 走 `BaseVb*`，需 ViewBinding）
 - Media3 Transformer / Effect / Common **1.11.1**（视频压缩）
 - 对外：`appcompat` / `material` / `activity` / `lifecycle` / Hilt / ExifInterface 等（见 `build.gradle`）
 
@@ -35,10 +48,10 @@
 
 ```gradle
 // app
-implementation 'io.coderf.arklab.media:media:4.0.0'
+implementation 'io.coderf.arklab.media:media:4.2.0'
 ```
 
-Demo 参考：`app/.../media/MediaHelperGateway`、`MediaGatewayModule`、`MediaCompressActivity`。
+Demo 参考：`app/.../media/MediaHelperGateway`、`MediaGatewayModule`、`MediaActivity`。
 
 ---
 
@@ -56,7 +69,9 @@ MediaHelper mediaHelper;
 mediaHelper.getMediaBuilder()
     .setImageMaxSelectedCount(5)
     .setVideoMaxSelectedCount(2)
+    // 默认已是 PICK，可省略；MIME 过滤用 DEFAULT；半屏相册用 SHEET
     .setChooseType(MediaPickerTypeEnum.PICK)
+    .setAlbumSheetConfig(new AlbumSheetConfig()) // 仅 SHEET / openSheet* 生效
     .setWriteCaptureExifMetadata(true)
     .setImageTargetSizeKb(200)
     .setImageSkipUnderKb(200)
@@ -70,14 +85,24 @@ mediaHelper.getMediaBuilder()
 ```java
 MediaHelper mediaHelper = new MediaBuilder(this)
     .bindLifeCycle(this)
-    .setChooseType(MediaPickerTypeEnum.PICK)
+    // 默认 PICK；同页多个 Helper 时请设互不相同的 activityResultKeyPrefix
     .setImageCompressOptions(new ImageCompressOptions(1920, 200, 200, ImageOutputFormat.WEBP, 80))
     .setVideoCompressOptions(new VideoCompressOptions(VideoExportPreset.MEDIUM, null, null, true, 0, 120_000L))
     .setFileProviderAuthority(null)
     .builder();
 ```
 
-### 3. 压缩入口
+### 3. 选择器类型
+
+| `MediaPickerTypeEnum` | 行为 |
+|-----------------------|------|
+| `PICK`（默认） | 系统 Photo Picker；按「上限 − 已选」限制本次可选数 |
+| `DEFAULT` | OPEN_DOCUMENT 等传统文档选择 |
+| `SHEET` | 自研半屏相册（`AlbumSheetDialog`）；可用 `setAlbumSheetConfig` / `openSheetImage|Video|Media` |
+
+`MediaPickerTypeEnum.fromValue(int)` 与 FormUI `app:chooseType` 枚举值对齐。
+
+### 4. 压缩入口
 
 ```java
 mediaHelper.startCompressImage(uriList);
@@ -85,19 +110,28 @@ mediaHelper.startCompressImage(uriList, imageOptions); // 覆盖 Builder
 mediaHelper.startCompressVideo(uriList);
 mediaHelper.startCompressVideo(uriList, videoOptions);
 mediaHelper.startCompressMedia(uriList); // 按 MIME 分流，串行
+// 半屏结果可带 mergeDisplay / sendOriginal（勾选原图时 Form 侧跳过压缩）
 ```
 
 默认：**图片 WebP**、目标约 200KB；**视频 MEDIUM**（长边约 1280、约 2.5Mbps），优先 H.265，失败自动回退 H.264。
 
-### 4. Gateway（业务侧）
+### 5. Gateway（业务侧）
 
 业务只调 `:base` 的 `MediaGateway` + `GatewayImageCompressOptions` / `GatewayVideoCompressOptions`。  
-app 的 `MediaHelperGateway` 负责映射到 media 内部 Options。
+app 的 `MediaHelperGateway` 负责映射到 media 内部 Options；`previewImages` 接到 `PreviewPhotoDialog`。  
+注入须带限定符：`@ActivityMediaGateway`（Activity）/ `@FragmentMediaGateway`（Fragment，跟 Fragment Lifecycle + `@FragmentMediaHelper`）。
 
 ```kotlin
+@Inject @ActivityMediaGateway lateinit var mediaGateway: MediaGateway
+// Fragment: @FragmentMediaGateway
+
+mediaGateway.pickImages(9) { uris -> /* … */ }
+mediaGateway.pickVideos(2) { uris -> /* … */ }
 mediaGateway.compressImages(uris) { out -> /* 上传 */ }
 mediaGateway.compressImages(uris, GatewayImageCompressOptions.JpegUpload) { out -> }
 mediaGateway.compressVideos(uris, GatewayVideoCompressOptions.LowFast) { out -> }
+mediaGateway.compressMedia(mixedUris) { out -> /* 按 MIME 分流 */ }
+mediaGateway.previewImages(uris, startIndex = 0)
 ```
 
 ---
@@ -114,6 +148,7 @@ mediaGateway.compressVideos(uris, GatewayVideoCompressOptions.LowFast) { out -> 
 | `setVideoPreset` | `LOW` / `MEDIUM` / `HIGH` |
 | `setVideoSkipCompressUnderKb` | 视频跳过阈值；0=不跳过 |
 | `setVideoCompressTimeoutMs` | 超时毫秒；0=不超时（Builder 默认 120s） |
+| `setAlbumSheetConfig` | 半屏列数 / 原图 / 合并展示 / 发送按钮等（**4.2.0**） |
 
 **已删除（破坏性）：** `setImageQualityCompress`、`setImageCompressMaxSize`、`setVideoQuality` / `VideoQualityEnum`、自研 `ImgCompressor` / `VideoController` / mp4parser。
 
@@ -122,6 +157,22 @@ mediaGateway.compressVideos(uris, GatewayVideoCompressOptions.LowFast) { out -> 
 ---
 
 ## 版本变更
+
+### 4.2.0 — 2026-12-09
+
+- 自研半屏相册：`MediaPickerTypeEnum.SHEET`、`AlbumSheetDialog` / `AlbumSheetConfig`、`openSheet*`
+- `setAlbumSheetConfig`；压缩结果可携带 `mergeDisplay` / `sendOriginal`
+- PICK 按剩余可选槽位启动单选 / 多选；拍照与录像权限拆分（拍照不再要 `RECORD_AUDIO`）
+- `fromValue` 供 Form `app:chooseType` 映射；依赖 `core-base` + ViewBinding（半屏 Adapter）
+
+### 4.1.1 — 2026-12-07
+
+- `MediaBuilder` 默认选择器与 Hilt / Form 对齐为 `PICK`
+- 取消拍照/录像清理预创建 MediaStore / 临时文件
+- Form 媒体控件 `bindLifecycle` 自动设置 Activity Result key 前缀
+- Gateway：`previewImages` 接通 `PreviewPhotoDialog`；新增 `pickVideos` / `compressMedia`（`:base` + app 适配）
+- 文档 / ProGuard / 死常量清理
+
 ### 4.1.0 — 2026-12-01
 
 - 全面Kotlin化，并收拢`MediaLifecycleObserver`等类行为

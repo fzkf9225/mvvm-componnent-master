@@ -57,6 +57,12 @@ class CompressScheduler(
     /** 本批次视频 Options；null 则读 MediaBuilder 解析结果 */
     private var videoOptions: VideoCompressOptions? = null
 
+    /** 透传到结果 [MediaBean]，半屏「合并展示」等标记 */
+    private var mergeDisplay: Boolean = false
+
+    /** 透传到结果 [MediaBean]；压缩路径一般为 false */
+    private var sendOriginal: Boolean = false
+
     /** 已成功产出的输出 Uri（含跳过时的源 Uri） */
     private val outputList = ArrayList<Uri>()
 
@@ -77,9 +83,17 @@ class CompressScheduler(
      *
      * @param uris 源图列表
      * @param options 覆盖 Builder 的图片参数；null 使用 Builder 默认
+     * @param mergeDisplay 半屏「合并展示」等标记，写入压缩结果 MediaBean
+     * @param sendOriginal 是否原图（压缩路径一般为 false）
      */
-    fun startImages(uris: List<Uri>, options: ImageCompressOptions?) {
-        reset(Mode.IMAGE, uris, options, null)
+    @JvmOverloads
+    fun startImages(
+        uris: List<Uri>,
+        options: ImageCompressOptions?,
+        mergeDisplay: Boolean = false,
+        sendOriginal: Boolean = false,
+    ) {
+        reset(Mode.IMAGE, uris, options, null, mergeDisplay, sendOriginal)
         showLoading(R.string.media_processing_images)
         sendEmptyMessage(0)
     }
@@ -89,9 +103,17 @@ class CompressScheduler(
      *
      * @param uris 源视频列表
      * @param options 覆盖 Builder 的视频参数；null 使用 Builder 默认
+     * @param mergeDisplay 半屏「合并展示」等标记，写入压缩结果 MediaBean
+     * @param sendOriginal 是否原图（压缩路径一般为 false）
      */
-    fun startVideos(uris: List<Uri>, options: VideoCompressOptions?) {
-        reset(Mode.VIDEO, uris, null, options)
+    @JvmOverloads
+    fun startVideos(
+        uris: List<Uri>,
+        options: VideoCompressOptions?,
+        mergeDisplay: Boolean = false,
+        sendOriginal: Boolean = false,
+    ) {
+        reset(Mode.VIDEO, uris, null, options, mergeDisplay, sendOriginal)
         showLoading(R.string.media_processing_video)
         sendEmptyMessage(0)
     }
@@ -100,9 +122,16 @@ class CompressScheduler(
      * 启动图/视频混合串行压缩（按 MIME 分流）。
      *
      * @param uris 混合媒体列表
+     * @param mergeDisplay 半屏「合并展示」等标记，写入压缩结果 MediaBean
+     * @param sendOriginal 是否原图（压缩路径一般为 false）
      */
-    fun startMixed(uris: List<Uri>) {
-        reset(Mode.MIXED, uris, null, null)
+    @JvmOverloads
+    fun startMixed(
+        uris: List<Uri>,
+        mergeDisplay: Boolean = false,
+        sendOriginal: Boolean = false,
+    ) {
+        reset(Mode.MIXED, uris, null, null, mergeDisplay, sendOriginal)
         showLoading(R.string.media_compressing)
         sendEmptyMessage(0)
     }
@@ -114,18 +143,24 @@ class CompressScheduler(
      * @param uris 源列表
      * @param imageOptions 图片 Options（仅 IMAGE 有意义）
      * @param videoOptions 视频 Options（仅 VIDEO 有意义）
+     * @param mergeDisplay 透传合并展示标记
+     * @param sendOriginal 透传原图标记
      */
     private fun reset(
         mode: Mode,
         uris: List<Uri>,
         imageOptions: ImageCompressOptions?,
         videoOptions: VideoCompressOptions?,
+        mergeDisplay: Boolean,
+        sendOriginal: Boolean,
     ) {
         removeCallbacksAndMessages(null)
         this.mode = mode
         this.srcUriList = uris
         this.imageOptions = imageOptions
         this.videoOptions = videoOptions
+        this.mergeDisplay = mergeDisplay
+        this.sendOriginal = sendOriginal
         outputList.clear()
     }
 
@@ -298,7 +333,14 @@ class CompressScheduler(
             Mode.VIDEO -> MediaTypeEnum.VIDEO
             Mode.MIXED -> MediaTypeEnum.IMAGE_AND_VIDEO
         }
-        mediaHelper.postCompressResult(MediaBean(ArrayList(outputList), mediaType))
+        mediaHelper.postCompressResult(
+            MediaBean(
+                ArrayList(outputList),
+                mediaType,
+                sendOriginal,
+                mergeDisplay,
+            ),
+        )
     }
 
     /**

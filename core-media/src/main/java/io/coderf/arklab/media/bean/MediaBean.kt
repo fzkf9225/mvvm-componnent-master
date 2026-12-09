@@ -10,11 +10,19 @@ import io.coderf.arklab.media.enums.MediaTypeEnum
  * @version 1.0
  * @since 1.0
  * @created 2021/2/5 15:48
- * @updated 2026/12/1
+ * @updated 2026/12/7
  */
 class MediaBean @JvmOverloads constructor(
     /** 选中或处理后的 Uri 列表 */
     var mediaList: List<Uri>? = null,
     /** 媒体类型，见 [MediaTypeEnum] */
     var mediaType: MediaTypeEnum? = null,
+    /**
+     * 半屏选图「原图」开关，默认关。
+     * 半屏未勾选原图时由 [io.coderf.arklab.media.MediaHelper] 先压缩再发 [io.coderf.arklab.media.bean.MediaResult.Compress]；
+     * 勾选原图走 [io.coderf.arklab.media.bean.MediaResult.Pick] 且本字段为 true（宿主勿再压）。
+     */
+    var sendOriginal: Boolean = false,
+    /** 半屏选图「发送后合并展示」开关，默认关。宿主自行决定是否堆叠展示 */
+    var mergeDisplay: Boolean = false,
 )

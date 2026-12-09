@@ -54,15 +54,6 @@
     java.lang.Object readResolve();
 }
 
-# ==================== 响应式编程 ====================
-# RxJava/RxAndroid
--keep class io.reactivex.rxjava3.** { *; }
--dontwarn io.reactivex.rxjava3.**
--keepclassmembers class rx.internal.util.unsafe.*ArrayQueue*Field* {
-    long producerIndex;
-    long consumerIndex;
-}
-
 # ==================== 依赖注入 ====================
 # Hilt
 -keep class androidx.hilt.** { *; }
@@ -73,17 +64,9 @@
     @dagger.hilt.* <fields>;
 }
 
-# ==================== 多媒体处理相关 ====================
-# AspectJ
--keep class org.aspectj.** { *; }
--dontwarn org.aspectj.**
-
-# Picasso 图片加载
--keep class com.squareup.picasso.** { *; }
--dontwarn com.squareup.picasso.**
-
 # ==================== 项目特定类 ====================
 # 保留 Media 框架相关类
+# 半屏选图 AlbumSheet* / AlbumFilter 等也在此包下，宿主反射或 JNI 不必另写 keep
 -keep class io.coderf.arklab.media.** { *; }
 -dontwarn io.coderf.arklab.media.**
 

@@ -12,6 +12,9 @@
     <color name="media_action_sheet_divider">#1A000000</color>
     <color name="media_action_sheet_ripple">#29000000</color>
     <color name="media_panel_bg">#FFFFFFFF</color>
+    <color name="media_sheet_send">#FF07C160</color>
+    <color name="media_sheet_send_disabled">#FFBDBDBD</color>
+    <color name="media_sheet_scrim">#66000000</color>
 
     <!-- MediaProgressDialog 面板背景：亮色半透明黑，暗色在 values-night 覆盖为半透明白。 -->
     <color name="media_loading_bg">#B0000000</color>

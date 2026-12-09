@@ -26,8 +26,7 @@ object ExifUtil {
     private const val TAG = "ExifUtil"
 
     /** USER_COMMENT 前缀，便于与系统/其他应用注释区分 */
-    @JvmField
-    val META_PREFIX: String = "ARKLAB_META:"
+    const val META_PREFIX: String = "ARKLAB_META:"
 
     class CaptureMetadata {
         @JvmField
@@ -135,13 +134,13 @@ object ExifUtil {
         try {
             context.contentResolver.openInputStream(uri).use { inputStream ->
                 if (inputStream == null) {
-                    Log.w(TAG, "openInputStream null: $uri")
+                    LogUtil.loggerE(TAG, "openInputStream null: $uri")
                     return exifData
                 }
                 fillFromExifInterface(ExifInterface(inputStream), exifData)
             }
         } catch (e: IOException) {
-            Log.w(TAG, "read exif failed: $uri", e)
+            LogUtil.loggerE(TAG, "read exif failed: $uri", e)
         }
         exifData.height = exifData.altitude
         return exifData
@@ -263,7 +262,7 @@ object ExifUtil {
         try {
             consumer(value.toFloat())
         } catch (e: NumberFormatException) {
-            Log.w(TAG, "invalid float tag: $value")
+            LogUtil.loggerE(TAG, "invalid float tag: $value")
         }
     }
 
@@ -297,7 +296,7 @@ object ExifUtil {
                 exifData.hasParsedCaptureAttitude = true
             }
         } catch (e: Exception) {
-            Log.w(TAG, "parse attitude json failed: $json", e)
+            LogUtil.loggerE(TAG, "parse attitude json failed: $json", e)
         }
     }
 
@@ -331,7 +330,7 @@ object ExifUtil {
             exif.saveAttributes()
             return true
         } catch (e: Exception) {
-            Log.w(TAG, "write exif by uri failed: $uri", e)
+            LogUtil.loggerE(TAG, "write exif by uri failed: $uri", e)
             return false
         } finally {
             try {
@@ -352,7 +351,7 @@ object ExifUtil {
             exif.saveAttributes()
             return true
         } catch (e: Exception) {
-            Log.w(TAG, "write exif by file failed: $filePath", e)
+            LogUtil.loggerE(TAG, "write exif by file failed: $filePath", e)
             return false
         }
     }

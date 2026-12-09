@@ -1,8 +1,10 @@
 package io.coderf.arklab.media.helper
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultCallback
@@ -80,6 +82,8 @@ class MediaLifecycleObserver(
     private var takeCameraUri: TakeCameraUri? = null
     private var captureMetadataHelper: CaptureMetadataHelper? = null
 
+    private var pickImageSelector: OpenPickMediaSelector? = null
+    private var pickVideoSelector: OpenPickMediaSelector? = null
     private var pickMediaSelector: OpenPickMediaSelector? = null
     private var pickMuLtiVideoSelector: OpenPickMultipleMediaSelector? = null
     private var pickMuLtiImageSelector: OpenPickMultipleMediaSelector? = null
@@ -100,18 +104,49 @@ class MediaLifecycleObserver(
             LogUtil.logger(MediaHelper.TAG, "$key:$value")
         }
         val continuation = mediaHelper.drainPendingPermissionContinuation()
-        val allGranted = result.isNotEmpty() && result.values.all { granted -> granted }
+        // API 34+「选择部分照片」只授予 READ_MEDIA_VISUAL_USER_SELECTED，
+        // READ_MEDIA_IMAGES / VIDEO 会是 false。这仍然可以读已选媒体，不能当成拒绝。
+        val usable = isRequestedAccessUsable(result)
         if (continuation != null) {
-            if (allGranted) {
+            if (usable) {
                 continuation.run()
             } else {
                 showPermissionDeniedTip()
             }
             return@ActivityResultCallback
         }
-        if (!allGranted) {
+        if (!usable) {
             showPermissionDeniedTip()
         }
+    }
+
+    /**
+     * API 34 及以上：已申请的图片/视频权限，完整授权或「部分照片」授权都算通过。
+     * 只申请了其中一侧时，该侧必须通过；两侧都申请时，至少一侧可读。
+     * 其它权限（相机、定位等）仍要求全部授予。
+     */
+    private fun isRequestedAccessUsable(result: Map<String, Boolean>): Boolean {
+        if (result.isEmpty()) {
+            return false
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val visualKey = Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+            val imageKey = Manifest.permission.READ_MEDIA_IMAGES
+            val videoKey = Manifest.permission.READ_MEDIA_VIDEO
+            val askedImage = result.containsKey(imageKey)
+            val askedVideo = result.containsKey(videoKey)
+            if (askedImage || askedVideo || result.containsKey(visualKey)) {
+                val visual = result[visualKey] == true
+                val imageOk = !askedImage || result[imageKey] == true || visual
+                val videoOk = !askedVideo || result[videoKey] == true || visual
+                return if (askedImage && askedVideo) {
+                    imageOk || videoOk
+                } else {
+                    imageOk && videoOk
+                }
+            }
+        }
+        return result.values.all { granted -> granted }
     }
 
     private fun key(suffix: String): String {
@@ -161,13 +196,17 @@ class MediaLifecycleObserver(
             }
         }
 
+        // 单选：图 / 视频 / 混合各自一份合约，避免共享 request 状态
+        val openPickImageSelector = OpenPickMediaSelector()
+        pickImageSelector = openPickImageSelector
+        val openPickVideoSelector = OpenPickMediaSelector()
+        pickVideoSelector = openPickVideoSelector
         val openPickMediaSelector = OpenPickMediaSelector()
         pickMediaSelector = openPickMediaSelector
 
-        val multiImageSelector = if (mediaHelper.getMediaBuilder().getImageMaxSelectedCount() > 1) {
-            OpenPickMultipleMediaSelector(mediaHelper.getMediaBuilder().getImageMaxSelectedCount())
-        } else {
-            OpenPickMultipleMediaSelector(MediaHelper.DEFAULT_ALBUM_MAX_COUNT)
+        // 多选：注册时用平台上限，createIntent 按剩余名额动态写入 EXTRA_PICK_IMAGES_MAX
+        val multiImageSelector = OpenPickMultipleMediaSelector {
+            mediaHelper.remainingPickSlots(MediaTypeEnum.IMAGE)
         }
         pickMuLtiImageSelector = multiImageSelector
         pickMuLtiImageSelectorLauncher = registerLauncher(
@@ -181,14 +220,12 @@ class MediaLifecycleObserver(
             registry,
             owner,
             key("pickImageSelector"),
-            openPickMediaSelector,
-            PickSingleSelectorCallBack(openPickMediaSelector, mediaHelper),
+            openPickImageSelector,
+            PickSingleSelectorCallBack(openPickImageSelector, mediaHelper),
         )
 
-        val multiMediaSelector = if (mediaHelper.getMediaBuilder().getMediaMaxSelectedCount() > 1) {
-            OpenPickMultipleMediaSelector(mediaHelper.getMediaBuilder().getMediaMaxSelectedCount())
-        } else {
-            OpenPickMultipleMediaSelector(MediaHelper.DEFAULT_MEDIA_MAX_COUNT)
+        val multiMediaSelector = OpenPickMultipleMediaSelector {
+            mediaHelper.remainingPickSlots(MediaTypeEnum.IMAGE_AND_VIDEO)
         }
         pickMuLtiImageAndViewSelector = multiMediaSelector
         pickMuLtiMediaSelectorLauncher = registerLauncher(
@@ -206,10 +243,8 @@ class MediaLifecycleObserver(
             PickSingleSelectorCallBack(openPickMediaSelector, mediaHelper),
         )
 
-        val multiVideoSelector = if (mediaHelper.getMediaBuilder().getVideoMaxSelectedCount() > 1) {
-            OpenPickMultipleMediaSelector(mediaHelper.getMediaBuilder().getVideoMaxSelectedCount())
-        } else {
-            OpenPickMultipleMediaSelector(MediaHelper.DEFAULT_VIDEO_MAX_COUNT)
+        val multiVideoSelector = OpenPickMultipleMediaSelector {
+            mediaHelper.remainingPickSlots(MediaTypeEnum.VIDEO)
         }
         pickMuLtiVideoSelector = multiVideoSelector
         pickMuLtiVideoSelectorLauncher = registerLauncher(
@@ -223,8 +258,8 @@ class MediaLifecycleObserver(
             registry,
             owner,
             key("pickVideoSelector"),
-            openPickMediaSelector,
-            PickSingleSelectorCallBack(openPickMediaSelector, mediaHelper),
+            openPickVideoSelector,
+            PickSingleSelectorCallBack(openPickVideoSelector, mediaHelper),
         )
 
         val openSingleSelector = OpenSingleSelector()

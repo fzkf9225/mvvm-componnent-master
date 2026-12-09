@@ -65,4 +65,20 @@
     <string name="media_crop_load_failed">图片加载失败</string>
     <string name="media_crop_failed">裁剪失败</string>
     <string name="media_crop_save_failed">裁剪图片保存失败</string>
+
+    <!-- 半屏相册 -->
+    <string name="media_sheet_recent">最近项目</string>
+    <string name="media_sheet_all_video">所有视频</string>
+    <string name="media_sheet_close">关闭</string>
+    <string name="media_sheet_albums">相册</string>
+    <string name="media_sheet_live">实况</string>
+    <string name="media_sheet_expand">全屏</string>
+    <string name="media_sheet_collapse">半屏</string>
+    <string name="media_sheet_original">原图</string>
+    <string name="media_sheet_send">完成</string>
+    <string name="media_sheet_send_count">完成(%1$d)</string>
+    <string name="media_sheet_merge">合并展示</string>
+    <string name="media_sheet_empty">暂无内容</string>
+    <string name="media_sheet_video">视频</string>
+    <string name="media_sheet_max_selected">最多选择 %1$d 个</string>
 </resources>
