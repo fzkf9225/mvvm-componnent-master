@@ -21,12 +21,9 @@ import io.coderf.arklab.common.inter.ErrorService;
 import io.coderf.arklab.common.inter.FlowRetryService;
 import io.coderf.arklab.common.inter.RetryService;
 import io.coderf.arklab.core.network.TokenRefresher;
-import io.coderf.arklab.core.utils.DateUtil;
-import io.coderf.arklab.core.utils.encode.MD5Util;
 import io.coderf.arklab.common.utils.log.LogUtil;
 import okhttp3.Headers;
 import okhttp3.Interceptor;
-import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
@@ -38,14 +35,17 @@ import retrofit2.Retrofit;
 import retrofit2.adapter.rxjava3.RxJava3CallAdapterFactory;
 
 /**
- * Retrofit+okhttp初始化
+ * Retrofit+okhttp初始化。
+ *
+ * <p>验签、业务自定义头等请通过 {@link Builder#addInterceptor} 由业务侧挂载，
+ * 框架不内置具体签名算法。</p>
  *
  * @update 2026/4/21 10:18
  *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/10/30
+ * @updated 2026/12/8
  */
 public class ApiRetrofit {
     public static final String TAG = ApiRetrofit.class.getSimpleName();
@@ -145,38 +145,14 @@ public class ApiRetrofit {
         LogUtil.logger(TAG, logBuilder.toString());
     }
 
+    /** 调试日志用：读取可复读的 RequestBody 文本；one-shot / duplex 返回空串。 */
     public static String bodyToString(final RequestBody request) throws IOException {
-        return readBodyForSign(request).bodyString;
-    }
-
-    /**
-     * 读取 body 供签名：对 one-shot / duplex 跳过内容；可复读 body 写入 Buffer 后重建，避免消耗原流。
-     */
-    static BodyReadResult readBodyForSign(final RequestBody request) throws IOException {
-        if (request == null) {
-            return new BodyReadResult("", null);
+        if (request == null || request.isDuplex() || request.isOneShot()) {
+            return "";
         }
-        if (request.isDuplex() || request.isOneShot()) {
-            return new BodyReadResult("", null);
-        }
-        final Buffer buffer = new Buffer();
+        Buffer buffer = new Buffer();
         request.writeTo(buffer);
-        byte[] bytes = buffer.readByteArray();
-        String bodyString = new String(bytes, StandardCharsets.UTF_8);
-        MediaType contentType = request.contentType();
-        RequestBody replacement = RequestBody.create(bytes, contentType);
-        return new BodyReadResult(bodyString, replacement);
-    }
-
-    static final class BodyReadResult {
-        final String bodyString;
-        @androidx.annotation.Nullable
-        final RequestBody replacementBody;
-
-        BodyReadResult(String bodyString, @androidx.annotation.Nullable RequestBody replacementBody) {
-            this.bodyString = bodyString;
-            this.replacementBody = replacementBody;
-        }
+        return buffer.readString(StandardCharsets.UTF_8);
     }
 
     public Retrofit getRetrofit() {
@@ -191,14 +167,6 @@ public class ApiRetrofit {
          * 基础url
          */
         private String baseUrl;
-        /**
-         * appId
-         */
-        private String appId;
-        /**
-         * appSecret
-         */
-        private String appSecret;
         /**
          * 系统标识，在非单例的情况下使用，用来区分不同的请求头
          */
@@ -268,10 +236,6 @@ public class ApiRetrofit {
          * 写超时（秒）：两次写数据之间的空闲上限，普通 JSON 请求够用；大文件上传请单独加大。
          */
         private long writeTimeout = 15;
-        /**
-         * 是否使用默认的加密签名的方式
-         */
-        private boolean useDefaultSign = false;
         /**
          * 请求头、等等错误路由跳转等服务配置
          */
@@ -347,18 +311,8 @@ public class ApiRetrofit {
             return this;
         }
 
-        public Builder setAppId(String appId) {
-            this.appId = appId;
-            return this;
-        }
-
         public Builder setSystem(String system) {
             this.system = system;
-            return this;
-        }
-
-        public Builder setAppSecret(String appSecret) {
-            this.appSecret = appSecret;
             return this;
         }
 
@@ -474,17 +428,9 @@ public class ApiRetrofit {
             return this;
         }
 
-        public Builder setUseDefaultSign(boolean useDefaultSign) {
-            this.useDefaultSign = useDefaultSign;
-            return this;
-        }
-
         public ApiRetrofit builder() {
             if (TextUtils.isEmpty(baseUrl)) {
                 throw new IllegalStateException("ApiRetrofit 需要 setBaseUrl");
-            }
-            if (!TextUtils.isEmpty(appId)) {
-                headerMap.put("o-appId", appId);
             }
             if (!TextUtils.isEmpty(protocolVersion)) {
                 headerMap.put("o-protocolVersion", protocolVersion);
@@ -526,14 +472,11 @@ public class ApiRetrofit {
                     Collections.unmodifiableMap(new HashMap<>(headerMap));
             final ErrorService errorServiceRef = errorService;
             final String systemRef = system;
-            final boolean useDefaultSignRef = useDefaultSign;
-            final String appSecretRef = appSecret;
 
             if (client == null) {
                 final long peekLogBytes = logBodyMaxBytes;
                 OkHttpClient.Builder build = new OkHttpClient.Builder()
                         .addInterceptor(chain -> {
-                            String timeStamp = DateUtil.getTimestamp();
                             Request.Builder requestBuilder = chain.request().newBuilder();
                             Map<String, String> requestHeaders = new HashMap<>(baseHeaders);
                             if (errorServiceRef != null) {
@@ -572,20 +515,7 @@ public class ApiRetrofit {
                             }
                             requestBuilder.headers(Headers.of(encodedHeaders));
 
-                            Request pending = requestBuilder.build();
-                            if (useDefaultSignRef) {
-                                BodyReadResult bodyRead = readBodyForSign(pending.body());
-                                if (bodyRead.replacementBody != null) {
-                                    pending = pending.newBuilder().method(pending.method(), bodyRead.replacementBody).build();
-                                }
-                                // 与 encodeSign 中的 o-timestamp 保持一致，供服务端验签
-                                pending = pending.newBuilder()
-                                        .header("o-timestamp", timeStamp)
-                                        .header("o-sign", encodeSign(appSecretRef, bodyRead.bodyString, timeStamp))
-                                        .build();
-                            }
-
-                            Request request = pending;
+                            Request request = requestBuilder.build();
                             Response response = chain.proceed(request);
                             if (Config.enableDebug.get()) {
                                 printLog(request, response, peekLogBytes);
@@ -633,14 +563,6 @@ public class ApiRetrofit {
 
         public String getBaseUrl() {
             return baseUrl;
-        }
-
-        public String getAppId() {
-            return appId;
-        }
-
-        public String getAppSecret() {
-            return appSecret;
         }
 
         public String getSystem() {
@@ -704,10 +626,6 @@ public class ApiRetrofit {
             return writeTimeout;
         }
 
-        public boolean isUseDefaultSign() {
-            return useDefaultSign;
-        }
-
         public ErrorService getErrorService() {
             return errorService;
         }
@@ -752,26 +670,5 @@ public class ApiRetrofit {
             return ApiServiceWrapper.wrap(apiService, this, service);
         }
         return apiService;
-    }
-
-    /**
-     * 这里推荐rsa非堆成加密，破解难度大一点
-     *
-     * @param appSecret appSecret
-     * @param postJson  请求体
-     * @param timeStamp 时间戳
-     * @return 加密后的sign
-     */
-    private static String encodeSign(String appSecret, String postJson, String timeStamp) {
-        try {
-            String signOld = ("o-appsecret" + appSecret + postJson + "o-timestamp" + timeStamp).toUpperCase();
-            LogUtil.logger(TAG, "加密前：" + signOld);
-
-            return MD5Util.md5Encode(signOld).toUpperCase();
-        } catch (Exception e) {
-            e.printStackTrace();
-            LogUtil.logger(TAG, "签名计算异常：" + e);
-        }
-        return "";
     }
 }

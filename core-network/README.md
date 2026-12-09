@@ -2,9 +2,46 @@
 
 网络层：Retrofit / OkHttp、Repository 基类，以及推荐使用的请求 API（`RequestOptions` / `RequestResult` / `RequestUi` 等）。
 
-当前版本：**2.0.7**  
-Maven：`io.coderf.arklab.core:network:2.0.7`  
+当前版本：**2.0.8**  
+Maven：`io.coderf.arklab.core:network:2.0.8`  
 namespace：`io.coderf.arklab.core.network`
+
+---
+
+## 2.0.8
+
+`ApiRetrofit` 去掉内置验签；删除未使用的 `DefaultNetworkRepository`；仓库约定对齐 **core-base 2.4.0** 的 `awaitSuccess`。
+
+### 破坏性
+
+| 项 | 说明 |
+|----|------|
+| `ApiRetrofit.Builder` | **删除** `setUseDefaultSign` / `setAppId` / `setAppSecret` 及内置 MD5 `encodeSign` |
+| 默认头 | 不再因 `appId` / `useDefaultSign` 自动写 `o-appId` / `o-timestamp` / `o-sign` |
+| `DefaultNetworkRepository` | **删除**（请直接继承 `BaseNetworkRepository`） |
+
+### 迁移：业务验签改挂拦截器
+
+```java
+new ApiRetrofit.Builder(context)
+    .setBaseUrl(url)
+    .addInterceptor(new YourSignInterceptor(appId, appSecret)) // 业务自实现
+    .builder()
+    .getApiService(ApiService.class);
+```
+
+Demo 参考：`:base` 的 `MockRequestSignInterceptor`（占位头，非真签）。
+
+### 兼容增补
+
+| 项 | 说明 |
+|----|------|
+| KDoc / 示例 | 单次 `launchRequest(flow=)`；多步 `awaitSuccess` |
+| `bodyToString` | 仅调试日志用；one-shot / duplex 返回空串 |
+
+```gradle
+implementation 'io.coderf.arklab.core:network:2.0.8'
+```
 
 ---
 
@@ -97,7 +134,7 @@ Loading 可取消（配合 **core-base ≥1.9.0**）：
 | `RequestOptions` Toast 对等 | 新增 `showErrorToast` / `errorToastMessage`；工厂 `noToast()`，对齐旧 `ApiRequestOptions.isShowToast` / `toastMsg` |
 | 通用重试收紧 | `RetryPolicy` **仅对瞬时网络失败**退避；业务 `BaseException` 不再误重试（鉴权刷新仍走 `TokenRefresher` + `enableAuthRetry`） |
 | 异常转换对齐 | 新栈 `.catch` 接入 `DefaultExceptionConverter`，保留 HTTP errorBody 业务文案解析 |
-| `ApiRetrofit` | `useDefaultSign` 同步带 `o-timestamp`；新增 `addNetworkInterceptor`、`setLogBodyMaxBytes` |
+| `ApiRetrofit` | 新增 `addNetworkInterceptor`、`setLogBodyMaxBytes`（**2.0.8** 起已移除内置 `useDefaultSign`） |
 | 转换工厂 | `data == null` 空壳按 `actualType` 构造；成功有 `data` 时去掉多余 toJson/fromJson |
 | 旧 Options | 修复 `ApiRequestOptions.Builder` 多请求串改同一实例的 bug（Rx 栈仍在用） |
 
@@ -132,7 +169,7 @@ Loading 可取消（配合 **core-base ≥1.9.0**）：
 需要 HTTP / Repository 网络栈时：
 
 ```gradle
-implementation 'io.coderf.arklab.core:network:2.0.7'
+implementation 'io.coderf.arklab.core:network:2.0.8'
 // 或
 implementation project(':core-network')
 ```
@@ -201,7 +238,7 @@ new ApiRetrofit.Builder(context)
     .setTokenRefresher(tokenRefresher)   // 按实例挂鉴权，非进程全局
     .addNetworkInterceptor(logging)     // 网络层拦截器（1.6.0+）
     .setLogBodyMaxBytes(512 * 1024)     // debug peek 上限，默认 1MB
-    .setUseDefaultSign(true)            // 会同时带 o-timestamp + o-sign
+    .addInterceptor(signInterceptor)    // 2.0.8+：验签由业务拦截器挂载，无内置默认签
     .builder()
     .getApiService(ApiService.class);
 ```

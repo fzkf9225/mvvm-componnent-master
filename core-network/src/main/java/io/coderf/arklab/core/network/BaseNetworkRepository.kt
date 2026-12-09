@@ -45,9 +45,12 @@ import kotlin.time.Duration.Companion.milliseconds
  *     api.login()
  *   }
  * }
- * // ViewModel（UI 只在这里）：
+ * // ViewModel（单次，推荐 Flow 重载）：
+ * launchRequest(flow = { userRepository.loadUser() }) { user -> ... }
+ * // ViewModel（多步，Session + awaitSuccess）：
  * launchRequest(RequestOptions.cancellable()) {
- *   userRepository.loadUser().collectSuccess { ... }
+ *   val user = userRepository.loadUser().awaitSuccess()
+ *   userRepository.save(user).awaitSuccess()
  * }
  * ```
  *
@@ -55,9 +58,9 @@ import kotlin.time.Duration.Companion.milliseconds
  * 本类只接受 [enableAuthRetry] / [retryPolicy] / [timeoutMs] 等数据面参数。
  *
  * @author fz
- * @version 3.2
+ * @version 3.3
  * @since 1.0
- * @updated 2026/12/3
+ * @updated 2026/12/9
  */
 open class BaseNetworkRepository(
     private val boundApiService: BaseApiService,

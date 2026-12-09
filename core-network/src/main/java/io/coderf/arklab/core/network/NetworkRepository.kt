@@ -12,16 +12,17 @@ import kotlinx.coroutines.flow.Flow
  * - 登录过期 Token 刷新 + Single-Flight（[TokenRefresher]）
  *
  * **不负责 UI**：Loading / Toast / 错误展示由 ViewModel
- * [io.coderf.arklab.common.base.BaseViewModel.launchRequest] + `collectSuccess` 处理；
+ * [io.coderf.arklab.common.base.BaseViewModel.launchRequest] +
+ * `collectSuccess` / `awaitSuccess` 处理；
  * 本层只返回 [RequestResult]。勿在块内对 Flow 裸 `collect`（否则错误不会进 Host）。
  *
  * 响应体 `code/msg/data` 自动拆包仍由 Retrofit
  * [io.coderf.arklab.common.base.BaseConverterFactory] 完成。
  *
  * @author fz
- * @version 3.0
+ * @version 3.1
  * @since 1.0
- * @updated 2026/12/3
+ * @updated 2026/12/9
  */
 interface NetworkRepository {
     /**
