@@ -229,8 +229,6 @@ object RoomLog {
             if (options != null) {
                 log.append("Show Dialog：").append(options.isShowDialog).append('\n')
                 log.append("Dialog Message：").append(options.dialogMessage).append('\n')
-                log.append("Deliver Error To Ui：").append(options.isDeliverErrorToUi).append('\n')
-                log.append("Show Error Toast：").append(options.isShowErrorToast).append('\n')
             }
             log.append("Payload：").append(formatValue(payload)).append('\n')
         }

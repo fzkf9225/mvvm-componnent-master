@@ -6,6 +6,7 @@ import io.coderf.arklab.core.bean.PagingQuery
 import io.coderf.arklab.core.request.AppError
 import io.coderf.arklab.core.request.AppErrorThrowable
 import io.coderf.arklab.core.request.RequestErrorMapper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.firstOrNull
 
 /**
@@ -48,6 +49,8 @@ class NetworkPagingSource<T : Any, Q : PagingQuery>(
                 prevKey = prevKey,
                 nextKey = nextKey
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             val appError = when (e) {
                 is AppErrorThrowable -> e.appError

@@ -65,7 +65,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.ws'
                 artifactId = 'ws'
-                version = '1.0.2'
+                version = '1.0.3'
             }
         }
         repositories {

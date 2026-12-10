@@ -65,10 +65,14 @@ public abstract class BaseHostRecyclerViewAdapter<T, VB extends ViewBinding>
     }
 
     public void addAll(List<T> items) {
-        if (items != null) {
-            this.mList.addAll(items);
-            notifyItemRangeInserted(this.mList.size(), items.size());
+        if (items == null || items.isEmpty()) {
+            return;
         }
+        int oldSize = this.mList.size();
+        this.mList.addAll(items);
+        // 插入起点为追加前的 list 下标；有 header 时 adapter 位置再 +1
+        int adapterStart = hasHeaderView() ? oldSize + 1 : oldSize;
+        notifyItemRangeInserted(adapterStart, items.size());
     }
 
     public Integer getHeaderViewId() {
@@ -143,6 +147,7 @@ public abstract class BaseHostRecyclerViewAdapter<T, VB extends ViewBinding>
         if (list != null && !list.isEmpty()) {
             this.mList.addAll(list);
         }
+        notifyDataSetChanged();
     }
 
     public List<T> getList() {
@@ -156,14 +161,36 @@ public abstract class BaseHostRecyclerViewAdapter<T, VB extends ViewBinding>
 
     @Override
     public void onItemDismiss(int position) {
-        mList.remove(position);
+        int dataIndex = toDataIndex(position);
+        if (dataIndex < 0 || dataIndex >= mList.size()) {
+            return;
+        }
+        mList.remove(dataIndex);
         notifyItemRemoved(position);
     }
 
     @Override
     public void onItemMove(int from, int to) {
-        Collections.swap(mList, from, to);
+        int fromData = toDataIndex(from);
+        int toData = toDataIndex(to);
+        if (fromData < 0 || toData < 0
+                || fromData >= mList.size()
+                || toData >= mList.size()) {
+            return;
+        }
+        Collections.swap(mList, fromData, toData);
         notifyItemMoved(from, to);
+    }
+
+    /** adapter 位置 → mList 下标；点在 header 上返回 -1 */
+    private int toDataIndex(int adapterPosition) {
+        if (hasHeaderView()) {
+            if (adapterPosition <= 0) {
+                return -1;
+            }
+            return adapterPosition - 1;
+        }
+        return adapterPosition;
     }
 
     public void setOnItemClickListener(OnItemClickListener l) {

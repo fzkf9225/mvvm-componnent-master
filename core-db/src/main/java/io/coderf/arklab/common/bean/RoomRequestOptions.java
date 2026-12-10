@@ -57,22 +57,6 @@ public class RoomRequestOptions {
      * （NOT_FOUND）。条件删除请使用返回影响行数的 {@code delete*Count} API。
      */
     private boolean throwOnEmptyList = false;
-    /**
-     * 是否把错误交给 RequestUi（协程栈）。默认 true。
-     * Rx 栈不读取本字段，错误仍由订阅方处理。
-     */
-    private boolean deliverErrorToUi = true;
-    /**
-     * 是否弹出错误 Toast（对齐 {@link ApiRequestOptions#isShowToast()}）。
-     * 仅在 {@link #deliverErrorToUi} 为 true 时由协程栈生效。
-     */
-    private boolean showErrorToast = true;
-    /**
-     * 覆盖错误 Toast 文案（对齐 {@link ApiRequestOptions#getToastMsg()}）；
-     * null / 空则用异常原文。
-     */
-    @Nullable
-    private String errorToastMessage;
 
     private RoomRequestOptions() {
     }
@@ -110,45 +94,31 @@ public class RoomRequestOptions {
         return throwOnEmptyList;
     }
 
-    /** @return 协程栈是否把错误交给 RequestUi */
-    public boolean isDeliverErrorToUi() {
-        return deliverErrorToUi;
-    }
-
-    /** @return 是否弹出错误 Toast */
-    public boolean isShowErrorToast() {
-        return showErrorToast;
-    }
-
-    /** @return 覆盖用的错误 Toast 文案，可为 null */
-    @Nullable
-    public String getErrorToastMessage() {
-        return errorToastMessage;
-    }
-
     /**
-     * 与 Builder 字段默认值一致：无 Loading、15s 超时、错误交 UI。
+     * 与 Builder 字段默认值一致：无 Loading、15s 超时。
+     * 错误 UI 由 ViewModel {@code launchRequest} / 订阅方处理，本 Options 不再声明无效 deliver/toast 字段。
      */
     public static RoomRequestOptions defaults() {
         return new Builder().build();
     }
 
     /**
-     * 静默模式：无 Loading；协程栈不把错误交给 RequestUi（对齐网络 RequestOptions.silent()）。
+     * 静默模式：无 Loading（对齐网络 RequestOptions.silent() 的遮罩语义）。
      * 不抛空列表异常（除非 Builder 另行设置）。
      */
     public static RoomRequestOptions silent() {
         return new Builder()
                 .setShowDialog(false)
-                .setDeliverErrorToUi(false)
                 .build();
     }
 
     /**
-     * 保留 Loading / 错误回调，但不弹 Toast（对齐网络 RequestOptions.noToast()）。
+     * @deprecated 错误 Toast 由网络/ViewModel RequestOptions 控制；Room 选项不再含 toast 开关。
+     *             等价于 {@link #defaults()}。
      */
+    @Deprecated
     public static RoomRequestOptions noToast() {
-        return new Builder().setShowErrorToast(false).build();
+        return defaults();
     }
 
     /**
@@ -236,15 +206,17 @@ public class RoomRequestOptions {
     }
 
     /**
-     * 查询操作的默认配置；空列表会 NOT_FOUND。
-     * 无 Loading 时仍保留 {@code throwOnEmptyList=true}（不再误用 silent()）。
+     * 查询操作的默认配置。
+     * <p>列表查询默认 {@code throwOnEmptyList=false}：空表是合法结果，且观察型 Flowable
+     * 在空表后仍要收到后续 insert。单行「必须有数据」请显式
+     * {@link Builder#setThrowOnEmptyList(boolean)}。</p>
      */
     public static RoomRequestOptions query(boolean showLoading, boolean enableDynamicEllipsis) {
         return new Builder()
                 .setShowDialog(showLoading)
                 .setDialogMessage("正在查询数据,请稍后...")
                 .setEnableDynamicEllipsis(enableDynamicEllipsis)
-                .setThrowOnEmptyList(true)
+                .setThrowOnEmptyList(false)
                 .build();
     }
 
@@ -293,24 +265,6 @@ public class RoomRequestOptions {
         /** @param throwOnEmptyList 空列表是否抛业务异常 */
         public Builder setThrowOnEmptyList(boolean throwOnEmptyList) {
             options.throwOnEmptyList = throwOnEmptyList;
-            return this;
-        }
-
-        /** @param deliverErrorToUi 协程栈是否把错误交给 RequestUi */
-        public Builder setDeliverErrorToUi(boolean deliverErrorToUi) {
-            options.deliverErrorToUi = deliverErrorToUi;
-            return this;
-        }
-
-        /** @param showErrorToast 是否弹出错误 Toast */
-        public Builder setShowErrorToast(boolean showErrorToast) {
-            options.showErrorToast = showErrorToast;
-            return this;
-        }
-
-        /** @param errorToastMessage 覆盖错误 Toast 文案，null 表示用异常原文 */
-        public Builder setErrorToastMessage(@Nullable String errorToastMessage) {
-            options.errorToastMessage = errorToastMessage;
             return this;
         }
 

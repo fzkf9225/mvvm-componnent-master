@@ -20,6 +20,7 @@ import io.coderf.arklab.ws.Ws;
 import io.coderf.arklab.ui.api.FileApiService;
 import io.coderf.arklab.ui.api.MediaUploadConfig;
 import io.coderf.arklab.ui.helper.CalendarDataSource;
+import io.coderf.arklab.user.api.UserAccountHelper;
 
 /**
  * ApplicationHelper 类。
@@ -48,6 +49,8 @@ public class ApplicationHelper extends BaseApplication {
                 .addStableImageCacheIgnoredQueryParams("X-Amz-Signature", "X-Amz-Date","X-Amz-Credential","X-Amz-Expires","X-Amz-Algorithm","X-Amz-SignedHeaders")
                 .init(this)
                 .enableDebug(BuildConfig.LOG_DEBUG, FileLogLevel.NONE);
+        // Config.init 已打开加密 MMKV；此处一次性迁明文敏感 key（token/账号密码/UserInfo）
+        UserAccountHelper.migrateSecureStorageOnce();
 
         GpsSettingConfig.getInstance()
                 .init(this)

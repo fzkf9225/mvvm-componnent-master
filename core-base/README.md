@@ -2,12 +2,31 @@
 
 框架核心 UI / MVVM 基座：Activity / Fragment / ViewModel、历史 widget、helper，以及 **common 体系的资源与 Binding**（R 包名保持 `io.coderf.arklab.common`）。
 
-当前版本：**2.4.0**  
-Maven：`io.coderf.arklab.core:base:2.4.0`  
+当前版本：**2.5.0**  
+Maven：`io.coderf.arklab.core:base:2.5.0`  
 namespace：`io.coderf.arklab.common`
 
 > 注意：本模块 ≠ Demo case 的 Gradle `:base`。Maven 坐标是 `core:base`，对应工程模块是 **`:core-base`**。  
-> 业务工程升级见 [UPGRADE.md](../UPGRADE.md)（**§0.0：2.2.0 ViewBinding 双轨**）、[MIGRATION-2.0.0.md](../MIGRATION-2.0.0.md)；协程下载见 [UPGRADE.md §0.2](../UPGRADE.md#02-协程下载真内核base-1100)；Loading 可取消见 [QuickStart.md](../QuickStart.md)。
+> 业务工程升级见 [UPGRADE.md](../UPGRADE.md)（**§0.0c：MMKV Secure / Host 错误 Channel**；**§0.0：2.2.0 ViewBinding 双轨**）、[MIGRATION-2.0.0.md](../MIGRATION-2.0.0.md)；Loading 可取消见 [QuickStart.md](../QuickStart.md)。
+
+---
+
+## 2.5.0
+
+MMKV 敏感库 + Host 错误事件队列。建议同升 **core-network / core-db ≥2.1.0**。完整迁移见 [UPGRADE.md §0.0c](../UPGRADE.md#00c-本轮-base-250--network--db-210--form-3101--media--gnss--mqtt--ws)。
+
+### 兼容增补
+
+| 项 | 说明 |
+|----|------|
+| `MMKVHelper` Secure | `Config.init` → `initSecureStorage`；`putSecure` / `getSecure*` / `removeSecure*`；`migrateSensitive*Once` + `markSecureMigrated` |
+| 业务迁移 | `Config.init` 后调用一次 `UserAccountHelper.migrateSecureStorageOnce()`（或等价）；token / 密码 / UserInfo 走 Secure；`isLogin` **不要**强制 refreshToken |
+| `NetworkRequestUiHost` | 错误改为有界 `Channel<AppError>` → `errorEvents`；`NetworkRequestUiBinder` 单消费者；`Cancelled` 不入队 |
+| ViewModel `RequestOptions` | `deliverErrorToUi` / `showErrorToast` 仍有效 |
+
+```gradle
+implementation 'io.coderf.arklab.core:base:2.5.0'
+```
 
 ---
 
@@ -40,7 +59,7 @@ launchRequest(RequestOptions.cancellable()) {
 ```
 
 ```gradle
-implementation 'io.coderf.arklab.core:base:2.4.0'
+implementation 'io.coderf.arklab.core:base:2.4.0' // 历史；当前请钉 2.5.0
 ```
 
 ---
@@ -341,7 +360,7 @@ Material3 控件落地补丁：官方已经能表达的圆角 / 描边不再包�
 需要基类 / 通用 UI / Binding 资源时（推荐经 `common`，Maven 仍建议显式钉 base）：
 
 ```gradle
-implementation 'io.coderf.arklab.core:base:2.4.0'
+implementation 'io.coderf.arklab.core:base:2.5.0'
 // 或
 implementation project(':core-base')
 ```

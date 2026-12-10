@@ -4,19 +4,23 @@
 
 | 项 | 值 |
 |----|-----|
-| 当前版本 | **3.10.0** |
-| Maven | `io.coderf.arklab.ui:ui:3.10.0` |
+| 当前版本 | **3.10.1** |
+| Maven | `io.coderf.arklab.ui:ui:3.10.1` |
 | namespace | `io.coderf.arklab.ui` |
 | Gradle 模块 | `:core-form`（原 `:commonui`） |
 
 > **模块重命名**：工程模块由 `commonui` 改为 `core-form`；**包名与 Maven 坐标不变**（`io.coderf.arklab.ui:ui`）。依赖请写 `project(':core-form')` 或上述 Maven 坐标。  
 > 勿与 `io.coderf.arklab.core:ui`（`:core-ui`，Activity 委托层）混淆。
 
-需要与 **core-base ≥2.4.0**、**core-media ≥4.2.0**、**core-network ≥2.0.8** 一起使用。升级说明见 [UPGRADE.md](../UPGRADE.md)。
+需要与 **core-base ≥2.5.0**、**core-media ≥4.2.1**、**core-network ≥2.1.0** 一起使用。升级说明见 [UPGRADE.md](../UPGRADE.md)。
 
 ---
 
 ## 版本
+
+### 3.10.1
+
+小修（跟随 base / media）。无 API 迁移项。
 
 ### 3.10.0
 
@@ -177,7 +181,7 @@ Material3 DayNight；日历选中日默认字色为 `onPrimary`。详见仓库 [
 需要表单 / 通用 UI、超出 `core-base` 内置 widget 时：
 
 ```gradle
-implementation 'io.coderf.arklab.ui:ui:3.10.0'
+implementation 'io.coderf.arklab.ui:ui:3.10.1'
 // 或
 implementation project(':core-form')
 ```

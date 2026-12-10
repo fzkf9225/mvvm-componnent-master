@@ -41,7 +41,8 @@ class WebViewConfig private constructor() {
         private set
 
     /** 是否注入 [WebViewJsBridge]，默认 true */
-    var enableJsBridge: Boolean = true
+    /** 默认关闭；仅受信页再 setEnableJsBridge(true) */
+    var enableJsBridge: Boolean = false
         private set
 
     fun setLoadUrl(loadUrl: String?): WebViewConfig {
@@ -144,7 +145,7 @@ class WebViewConfig private constructor() {
                 .setDomain(bundle.getString(EXTRA_DOMAIN))
                 .setHasToolbar(bundle.getBoolean(EXTRA_TOOLBAR, true))
                 .setHasMenu(bundle.getBoolean(EXTRA_HAS_MENU, true))
-                .setEnableJsBridge(bundle.getBoolean(EXTRA_ENABLE_JS_BRIDGE, true))
+                .setEnableJsBridge(bundle.getBoolean(EXTRA_ENABLE_JS_BRIDGE, false))
         }
 
         @JvmStatic

@@ -61,7 +61,7 @@ class FormMediaUploadViewModel(
         val url = uploadUrl
             ?: throw IllegalStateException("uploadUrl is null; call setUploadUrl or MediaUploadConfig.setUploadUrl")
         val appContext = context.applicationContext
-        for (attachment in attachments!!) {
+        for (attachment in attachments.orEmpty()) {
             uploadOne(appContext, url, attachment)
         }
     }
@@ -77,11 +77,8 @@ class FormMediaUploadViewModel(
                     context,
                     Uri.parse(attachment.path),
                 ) { _, _, _, percent ->
-                    emitStatus(
-                        mobileId,
-                        if (percent == 100) UploadStatusEnum.SUCCESS else UploadStatusEnum.UPLOADING,
-                        percent.toString(),
-                    )
+                    // 拷贝进度 100% 仍是 UPLOADING；SUCCESS 只在 HTTP onSuccess
+                    emitStatus(mobileId, UploadStatusEnum.UPLOADING, percent.toString())
                 } ?: throw IllegalStateException("createTempFilePart returned null")
             }
             repository.upload(url, filePart).collectRequest(

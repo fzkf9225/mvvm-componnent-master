@@ -1,9 +1,9 @@
 package io.coderf.arklab.demo.mqtt
 
 import io.coderf.arklab.base.gateway.MessageGateway
+import io.coderf.arklab.mqtt.AbstractMqttListener
 import io.coderf.arklab.mqtt.MqttClient
 import io.coderf.arklab.mqtt.MqttConfig
-import io.coderf.arklab.mqtt.MqttListener
 import org.eclipse.paho.mqttv5.common.MqttException
 import java.util.concurrent.ConcurrentHashMap
 
@@ -26,7 +26,7 @@ class MqttMessageGateway(
     @Volatile
     private var connected: Boolean = false
 
-    private val internalListener = object : MqttListener {
+    private val internalListener = object : AbstractMqttListener() {
         override fun onConnected(reconnect: Boolean) {
             connected = true
         }

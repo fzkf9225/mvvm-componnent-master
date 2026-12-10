@@ -25,7 +25,10 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.pow
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
+import java.net.SocketException
+import javax.net.ssl.SSLException
 
 /**
  * [NetworkRepository] 业务基类（Flow）。不依赖旧 BaseRepository，可独立单测。
@@ -41,9 +44,10 @@ import kotlin.time.Duration.Companion.milliseconds
  * class UserRepository(private val api: UserApi) :
  *   BaseNetworkRepository(api) {
  *   fun loadUser() = request { api.getUser() }
- *   fun login() = request(enableAuthRetry = false, retryPolicy = RetryPolicy.None) {
+ *   fun login() = request(enableAuthRetry = false, allowTransientRetry = false) {
  *     api.login()
  *   }
+ *   fun save() = request(allowTransientRetry = false) { api.save(body) }
  * }
  * // ViewModel（单次，推荐 Flow 重载）：
  * launchRequest(flow = { userRepository.loadUser() }) { user -> ... }
@@ -55,12 +59,12 @@ import kotlin.time.Duration.Companion.milliseconds
  * ```
  *
  * Loading / Toast / deliverError 等 UI 由 ViewModel `launchRequest` 配置；
- * 本类只接受 [enableAuthRetry] / [retryPolicy] / [timeoutMs] 等数据面参数。
+ * 本类只接受 [enableAuthRetry] / [retryPolicy] / [timeoutMs] / [allowTransientRetry] 等数据面参数。
  *
  * @author fz
- * @version 3.3
+ * @version 3.4
  * @since 1.0
- * @updated 2026/12/9
+ * @updated 2026/12/10
  */
 open class BaseNetworkRepository(
     private val boundApiService: BaseApiService,
@@ -84,20 +88,23 @@ open class BaseNetworkRepository(
      *
      * @param enableAuthRetry 是否在鉴权失败时走 [TokenRefresher] 刷新并重试。
      *   默认 `true`；登录 / 验证码 / 刷新 token 自身等应传 `false`，避免递归刷新。
-     * @param retryPolicy 瞬时网络失败（超时、断网等）的指数退避策略；`null` 用 [RetryPolicy.Default]。
+     * @param retryPolicy 瞬时网络失败（超时、断网等）的指数退避策略；`null` 时按
+     *   [allowTransientRetry] 选用 [RetryPolicy.Default] 或 [RetryPolicy.None]。
      *   业务错误（[io.coderf.arklab.common.base.BaseException]）不会走本策略。
-     *   登录等「失败即停」场景可传 [RetryPolicy.None]。
      * @param timeoutMs 协程层**单次 attempt**超时（毫秒）。`null` / `<=0` 表示不额外限制。
      *   不改写 OkHttp connect/read/write；长连接仍以 ApiRetrofit.Builder 超时为准。
+     * @param allowTransientRetry 写操作请传 `false`（避免 POST 等重复提交）；显式 [retryPolicy] 优先。
      * @param block 实际 suspend API 调用；成功值封装为 [RequestResult.Success]，异常为 [RequestResult.Error]。
      */
     override fun <T> request(
         enableAuthRetry: Boolean,
         retryPolicy: RetryPolicy?,
         timeoutMs: Long?,
+        allowTransientRetry: Boolean,
         block: suspend () -> T
     ): Flow<RequestResult<T>> {
-        val policy = retryPolicy ?: RetryPolicy.Default
+        val policy = retryPolicy
+            ?: if (allowTransientRetry) RetryPolicy.Default else RetryPolicy.None
 
         return flow {
             val data = if (timeoutMs != null && timeoutMs > 0) {
@@ -116,9 +123,15 @@ open class BaseNetworkRepository(
                 val refresher = resolveTokenRefresher()
                 if (enableAuthRetry && refresher != null) {
                     if (refresher.shouldRefresh(cause)) {
+                        // 鉴权重试单独封顶，不占用 / 混入瞬时退避预算
+                        if (attempt >= 1L) {
+                            return@retryWhen false
+                        }
                         return@retryWhen try {
                             refresher.refresh()
                             true
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (_: Exception) {
                             false
                         }
@@ -131,9 +144,11 @@ open class BaseNetworkRepository(
                 // 通用退避仅对瞬时网络失败；业务 BaseException 等与旧栈一致不重试
                 if (!isTransientFailure(cause)) return@retryWhen false
                 if (attempt >= policy.maxRetries) return@retryWhen false
-                val delayMs = (policy.initialDelayMs * policy.factor.pow(attempt.toDouble()))
+                val exp = (policy.initialDelayMs * policy.factor.pow(attempt.toDouble()))
                     .toLong()
                     .coerceAtMost(policy.maxDelayMs)
+                // full jitter：均匀落在 [0, exp]
+                val delayMs = if (exp <= 0L) 0L else Random.nextLong(exp + 1L)
                 delay(delayMs.milliseconds)
                 true
             }
@@ -163,9 +178,12 @@ open class BaseNetworkRepository(
             when (cause) {
                 is TimeoutCancellationException,
                 is SocketTimeoutException,
-                is InterruptedIOException,
                 is ConnectException,
                 is UnknownHostException -> return true
+
+                // 非超时的中断 IO / 连接重置：按瞬时网络失败
+                is InterruptedIOException,
+                is SocketException -> return true
 
                 is AppErrorThrowable -> {
                     return cause.appError is AppError.Network || cause.appError is AppError.Timeout
@@ -178,12 +196,13 @@ open class BaseNetworkRepository(
                             || code == BaseException.ErrorType.BAD_NETWORK.code
                             || code == BaseException.ErrorType.CONNECT_ERROR.code
                             || code == BaseException.ErrorType.NETWORK_UNAVAILABLE.code
-                            || code == BaseException.ErrorType.SSL_ERROR.code
                             || code == BaseException.ErrorType.PROXY_ERROR.code
                             || code == BaseException.ErrorType.SERVICE_UNAVAILABLE.code
+                    // SSL_ERROR 不重试
                 }
-                // HttpException 继承 RuntimeException，不会落入 IOException
-                is IOException -> return true
+                // SSL / 其它 IO（含未细分异常）不重试
+                is SSLException -> return false
+                is IOException -> return false
                 else -> return false
             }
         }

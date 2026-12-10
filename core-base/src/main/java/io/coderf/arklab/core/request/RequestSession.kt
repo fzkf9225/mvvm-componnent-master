@@ -14,13 +14,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *
  * 只负责「如何收集 [RequestResult] 且不漏 Host」；Loading 遮罩与 Job 登记仍由 ViewModel 编排。
  *
- * **多步串行**优先 [awaitSuccess]（失败交 Host 后抛 [AppErrorThrowable]，后续步骤不执行）；
- * 只需副作用、不要返回值时仍可用 [collectSuccess]。
+ * **多步串行必须用 [awaitSuccess] / [awaitRequest]**（失败交 Host 后抛 [AppErrorThrowable]，
+ * 后续步骤不执行）。[collectSuccess] 失败不抛，后续语句仍会执行——多步依赖结果时勿用。
+ * 只需单步副作用、不要返回值时仍可用 [collectSuccess]。
  *
  * @author fz
- * @version 1.1
+ * @version 1.2
  * @since 1.2.0
- * @updated 2026/12/9
+ * @updated 2026/12/10
  */
 class RequestSession(
     scope: CoroutineScope,

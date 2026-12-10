@@ -37,30 +37,27 @@ public class NoticeNotificationUtil extends ContextWrapper {
      * @param id 通知消息id
      */
     public NotificationCompat.Builder showNotification(int id, String title, String content, Intent intent, boolean isVibrate, boolean hasSound, int importance) {
-        NotificationCompat.Builder mBuilder = null;
-        PendingIntent fullScreenPendingIntent = null;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             createNotificationChannel(isVibrate, hasSound, importance);
-            if (intent != null) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    fullScreenPendingIntent = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE);
-                } else {
-                    fullScreenPendingIntent = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT);
-                }
-            }
         }
-        mBuilder = new NotificationCompat.Builder(this, ConstantsHelper.NOTICE_CHANNEL_ID)
+        PendingIntent contentIntent = null;
+        if (intent != null) {
+            int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                    : PendingIntent.FLAG_UPDATE_CURRENT;
+            contentIntent = PendingIntent.getActivity(this, 0, intent, flags);
+        }
+        // 普通 status 通知；不再伪装 CATEGORY_CALL / 全屏 Intent（与 DownloadNotificationUtil 一致）
+        NotificationCompat.Builder mBuilder = new NotificationCompat.Builder(this, ConstantsHelper.NOTICE_CHANNEL_ID)
                 .setContentTitle(title)
                 .setTicker(content)
                 .setContentText(content)
                 .setSmallIcon(AppManager.getAppManager().getAppIcon(this))
                 .setAutoCancel(true)
                 .setDefaults(Notification.DEFAULT_ALL)
-                .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setCategory(Notification.CATEGORY_CALL);
-        if (fullScreenPendingIntent != null) {
-            mBuilder.setFullScreenIntent(fullScreenPendingIntent, true);
-        }
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(Notification.CATEGORY_STATUS)
+                .setContentIntent(contentIntent);
         mManager.notify(id, mBuilder.build());
         return mBuilder;
     }

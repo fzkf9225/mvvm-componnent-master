@@ -2,11 +2,27 @@
 
 本地持久化：Room Database / DAO / Entity，以及 Rx / 协程两套 Repository。
 
-当前版本：**2.0.5**  
-Maven：`io.coderf.arklab.core:db:2.0.5`  
+当前版本：**2.1.0**  
+Maven：`io.coderf.arklab.core:db:2.1.0`  
 namespace：`io.coderf.arklab.core.db`  
 配套 KSP：`io.coderf.arklab.room:room-processor:1.2.0`（见 [room-processor/README.md](../room-processor/README.md)）  
 升级说明：[UPGRADE.md](../UPGRADE.md)；Loading 可取消见 [QuickStart.md](../QuickStart.md)
+
+---
+
+## 2.1.0
+
+`RoomRequestOptions` 收口无效 UI 字段。建议同升 **core-base ≥2.5.0**。详见 [UPGRADE.md §0.0c](../UPGRADE.md#00c-本轮-base-250--network--db-210--form-3101--media--gnss--mqtt--ws)。
+
+| 项 | 说明 |
+|----|------|
+| 删除 | `deliverErrorToUi` / `showErrorToast` 及 Builder 对应方法（对协程栈本就无效） |
+| `noToast()` | `@Deprecated`，等价 `defaults()` |
+| 错误 UI | 协程请用 ViewModel `launchRequest(RequestOptions…)`；Rx 仍由订阅方处理 |
+
+```gradle
+implementation 'io.coderf.arklab.core:db:2.1.0'
+```
 
 ---
 
@@ -26,7 +42,7 @@ launchRequest(RequestOptions.cancellable()) {
 ```
 
 ```gradle
-implementation 'io.coderf.arklab.core:db:2.0.5'
+implementation 'io.coderf.arklab.core:db:2.0.5' // 历史；当前请钉 2.1.0
 ```
 
 ---
@@ -302,7 +318,7 @@ repo.deleteByMobileIds(bean.attachIds)
 - `ksp` → `:room-processor` **1.2.0**（或同源工程 `project(':room-processor')`）
 
 ```gradle
-implementation 'io.coderf.arklab.core:db:2.0.5'
+implementation 'io.coderf.arklab.core:db:2.1.0'
 ksp 'io.coderf.arklab.room:room-processor:1.2.0'
 // 或本仓库
 implementation project(':core-db')

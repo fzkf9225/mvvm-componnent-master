@@ -259,7 +259,8 @@ public class ApiRetrofit {
         /**
          * 是否单例模式
          */
-        private boolean singleInstance = true;
+        /** 默认 false：避免多 baseUrl / 刷新器静默共用首个客户端。需要单例请显式 setSingleInstance(true)。 */
+        private boolean singleInstance = false;
 
         public Builder setSuccessCode(String successCode) {
             this.successCode = successCode;
@@ -486,34 +487,35 @@ public class ApiRetrofit {
                                 }
                             }
 
-                            //添加默认请求头
-                            // 对头部值进行 URL 编码处理
-                            Map<String, String> encodedHeaders = new HashMap<>();
+                            // 仅补充缺省头，保留 Retrofit @Header / @Headers；跳过 null
+                            Request original = chain.request();
                             for (Map.Entry<String, String> entry : requestHeaders.entrySet()) {
                                 String key = entry.getKey();
                                 String value = entry.getValue();
-
-                                if (value != null) {
-                                    // 判断是否包含非 ASCII 字符
-                                    boolean needsEncoding = false;
-                                    for (int i = 0; i < value.length(); i++) {
-                                        if (value.charAt(i) > 127) {
-                                            needsEncoding = true;
-                                            break;
-                                        }
-                                    }
-
-                                    if (needsEncoding) {
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                            value = URLEncoder.encode(value, StandardCharsets.UTF_8);
-                                        } else {
-                                            value = URLEncoder.encode(value, "UTF-8");
-                                        }
+                                if (key == null || value == null) {
+                                    continue;
+                                }
+                                if (original.header(key) != null) {
+                                    continue;
+                                }
+                                boolean needsEncoding = false;
+                                for (int i = 0; i < value.length(); i++) {
+                                    if (value.charAt(i) > 127) {
+                                        needsEncoding = true;
+                                        break;
                                     }
                                 }
-                                encodedHeaders.put(key, value);
+                                if (needsEncoding) {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        value = URLEncoder.encode(value, StandardCharsets.UTF_8)
+                                                .replace("+", "%20");
+                                    } else {
+                                        value = URLEncoder.encode(value, "UTF-8")
+                                                .replace("+", "%20");
+                                    }
+                                }
+                                requestBuilder.header(key, value);
                             }
-                            requestBuilder.headers(Headers.of(encodedHeaders));
 
                             Request request = requestBuilder.build();
                             Response response = chain.proceed(request);

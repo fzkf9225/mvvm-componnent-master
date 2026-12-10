@@ -109,7 +109,8 @@ public class DownloadNotificationUtil extends ContextWrapper {
     }
 
     /**
-     * 发送高优先级全屏通知（用于 APK 下载完成/失败提醒）。
+     * 发送高优先级通知（APK 下载完成/失败）。
+     * 使用普通 status 通知 + 可点击安装 Intent，不再伪装全屏通话类 Intent。
      *
      * @param apkFile 非 null 时通知可点击跳转安装；null 时仅展示文案
      */
@@ -119,19 +120,17 @@ public class DownloadNotificationUtil extends ContextWrapper {
                     ConstantsHelper.DOWNLOAD_CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH);
             mManager.createNotificationChannel(channel);
 
-            PendingIntent fullScreenPendingIntent = null;
+            PendingIntent contentIntent = null;
             if (apkFile != null) {
                 Intent i = new Intent(Intent.ACTION_VIEW);
-                i.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK |
-                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION); //添加这一句表示对目标应用临时授权该Uri所代表的文件
+                i.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                 Uri apkFileUri = FileProvider.getUriForFile(getApplicationContext(),
                         getPackageName() + ".FileProvider", apkFile);
                 i.setDataAndType(apkFileUri, "application/vnd.android.package-archive");
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    fullScreenPendingIntent = PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_IMMUTABLE);
-                } else {
-                    fullScreenPendingIntent = PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_UPDATE_CURRENT);
-                }
+                int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                        ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                        : PendingIntent.FLAG_UPDATE_CURRENT;
+                contentIntent = PendingIntent.getActivity(this, 0, i, flags);
             }
             NotificationCompat.Builder notificationBuilder =
                     new NotificationCompat.Builder(this, ConstantsHelper.DOWNLOAD_CHANNEL_ID)
@@ -141,9 +140,9 @@ public class DownloadNotificationUtil extends ContextWrapper {
                             .setAutoCancel(true)
                             .setSmallIcon(AppManager.getAppManager().getAppIcon(this))
                             .setDefaults(Notification.DEFAULT_ALL)
-                            .setPriority(NotificationCompat.PRIORITY_MAX)
-                            .setCategory(Notification.CATEGORY_CALL)
-                            .setFullScreenIntent(fullScreenPendingIntent, true);
+                            .setPriority(NotificationCompat.PRIORITY_HIGH)
+                            .setCategory(Notification.CATEGORY_STATUS)
+                            .setContentIntent(contentIntent);
             mManager.notify(notifyId, notificationBuilder.build());
         }
     }

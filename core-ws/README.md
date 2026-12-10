@@ -2,9 +2,10 @@
 
 可复用的 Android WebSocket 组件库（OkHttp），面向多通道、可配置、Java / Kotlin 双友好。
 
-当前版本：**1.0.1**  
-Maven 坐标：`io.coderf.arklab.ws:ws:1.0.1`
+当前版本：**1.0.3**  
+Maven 坐标：`io.coderf.arklab.ws:ws:1.0.3`
 
+**1.0.3**：小修。  
 **1.0.1**：`onOpen` 对过期连接 early-return，避免乱序回调。
 
 > **边界**：本库只提供连接 / 逻辑频道编排 / Presence / Lifecycle / 重连 UX 等基础能力。  

@@ -1,7 +1,6 @@
 package io.coderf.arklab.user.repository
 
 import io.coderf.arklab.core.bean.RequestResult
-import io.coderf.arklab.core.bean.RetryPolicy
 import io.coderf.arklab.core.network.BaseNetworkRepository
 import io.coderf.arklab.user.api.UserAccountHelper
 import io.coderf.arklab.user.api.UserApiService
@@ -27,13 +26,13 @@ class LoginRepositoryImpl @Inject constructor(
 ) : BaseNetworkRepository(api) {
 
     fun getImageCode(randomNumber: String): Flow<RequestResult<GraphicVerificationCodeBean>> {
-        return request(enableAuthRetry = false, retryPolicy = RetryPolicy.None) {
+        return request(enableAuthRetry = false, allowTransientRetry = false) {
             api.getImageCodeSuspend(randomNumber)
         }
     }
 
     fun login(requestLoginBean: RequestLoginBean): Flow<RequestResult<UserInfo>> {
-        return request(enableAuthRetry = false, retryPolicy = RetryPolicy.None) {
+        return request(enableAuthRetry = false, allowTransientRetry = false) {
             try {
                 val tokenBean = api.getTokenSuspend(requestLoginBean)
                 // 登录只保证拿到访问令牌；refresh_token 视服务端而定，有则存、无则跳过

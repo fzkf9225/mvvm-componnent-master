@@ -1,7 +1,7 @@
 # 五分钟快速入门
 
-> 对应各模块 `build.gradle` 发布号：**common `4.8.1`** · **core-base `2.4.0`** · **core-network `2.0.8`** · **core-db `2.0.5`** · **core-ui `1.3.2`** · **core-utils `1.2.3`** · **core-log `1.2.1`** · **core-form `3.10.0`** · **core-media `4.2.0`** · **core-speak `1.1.3`** · **core-ws `1.0.1`** · **core-gnss `4.0.2`**。主题为 **Material3 DayNight**（Views + Material Components，不是 Compose）。
-> **本轮：** `awaitSuccess`、Form `chooseType` / 协程上传、media `SHEET`、ApiRetrofit 去内置验签。见 [UPGRADE.md §0.0b](./UPGRADE.md#00b-本轮-base-240--network-208--db-205--form-310--media-42--speak-113)。
+> 对应各模块 `build.gradle` 发布号：**common `4.8.1`** · **core-base `2.5.0`** · **core-network `2.1.0`** · **core-db `2.1.0`** · **core-ui `1.3.3`** · **core-utils `1.2.5`** · **core-log `1.3.0`** · **core-form `3.10.1`** · **core-media `4.2.1`** · **core-speak `1.1.3`** · **core-ws `1.0.3`** · **core-mqtt `1.6.4`** · **core-gnss `4.1.3`**。主题为 **Material3 DayNight**（Views + Material Components，不是 Compose）。
+> **本轮：** MMKV Secure、Host `Channel<AppError>`、`allowTransientRetry`。见 [UPGRADE.md §0.0c](./UPGRADE.md#00c-本轮-base-250--network--db-210--form-3101--media--gnss--mqtt--ws)。
 > **core-base 2.2.0**：页面可走 DataBinding 或 ViewBinding（`BaseVb*`）；空壳页推荐 VB。见 [UPGRADE.md §0.0](./UPGRADE.md#00-core-base-220viewbinding-双轨兼容增补)。
 > 新代码只走协程：网络用 `BaseNetworkRepository`，本地库用 `RoomDataRepository`。RxJava3 的 `RepositoryImpl` / `RoomRepositoryImpl` 只留给存量，不要再写新接口。
 > 模块说明见 [MODULES.md](MODULES.md)。升级见 [UPGRADE.md](UPGRADE.md)。2.0 破坏性变更见 [MIGRATION-2.0.0.md](./MIGRATION-2.0.0.md)。
@@ -45,24 +45,24 @@
 
 ### 2.2 版本目录
 
-`libs.versions.toml` 按当前发布号填写。`common` 是门面，Maven 宿主仍要显式钉住 `core-base` / `core-network` / `core-db`，不要只升 `common`。`core-base` 请钉 **2.4.0**。
+`libs.versions.toml` 按当前发布号填写。`common` 是门面，Maven 宿主仍要显式钉住 `core-base` / `core-network` / `core-db`，不要只升 `common`。`core-base` 请钉 **2.5.0**。
 
 ```toml
 annotation = "3.3.2"
 roomProcessor = "1.2.0"
-coreForm = "3.10.0"
-coreGnss = "4.0.2"
-coreMedia = "4.2.0"
+coreForm = "3.10.1"
+coreGnss = "4.1.3"
+coreMedia = "4.2.1"
 commonVersion = "4.8.1"
-coreNetwork = "2.0.8"
-coreDb = "2.0.5"
-coreBase = "2.4.0"
-coreUi = "1.3.2"
-coreUtils = "1.2.3"
-coreLog = "1.2.1"
+coreNetwork = "2.1.0"
+coreDb = "2.1.0"
+coreBase = "2.5.0"
+coreUi = "1.3.3"
+coreUtils = "1.2.5"
+coreLog = "1.3.0"
 coreAutosize = "1.1.0"
-coreWs = "1.0.1"
-coreMqtt = "1.6.2"
+coreWs = "1.0.3"
+coreMqtt = "1.6.4"
 [libraries]
 base-common = { module = "io.coderf.arklab.common:common", version.ref = "commonVersion" }
 base-core-base = { module = "io.coderf.arklab.core:base", version.ref = "coreBase" }
@@ -81,7 +81,7 @@ base-annotation = { module = "io.coderf.arklab.annotation:annotation", version.r
 room-processor = { module = "io.coderf.arklab.room:room-processor", version.ref = "roomProcessor" }
 ```
 
-业务模块（建议显式钉 base，确保拿到 2.4.0 API）：
+业务模块（建议显式钉 base，确保拿到 2.5.0 API）：
 
 ```groovy
 implementation libs.base.common

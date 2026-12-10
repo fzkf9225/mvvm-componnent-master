@@ -4,6 +4,7 @@ import io.coderf.arklab.common.base.BaseException
 import io.coderf.arklab.core.bean.RequestResult
 import io.coderf.arklab.core.request.AppError
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
@@ -86,7 +87,13 @@ open class BaseRoomRepository : RoomRepository {
                 )
             }
             .catch { throwable ->
-                if (throwable is CancellationException) throw throwable
+                // withTimeout 抛 TimeoutCancellationException（也是 CancellationException）；
+                // 须映射为 Error，否则 launchRequest 无 Toast / awaitSuccess 无结果。
+                if (throwable is CancellationException
+                    && throwable !is TimeoutCancellationException
+                ) {
+                    throw throwable
+                }
                 sessionHolder[0]?.error(throwable)
                 emit(RequestResult.Error(AppError.from(throwable)))
             }

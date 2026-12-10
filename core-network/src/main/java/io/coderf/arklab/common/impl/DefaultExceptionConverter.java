@@ -12,7 +12,11 @@ import org.json.JSONException;
 
 import java.io.InterruptedIOException;
 import java.net.ConnectException;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+
+import javax.net.ssl.SSLException;
 
 import io.coderf.arklab.common.base.BaseException;
 import io.coderf.arklab.common.inter.ExceptionConverter;
@@ -27,9 +31,10 @@ import retrofit2.Response;
  * 需优先解析 errorBody，避免一律提示「服务器或网络异常」。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2025/10/11 10:41
+ * @updated 2026/12/10
  */
 public class DefaultExceptionConverter implements ExceptionConverter {
     @Override
@@ -43,8 +48,17 @@ public class DefaultExceptionConverter implements ExceptionConverter {
                 return business;
             }
             return BaseException.asNetworkError(e);
-        } else if (e instanceof ConnectException || e instanceof UnknownHostException) {
+        } else if (e instanceof SSLException) {
+            return new BaseException(
+                    BaseException.ErrorType.SSL_ERROR.getMsg(),
+                    e,
+                    BaseException.ErrorType.SSL_ERROR.getCode());
+        } else if (e instanceof ConnectException
+                || e instanceof UnknownHostException
+                || e instanceof SocketException) {
             return BaseException.asConnectError(e);
+        } else if (e instanceof SocketTimeoutException) {
+            return BaseException.asTimeoutError(e);
         } else if (e instanceof InterruptedIOException) {
             return BaseException.asTimeoutError(e);
         } else if (e instanceof JsonParseException || e instanceof JSONException || e instanceof ParseException) {

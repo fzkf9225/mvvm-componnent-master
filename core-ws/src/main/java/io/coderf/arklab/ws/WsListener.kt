@@ -7,10 +7,11 @@ package io.coderf.arklab.ws
  * 连接类回调是否切主线程由 [WsConfig.dispatchConnectOnMainThread] 控制；
  * 消息类回调是否切主线程由 [WsConfig.dispatchMessageOnMainThread] 控制。
  *
- * Java 项目可继承 [AbstractWsListener]，只覆写关心的方法。
+ * 接口方法无默认实现，避免 Kotlin default → JVM bridge 让 Java 覆写时刷「覆盖 bridge 方法」警告。
+ * Java / 只关心部分回调时请继承 [AbstractWsListener]。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2026/10/30
  */
@@ -21,13 +22,13 @@ interface WsListener {
      *
      * @param reconnect 是否为断线后的重连成功
      */
-    fun onConnected(reconnect: Boolean) {}
+    fun onConnected(reconnect: Boolean)
 
     /**
      * 意外断连（网络中断等）；若配置了重连，后续还会收到 [onReconnecting]。
      * 主动 [io.coderf.arklab.ws.core.WsConnection.disconnect] 不会触发。
      */
-    fun onDisconnected() {}
+    fun onDisconnected()
 
     /**
      * 正在安排下一次重连（自定义有限重连策略下每次重试前触发；无限退避模式不触发）。
@@ -36,41 +37,52 @@ interface WsListener {
      * @param maxAttempts 最大重连次数
      * @param nextRetryDelaySeconds 距离下次发起连接还有多少秒
      */
-    fun onReconnecting(attempt: Int, maxAttempts: Int, nextRetryDelaySeconds: Int) {}
+    fun onReconnecting(attempt: Int, maxAttempts: Int, nextRetryDelaySeconds: Int)
 
     /**
      * 已达最大重连次数，不再重连（彻底断连）。
      * 仅当 [WsConfig.maxReconnectAttempts] 非 null 时可能触发。
      */
-    fun onReconnectExhausted() {}
+    fun onReconnectExhausted()
 
     /** 连接 / 协议级错误 */
-    fun onError(exception: WsException?) {}
+    fun onError(exception: WsException?)
 
     /**
      * 收到下行文本消息。
      *
      * @param text UTF-8 文本；二进制请使用 [onMessageRaw]
      */
-    fun onMessage(text: String) {}
+    fun onMessage(text: String)
 
     /**
      * 收到下行原始消息（含二进制）。
      *
-     * 默认空实现；与 [onMessage] 在文本帧场景都会触发。
+     * 空实现在 [AbstractWsListener]；与 [onMessage] 在文本帧场景都会触发。
      */
-    fun onMessageRaw(message: WsRawMessage) {}
+    fun onMessageRaw(message: WsRawMessage)
 
     /** 文本 / 二进制发送完成（OkHttp 入队成功并不等于对端已收） */
-    fun onDeliveryComplete() {}
+    fun onDeliveryComplete()
 }
 
 /**
- * [WsListener] 的空实现基类，便于 Java 只覆写部分回调。
+ * [WsListener] 的空实现基类，便于 Java / Kotlin 只覆写部分回调。
+ *
+ * 空实现写在此类而非接口 default，这样 Java 匿名类 `@Override` 覆盖的是真实方法而非 bridge。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2026/10/30
  */
-abstract class AbstractWsListener : WsListener
+abstract class AbstractWsListener : WsListener {
+    override fun onConnected(reconnect: Boolean) {}
+    override fun onDisconnected() {}
+    override fun onReconnecting(attempt: Int, maxAttempts: Int, nextRetryDelaySeconds: Int) {}
+    override fun onReconnectExhausted() {}
+    override fun onError(exception: WsException?) {}
+    override fun onMessage(text: String) {}
+    override fun onMessageRaw(message: WsRawMessage) {}
+    override fun onDeliveryComplete() {}
+}

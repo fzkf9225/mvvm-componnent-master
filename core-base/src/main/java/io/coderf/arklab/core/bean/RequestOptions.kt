@@ -137,10 +137,16 @@ data class RetryPolicy(
     val factor: Double = 2.0
 ) {
     companion object {
+        /** 读请求瞬时失败退避（默认）。 */
         @JvmField
         val Default = RetryPolicy()
 
+        /** 不重试：写操作（POST/PUT/PATCH/DELETE）或失败即停场景。 */
         @JvmField
         val None = RetryPolicy(maxRetries = 0)
+
+        /** 写请求别名，等同 [None]。 */
+        @JvmField
+        val Write = None
     }
 }

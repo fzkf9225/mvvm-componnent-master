@@ -55,6 +55,13 @@ abstract class NetworkPagingRepository<T : Any, Q : PagingQuery>(
         enableAuthRetry: Boolean = true,
         retryPolicy: RetryPolicy? = null,
         timeoutMs: Long? = null,
+        allowTransientRetry: Boolean = true,
         block: suspend () -> R
-    ): Flow<RequestResult<R>> = request(enableAuthRetry, retryPolicy, timeoutMs, block)
+    ): Flow<RequestResult<R>> = request(
+        enableAuthRetry = enableAuthRetry,
+        retryPolicy = retryPolicy,
+        timeoutMs = timeoutMs,
+        allowTransientRetry = allowTransientRetry,
+        block = block,
+    )
 }

@@ -4,8 +4,8 @@
 
 | 项 | 值                                    |
 |----|--------------------------------------|
-| 当前版本 | **4.2.0**                            |
-| Maven | `io.coderf.arklab.media:media:4.2.0` |
+| 当前版本 | **4.2.1**                            |
+| Maven | `io.coderf.arklab.media:media:4.2.1` |
 | namespace | `io.coderf.arklab.media`             |
 | Gradle 模块 | `:core-media`（原 `:commonmedia`）      |
 
@@ -48,7 +48,7 @@
 
 ```gradle
 // app
-implementation 'io.coderf.arklab.media:media:4.2.0'
+implementation 'io.coderf.arklab.media:media:4.2.1'
 ```
 
 Demo 参考：`app/.../media/MediaHelperGateway`、`MediaGatewayModule`、`MediaActivity`。
@@ -157,6 +157,10 @@ mediaGateway.previewImages(uris, startIndex = 0)
 ---
 
 ## 版本变更
+
+### 4.2.1 — 2026-12-10
+
+小修。无 API 迁移项。
 
 ### 4.2.0 — 2026-12-09
 

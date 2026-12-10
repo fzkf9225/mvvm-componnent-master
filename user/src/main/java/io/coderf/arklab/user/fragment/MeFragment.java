@@ -70,8 +70,21 @@ public class MeFragment extends BaseFragment<EmptyViewModel, MeFragmentBinding> 
 
     @Override
     protected void initData(Bundle bundle) {
+        bindUserHeader();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        // 从登录页返回时 Fragment 可能仍存活，需重新绑定头像区
+        bindUserHeader();
+    }
+
+    private void bindUserHeader() {
         if (UserAccountHelper.isLogin()) {
             binding.setUser(UserAccountHelper.getUser());
+        } else {
+            binding.setUser(null);
         }
     }
 }

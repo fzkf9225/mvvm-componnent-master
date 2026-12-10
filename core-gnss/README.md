@@ -2,10 +2,11 @@
 
 可选定位能力库：GNSS / NMEA 及 GPX/CSV 等轨迹记录辅助。实时位置上报请由宿主接入 `core-ws` / HTTP 等通道，本库不再内置 Socket 上传。
 
-当前版本：**4.1.0**  
-Maven：`io.coderf.arklab.gnss:core-gnss:4.1.0`  
+当前版本：**4.1.3**  
+Maven：`io.coderf.arklab.gnss:core-gnss:4.1.3`  
 namespace：`io.coderf.arklab.gnss`
 
+**4.1.3**：小修（权限 / 清单等）。  
 **4.1.0**：宿主推荐入口收敛为 `GpsStarter`；抽取可测 `LocationPipeline`；叶节点 Kotlin 化；显式 `api` 传递 `lifecycle` / `coroutines`。  
 **4.0.2**：fallback 前台通知与业务渠道复用；坐标系转换等增强。  
 **4.0.0（破坏性）**：模块由 `googlegps` 重命名为 `core-gnss`；包名 `io.coderf.arklab.googlegps` → `io.coderf.arklab.gnss`；Maven 坐标改为 `io.coderf.arklab.gnss:core-gnss`（无旧坐标兼容）。另含可选系统 Fused / `getCurrentLocation` / `LocationRequest` 等增强。  
@@ -132,7 +133,7 @@ Maven 宿主引入 `core-gnss` 后即可使用 Flow API，无需再手写补齐�
 App 需要定位能力时按需引入：
 
 ```gradle
-implementation 'io.coderf.arklab.gnss:core-gnss:4.1.0'
+implementation 'io.coderf.arklab.gnss:core-gnss:4.1.3'
 // 或
 implementation project(':core-gnss')
 ```

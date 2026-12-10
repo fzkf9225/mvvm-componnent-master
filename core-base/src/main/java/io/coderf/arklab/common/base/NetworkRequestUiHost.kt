@@ -1,14 +1,18 @@
 package io.coderf.arklab.common.base
 
-import androidx.lifecycle.MutableLiveData
+import android.util.Log
 import io.coderf.arklab.core.request.AppError
 import io.coderf.arklab.core.request.LoadingCancelPolicy
 import io.coderf.arklab.core.request.LoadingTicket
 import io.coderf.arklab.core.request.RequestUi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * ViewModel 侧请求 UI 状态宿主（只写状态，不碰页面）。
@@ -17,17 +21,23 @@ import kotlinx.coroutines.flow.update
  * 每次开关都整表替换，完成顺序打乱也不会关掉另一次请求。页面收集 [loadingState]，
  * 内容没变不会重复下发。
  *
- * Toast / 业务码是一次性事件，仍放在 [UiEvent] 里。观察方必须
- * [UiEvent.getContentIfNotHandled]，旋转或重新订阅不会再弹一次、也不会再次跳登录。
+ * 错误是一次性事件：经有界 [Channel] 排队，[NetworkRequestUiBinder] 在 STARTED
+ * 时逐条 [RequestUi.showError]。Business / Network / Unknown 等保留完整类型，
+ * 不会被压成 String；后台积压的事件回前台后按序补投，旋转不重放已消费项。
  *
  * @author fz
- * @version 2.2
+ * @version 2.3
  * @since 1.0
- * @updated 2026/11/20
+ * @updated 2026/12/10
  */
 class NetworkRequestUiHost : RequestUi {
 
-    private val snapshot = kotlinx.coroutines.flow.MutableStateFlow(LoadingBoard())
+    private val snapshot = MutableStateFlow(LoadingBoard())
+
+    private val errors = Channel<AppError>(capacity = Channel.BUFFERED)
+
+    /** 错误 Channel 单消费者门闩，避免 Activity + Fragment 对同一 Host 双 collect。 */
+    private val errorBinderClaimed = AtomicBoolean(false)
 
     /**
      * 当前遮罩。新收集者立刻拿到现在这一帧；文案、省略号、取消策略都没变时不重复下发。
@@ -36,19 +46,29 @@ class NetworkRequestUiHost : RequestUi {
         .map { it.loading }
         .distinctUntilChanged()
 
-    /** 非业务错误 Toast。一次性事件，新观察者不会重放上一条。 */
-    val toast = MutableLiveData<UiEvent<String>>()
+    /**
+     * 请求错误事件流（单消费者）。由 [NetworkRequestUiBinder] 收集并转发到页面 [RequestUi.showError]。
+     */
+    val errorEvents: Flow<AppError> = errors.receiveAsFlow()
 
-    /** 业务码（登录过期 / 无权限等）。一次性事件，避免旋转后再次跳登录。 */
-    val errorCode = MutableLiveData<UiEvent<BaseResponse<*>>>()
+    /**
+     * 尝试占用错误流收集权；失败表示已有 Binder 在收集。
+     * [NetworkRequestUiBinder] 在 STARTED 区间 claim，离开时 [releaseErrorBinder]。
+     */
+    fun tryClaimErrorBinder(): Boolean = errorBinderClaimed.compareAndSet(false, true)
+
+    /** 释放错误流收集权，供页面重建后再次 bind。 */
+    fun releaseErrorBinder() {
+        errorBinderClaimed.set(false)
+    }
 
     /**
      * 便捷 Toast（非 RequestUi 契约方法）。业务主动提示可调用；
-     * 请求错误请优先 [showError]。
+     * 请求错误请优先 [showError]。文案经同一错误队列以 [AppError.Unknown] 投递。
      */
     fun showToast(msg: String?) {
         if (!msg.isNullOrEmpty()) {
-            toast.postValue(UiEvent(msg))
+            offerError(AppError.Unknown(msg, null))
         }
     }
 
@@ -126,22 +146,21 @@ class NetworkRequestUiHost : RequestUi {
     }
 
     override fun showError(error: AppError) {
-        if (error is AppError.Business) {
-            val response: BaseResponse<*> = BaseResponse<Any?>(error.code, error.message)
-            errorCode.postValue(UiEvent(response))
+        if (error === AppError.Cancelled) {
             return
         }
-        if (error == AppError.Cancelled) {
-            return
-        }
-        val msg = error.message
-        if (msg.isNotEmpty()) {
-            toast.postValue(UiEvent(msg))
-        }
+        offerError(error)
     }
 
     override fun onBusinessCode(code: String, message: String) {
         showError(AppError.Business(code, message))
+    }
+
+    private fun offerError(error: AppError) {
+        val result = errors.trySend(error)
+        if (result.isFailure) {
+            Log.w(TAG, "errorEvents buffer full, dropped: $error")
+        }
     }
 
     private fun begin(
@@ -257,5 +276,9 @@ class NetworkRequestUiHost : RequestUi {
                 )
             }
         }
+    }
+
+    companion object {
+        private const val TAG = "NetworkRequestUiHost"
     }
 }

@@ -35,7 +35,8 @@ import kotlin.concurrent.Volatile
  */
 class UpdateManager private constructor() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val supervisorJob = SupervisorJob()
+    private val scope = CoroutineScope(supervisorJob + Dispatchers.Main.immediate)
 
     /**
      * 正在下载的 URL 列表（合并协程 Client + 存量 Rx Manager，供更新对话框防重复）。
@@ -371,6 +372,7 @@ class UpdateManager private constructor() {
     }
 
     private fun handleUpdateFailure(context: Activity, throwable: Throwable) {
+        val appCtx = context.applicationContext
         if (throwable is BaseException) {
             val code = throwable.errorCode
             if (BaseException.ErrorType.DOWNLOAD_URL_404.code == code
@@ -380,7 +382,7 @@ class UpdateManager private constructor() {
                 || BaseException.ErrorType.STORAGE_PERMISSION_DENIED.code == code
             ) {
                 Toast.makeText(
-                    context,
+                    appCtx,
                     throwable.errorMsg.orEmpty().ifBlank { "下载失败" },
                     Toast.LENGTH_SHORT
                 ).show()
@@ -392,7 +394,7 @@ class UpdateManager private constructor() {
         } else {
             throwable.message
         }.orEmpty().ifBlank { "新版本下载失败" }
-        DownloadNotificationUtil(context.applicationContext)
+        DownloadNotificationUtil(appCtx)
             .sendNotificationFullScreen(Random().nextInt(), "新版本下载失败", message, null)
     }
 

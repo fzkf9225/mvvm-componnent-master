@@ -3,8 +3,6 @@ package io.coderf.arklab.common.widget.customview;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.TypedArray;
-import android.os.Build;
-import android.os.Environment;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.webkit.WebView;
@@ -88,10 +86,7 @@ public class ConfigurableWebView extends WebView {
         WebViewUtil.applyProfile(this, settingsProfile);
         rebuildAssetLoader(domain);
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            getSettings().setAllowUniversalAccessFromFileURLs(true);
-            getSettings().setAllowFileAccessFromFileURLs(true);
-        }
+        // 本地页走 AssetLoader 虚拟 https 源，不再放开 file:// 跨域（API 26–28 亦关闭）
 
         webViewClient = new ConfigurableWebViewClient(assetLoader);
         webViewClient.setLocalNavigationContext(getContext(), domain);
@@ -101,7 +96,8 @@ public class ConfigurableWebView extends WebView {
     }
 
     /**
-     * 按域名重建 AssetLoader（assets + 沙盒 files + external + 下载目录）。
+     * 按域名重建 AssetLoader（assets + 应用沙盒 files / external）。
+     * <p>不再映射公共 {@code DIRECTORY_DOWNLOADS}，避免与私有目录同 origin。</p>
      */
     private void rebuildAssetLoader(@NonNull String domainName) {
         // 使用 https 虚拟源（默认），满足 H5 Geolocation 等「仅安全源」限制
@@ -116,10 +112,6 @@ public class ConfigurableWebView extends WebView {
         File externalDir = getContext().getExternalFilesDir(null);
         if (externalDir != null) {
             builder.addPathHandler("/external/", new StoragePathHandler(externalDir));
-        }
-        File downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-        if (downloadDir != null) {
-            builder.addPathHandler("/download/", new StoragePathHandler(downloadDir));
         }
         assetLoader = builder.build();
         if (webViewClient != null) {

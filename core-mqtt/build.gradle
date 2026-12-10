@@ -70,7 +70,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.mqtt'
                 artifactId = 'mqtt'
-                version = '1.6.3'
+                version = '1.6.4'
             }
         }
         repositories {

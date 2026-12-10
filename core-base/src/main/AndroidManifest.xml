@@ -22,9 +22,7 @@
     <uses-permission android:name="android.permission.INTERNET" /> <!-- 允许应用访问网络，进行网络请求 -->
 
     <!-- 允许应用读写用户的外部存储器 -->
-    <uses-permission android:name="android.permission.LOCAL_MAC_ADDRESS" tools:ignore="ProtectedPermissions" /> <!-- 获取本地MAC地址，通常需要系统权限 -->
-
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" /> <!-- Android 10及以下版本写入外部存储的权限，高版本受限 -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" /> <!-- 仅旧版写入共享存储；29+ 用应用专属目录 / MediaStore -->
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" /> <!-- 检测网络连接状态，判断是否有网络 -->
 
@@ -36,10 +34,6 @@
 
     <uses-permission android:name="android.permission.VIBRATE" /> <!-- 控制振动器，让设备振动 -->
 
-    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" /> <!-- 访问应用使用情况统计，需要用户手动授权 -->
-
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" /> <!-- 显示悬浮窗，用于开启 debug 版本的应用在6.0 系统上 层叠窗口权限 -->
-
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" /> <!-- 获取粗略位置信息，基于网络(基站/WiFi) -->
 
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" /> <!-- 改变WiFi状态，如开启/关闭WiFi -->
@@ -50,29 +44,11 @@
 
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" /> <!-- 改变网络连接状态，如切换移动数据 -->
 
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" /> <!-- 管理所有外部存储访问，Google Play审核严格，需合理用途 -->
-
-    <!-- 百度地图start -->
-    <uses-permission android:name="com.android.launcher.permission.READ_SETTINGS" /> <!-- 读取设置，可能用于检测设备配置 -->
-
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" /> <!-- 用于访问wifi网络信息，wifi信息会用于进行网络定位 -->
-
-    <uses-permission android:name="android.permission.CALL_PHONE" /> <!-- 直接拨打电话的权限 -->
-
-    <uses-permission android:name="android.permission.BAIDU_LOCATION_SERVICE" /> <!-- 百度地图特有的定位服务权限 -->
-
-    <uses-permission android:name="android.permission.PROCESS_OUTGOING_CALLS" /> <!-- 监控、重定向外拨电话，Android 10+已废弃 -->
 
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" /> <!-- 修改全局音频设置，如音量、通话音量 -->
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" /> <!-- 使用麦克风录制音频 -->
-    <!-- 百度地图end -->
-
-    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" /> <!-- 使用全屏Intent，如来电显示全屏界面 -->
-
-    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" /> <!-- 结束后台进程，清理内存 -->
-
-    <uses-feature android:name="android.hardware.telephony" android:required="false"/> <!-- 声明应用可能需要电话功能，但非必需 -->
 
     <uses-permission android:name="android.permission.CAMERA" /> <!-- 用于扫描二维码，访问相机设备 -->
 
@@ -108,7 +84,7 @@
         <activity
             android:name=".activity.VideoPlayerActivity"
             android:configChanges="keyboardHidden|orientation|screenSize"
-            android:exported="true"
+            android:exported="false"
             android:screenOrientation="sensorLandscape"
             android:windowSoftInputMode="stateHidden|adjustResize" />
         <!-- InitProvider 已迁至 :core-autosize -->

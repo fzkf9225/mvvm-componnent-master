@@ -131,8 +131,13 @@ internal object RoomRepositorySupport {
         var chain = source
             .defaultIfEmpty(emptyList())
             .subscribeOn(Schedulers.io())
+        // Room 观察型 Flowable 首发后会长期挂起等表变更；inter-item timeout 会在静默
+        // timeoutSeconds 后误杀。只限制「等到第一次 onNext / onComplete / onError」。
         if (options.timeoutSeconds > 0) {
-            chain = chain.timeout(options.timeoutSeconds, TimeUnit.SECONDS)
+            chain = chain.timeout(
+                Flowable.timer(options.timeoutSeconds, TimeUnit.SECONDS),
+                { Flowable.never<Long>() }
+            )
         }
         val loading = LoadingLease()
         if (options.isThrowOnEmptyList) {

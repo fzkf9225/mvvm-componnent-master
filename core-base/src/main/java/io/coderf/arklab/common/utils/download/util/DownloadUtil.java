@@ -49,8 +49,7 @@ public class DownloadUtil {
         }
         Intent i = new Intent(Intent.ACTION_VIEW);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            i.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK |
-                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            i.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             Uri apkFileUri = FileProvider.getUriForFile(mContext.getApplicationContext(),
                     mContext.getPackageName() + ".FileProvider", apkFile);
             i.setDataAndType(apkFileUri, "application/vnd.android.package-archive");

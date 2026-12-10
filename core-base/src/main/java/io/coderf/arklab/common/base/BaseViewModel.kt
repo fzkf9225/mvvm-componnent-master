@@ -32,14 +32,16 @@ import kotlinx.coroutines.withContext
  * launchRequest(options, state = _uiState, flow = { repository.load(id) })
  * ```
  *
- * **多步编排**（Session 版；依赖上一步结果时优先 await）：
+ * **多步编排**（Session 版）：
  * ```
  * launchRequest(RequestOptions.cancellable()) {
- *     val data = a().awaitSuccess()
+ *     val data = a().awaitSuccess()   // 失败抛 AppErrorThrowable，后续不执行
  *     b(data).awaitSuccess()
  * }
- * // 无返回值串联仍可用 collectSuccess；失败不抛，后续顺序语句仍会执行。
  * ```
+ * **依赖上一步结果或「一步失败则整段中止」必须用 [RequestSession.awaitSuccess] /
+ * [RequestSession.awaitRequest]**。`collectSuccess` 失败只回调、不抛，后续语句仍会跑——
+ * 多步串联误用会「失败后继续」。
  *
  * **禁止**在 Session 块内对 `Flow<RequestResult<*>>` 裸 `.collect` / `.first()`：
  * 否则 Error 不会进入 Host（无 Toast / 登录跳转）。
@@ -49,9 +51,9 @@ import kotlinx.coroutines.withContext
  * Rx 存量见过时基类 [BaseRxViewModel]（Demo：`LegacyRxSampleViewModel`）。
  *
  * @author fz
- * @version 3.4
+ * @version 3.5
  * @since 1.0
- * @updated 2026/12/9
+ * @updated 2026/12/10
  */
 open class BaseViewModel(
     application: Application
@@ -133,7 +135,10 @@ open class BaseViewModel(
                 }
             }
         }
-        uiRequestTracker.track(job)
+        // 仅遮罩请求纳入 cancelUiRequests，避免 silent 刷新被一并取消
+        if (options.showLoading) {
+            uiRequestTracker.track(job)
+        }
         return job
     }
 

@@ -10,11 +10,10 @@ import androidx.paging.cachedIn
 import io.coderf.arklab.common.viewmodel.BasePagingViewModel
 import io.coderf.arklab.core.bean.PagingQuery
 import io.coderf.arklab.core.request.AppError
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 
@@ -35,15 +34,18 @@ import kotlinx.coroutines.yield
  * 更新 [pagingQuery] 默认**不会**自动请求；需要重新拉数时显式调用 [refreshData]，
  * 或 [updatePagingQuery] 时传入 `refresh = true`。
  *
+ * [dataFlow] 为 `flatMapLatest` + [cachedIn] 的 [Flow]，**不再**把 [PagingData] 塞进
+ * [StateFlow]（PagingData 只能被成功收集一次，生命周期重订会导致空列表）。
+ *
  * @param T  列表元素类型（Paging3 要求非空）
  * @param Q  业务查询参数类型，须继承 [PagingQuery]
  * @param application      Android Application，交给 [BasePagingViewModel]
  * @param pagingRepository 网络分页仓库；[createPagingSource] 默认据此创建 [NetworkPagingSource]
  *
  * @author fz
- * @version 2.4
+ * @version 2.5
  * @since 1.0
- * @updated 2026/12/4 补充字段 / 参数注释
+ * @updated 2026/12/10 分页流改为 flatMapLatest，避免 StateFlow 囤 PagingData
  */
 abstract class NetworkFlowPagingViewModel<
         T : Any,
@@ -65,15 +67,22 @@ abstract class NetworkFlowPagingViewModel<
     }
 
     /**
-     * 分页数据可写源；仅本类 [refreshData] 写入，对外只暴露只读 [dataFlow]。
+     * 刷新代数；`-1` 表示尚未就绪（等 init yield 后首次 [refreshData]）。
+     * 递增后 [dataFlow] 经 [flatMapLatest] 重建 [Pager]。
      */
-    protected val _pagingDataFlow = MutableStateFlow<PagingData<T>>(PagingData.empty())
+    private val refreshGeneration = MutableStateFlow(-1)
 
     /**
      * 对外分页数据流。Fragment / Activity 在 `STARTED` 生命周期内 collect，
      * 再 `adapter.submitData(lifecycle, pagingData)`。
+     *
+     * 类型为 [Flow]（非 [StateFlow]）：每次 [refreshData] 换新的 [PagingData] 上游，
+     * 并由 [cachedIn] 在 [viewModelScope] 内缓存，页面重进可继续消费。
      */
-    val dataFlow: StateFlow<PagingData<T>> = _pagingDataFlow.asStateFlow()
+    val dataFlow: Flow<PagingData<T>> = refreshGeneration
+        .filter { it >= 0 }
+        .flatMapLatest { createPagingData() }
+        .cachedIn(viewModelScope)
 
     /**
      * Paging3 配置。子类可在属性初始化器或构造后改写；须在首次 [refreshData] 前确定。
@@ -108,12 +117,6 @@ abstract class NetworkFlowPagingViewModel<
     /** [pagingQuery] 缓存；首次 get 时由 [createPagingQuery] 填充。 */
     private var _pagingQuery: Q? = null
 
-    /**
-     * 当前 [dataFlow] 的 collect Job。
-     * [refreshData] 会先 cancel 再启动新 Job，避免多次 Pager 并行写流。
-     */
-    private var pagingCollectJob: Job? = null
-
     init {
         // 须 yield：Dispatchers.Main.immediate 下 launch 体可能仍在父类构造内同步执行，
         // 此时子类 override 的 pagingConfig / startPage 等属性初始化器尚未跑完。
@@ -144,27 +147,22 @@ abstract class NetworkFlowPagingViewModel<
     }
 
     /**
-     * 取消旧的分页 collect，重建 [Pager] 并开始向 [dataFlow] 发射。
+     * 递增刷新代数，令 [dataFlow] 重建 [Pager]。
      * 下拉刷新 / 筛选变更后由页面或 [updatePagingQuery] 调用。
      */
     override fun refreshData() {
-        pagingCollectJob?.cancel()
-        pagingCollectJob = viewModelScope.launch {
-            createPagingData().collect { pagingData ->
-                _pagingDataFlow.value = pagingData
-            }
-        }
+        refreshGeneration.value = refreshGeneration.value + 1
     }
 
     /**
-     * 构建带 [cachedIn] 的分页 Flow；默认用 [pagingConfig] + [createPagingSource]。
+     * 构建分页 Flow（不含 [cachedIn]；缓存由 [dataFlow] 统一做）。
      * 一般无需 override；特殊 Pager 配置时再重写。
      */
     protected open fun createPagingData(): Flow<PagingData<T>> {
         return Pager(
             config = pagingConfig,
             pagingSourceFactory = { createPagingSource() }
-        ).flow.cachedIn(viewModelScope)
+        ).flow
     }
 
     /**

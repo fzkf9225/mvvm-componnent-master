@@ -10,12 +10,12 @@
 | [core-base/README.md](core-base/README.md) | 基座；**2.4.0** `awaitSuccess` / PhotoStack；**2.2.0** 起 DB/VB 双轨 |
 | [core-db/README.md](core-db/README.md) | Room 协程 / Rx 并行；**2.0.5** |
 | [room-processor/README.md](room-processor/README.md) | KSP Bridge：**1.2.0**（含 suspend RawQuery） |
-| [core-form/README.md](core-form/README.md) | 表单 / 日历等（原 commonui）；**3.10.0** `chooseType` + 协程上传 |
-| [core-media/README.md](core-media/README.md) | 媒体选图 / 压缩等（原 commonmedia）；**4.2.0** 半屏 `SHEET` |
+| [core-form/README.md](core-form/README.md) | 表单 / 日历等（原 commonui）；**3.10.1** |
+| [core-media/README.md](core-media/README.md) | 媒体选图 / 压缩等（原 commonmedia）；**4.2.1** |
 | [core-speak/README.md](core-speak/README.md) | 仿微信按住说话 / 本地录音（可选）；**1.1.3** |
 | [core-gnss/README.md](core-gnss/README.md) | GNSS / 轨迹（原 googlegps） |
 
-当前主干版本：**common `4.8.1`** · **core-base `2.4.0`** · **core-network `2.0.8`** · **core-db `2.0.5`** · **core-ui `1.3.2`** · **core-utils `1.2.3`** · **core-form `3.10.0`** · **core-media `4.2.0`** · **core-speak `1.1.3`** · **core-ws `1.0.1`** · **core-gnss `4.0.2`**，主题为 **Material3 DayNight**（Views + MDC 1.14）。本轮要点见 [UPGRADE.md §0.0b](UPGRADE.md#00b-本轮-base-240--network-208--db-205--form-310--media-42--speak-113)。业务侧仍可依赖 `common`，但 Maven 请 **显式钉住** 上述坐标。包名多为 `io.coderf.arklab.common.*`。
+当前主干版本：**common `4.8.1`** · **core-base `2.5.0`** · **core-network `2.1.0`** · **core-db `2.1.0`** · **core-ui `1.3.3`** · **core-utils `1.2.5`** · **core-log `1.3.0`** · **core-form `3.10.1`** · **core-media `4.2.1`** · **core-speak `1.1.3`** · **core-ws `1.0.3`** · **core-mqtt `1.6.4`** · **core-gnss `4.1.3`**，主题为 **Material3 DayNight**（Views + MDC 1.14）。本轮要点：MMKV Secure、Host `Channel<AppError>`、`allowTransientRetry`（见 [UPGRADE.md §0.0c](UPGRADE.md#00c-本轮-base-250--network--db-210--form-3101--media--gnss--mqtt--ws)）。业务侧仍可依赖 `common`，但 Maven 请 **显式钉住** 上述坐标。包名多为 `io.coderf.arklab.common.*`。
 
 **1.2.0**：删除 `BaseView` 与 Repository/ViewModel 上的页面泛型；请求 UI 走 `NetworkRequestUiHost` + **`RequestUi`**（已删除旧版 `RequestUiCallback`）；业务导航用 LiveData/Flow。
 
@@ -83,11 +83,11 @@
 ```gradle
 implementation 'io.coderf.arklab.common:common:4.8.1'
 // 一般可由 common POM 传递；Maven 宿主建议显式钉：
-implementation 'io.coderf.arklab.core:base:2.4.0'
-// implementation 'io.coderf.arklab.core:network:2.0.8'
-// implementation 'io.coderf.arklab.core:db:2.0.5'
-// implementation 'io.coderf.arklab.core:ui:1.3.2'
-// implementation 'io.coderf.arklab.core:utils:1.2.3'
+implementation 'io.coderf.arklab.core:base:2.5.0'
+// implementation 'io.coderf.arklab.core:network:2.1.0'
+// implementation 'io.coderf.arklab.core:db:2.1.0'
+// implementation 'io.coderf.arklab.core:ui:1.3.3'
+// implementation 'io.coderf.arklab.core:utils:1.2.5'
 ```
 
 本仓库发布：`./gradlew :common:publish` / `:core-*:publish`（详见 [MODULES.md](MODULES.md)）。

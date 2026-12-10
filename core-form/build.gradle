@@ -100,7 +100,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.ui'
                 artifactId = 'ui'
-                version = '3.10.0'
+                version = '3.10.1'
             }
         }
         repositories {

@@ -5,6 +5,7 @@ import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import dagger.hilt.android.AndroidEntryPoint;
 import io.coderf.arklab.common.activity.WebViewActivity;
 import io.coderf.arklab.common.utils.common.NativeWebChromeClient;
 import io.coderf.arklab.media.MediaBuilder;
@@ -32,6 +33,7 @@ import io.coderf.arklab.ui.webview.MediaWebChromeClient;
  * @since 1.0
  * @updated 2026/12/4 15:20
  */
+@AndroidEntryPoint
 public class UiWebViewActivity extends WebViewActivity {
 
     @Nullable

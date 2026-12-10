@@ -180,7 +180,8 @@ public abstract class RepositoryImpl<API extends BaseApiService> extends BaseRep
             return sendRequest(flowable, apiRequestOptions)
                     .subscribe(liveData::setValue,
                             throwableConsumer != null ? throwableConsumer : new ErrorConsumer(getRequestUi(), apiRequestOptions));
-        } else if (consumer != null && stateFlow != null) {
+        } else if (consumer == null && stateFlow != null) {
+            // 对齐 Observable / Single：仅 StateFlow 时写入；勿写成 consumer!=null（会丢值）
             return sendRequest(flowable, apiRequestOptions)
                     .subscribe(stateFlow::setValue,
                             throwableConsumer != null ? throwableConsumer : new ErrorConsumer(getRequestUi(), apiRequestOptions));

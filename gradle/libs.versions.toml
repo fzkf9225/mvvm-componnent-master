@@ -20,14 +20,11 @@ githubLogbackAndroidClassic = "1.1.1-6"
 media3 = "1.11.1"
 guava = "33.6.0-android"
 lifecycleRuntimeKtxVersion = "2.11.0"
-nettyVersion = "4.1.9.Final"
 orgEclipsePahoMqttv5Client = "1.2.5"
 playServicesLocationVersion = "21.4.0"
 preferenceVersion = "1.2.1"
-rxlifecycleVersion = "2.2.2"
 seOkhttpSignpost = "1.1.0"
 slf4jApi = "2.0.17"
-squareupPicasso = "2.71828"
 activityVersion = "1.13.0"
 constraintlayoutVersion = "2.2.1"
 glideVersion = "5.0.7"
@@ -113,17 +110,14 @@ retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit
 retrofit2-adapter-rxjava3 = { module = "com.squareup.retrofit2:adapter-rxjava3", version.ref = "retrofitVersion" }
 retrofit2-converter-gson = { module = "com.squareup.retrofit2:converter-gson", version.ref = "retrofitVersion" }
 retrofit2-converter-scalars = { module = "com.squareup.retrofit2:converter-scalars", version.ref = "retrofitVersion" }
-netty-all = { module = "io.netty:netty-all", version.ref = "nettyVersion" }
 se-okhttp-signpost = { module = "se.akerfeldt:okhttp-signpost", version.ref = "seOkhttpSignpost" }
 
 # Image Loading
 github-glide = { module = "com.github.bumptech.glide:glide", version.ref = "glideVersion" }
-com-squareup-picasso-picasso = { module = "com.squareup.picasso:picasso", version.ref = "squareupPicasso" }
 
 # Reactive Programming
 reactivex-rxandroid = { module = "io.reactivex.rxjava3:rxandroid", version.ref = "rxandroidVersion" }
 rxjava3-rxjava = { module = "io.reactivex.rxjava3:rxjava", version.ref = "rxjavaVersion" }
-com-trello-rxlifecycle2-rxlifecycle-components = { module = "com.trello.rxlifecycle2:rxlifecycle-components", version.ref = "rxlifecycleVersion" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutinesCoreVersion" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutinesCoreVersion" }
 kotlinx-coroutines-rx3 = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-rx3", version.ref = "kotlinxCoroutinesCoreVersion" }

@@ -2,9 +2,31 @@
 
 网络层：Retrofit / OkHttp、Repository 基类，以及推荐使用的请求 API（`RequestOptions` / `RequestResult` / `RequestUi` 等）。
 
-当前版本：**2.0.8**  
-Maven：`io.coderf.arklab.core:network:2.0.8`  
+当前版本：**2.1.0**  
+Maven：`io.coderf.arklab.core:network:2.1.0`  
 namespace：`io.coderf.arklab.core.network`
+
+---
+
+## 2.1.0
+
+写操作瞬时重试开关。建议同升 **core-base ≥2.5.0**。详见 [UPGRADE.md §0.0c](../UPGRADE.md#00c-本轮-base-250--network--db-210--form-3101--media--gnss--mqtt--ws)。
+
+### 兼容增补
+
+| 项 | 说明 |
+|----|------|
+| `request` / `requestPage` | 新增 `allowTransientRetry: Boolean = true`；`retryPolicy != null` 时以显式策略为准 |
+| 写操作 | POST / PUT / PATCH / DELETE、提交、上传、设备指令等传 **`allowTransientRetry = false`**，避免重复提交 |
+| 读操作 | 默认 `true`（`RetryPolicy.Default`）即可；登录等已写 `retryPolicy = None` 可不动 |
+
+```kotlin
+fun save(body: Body) = request(allowTransientRetry = false) { api.save(body) }
+```
+
+```gradle
+implementation 'io.coderf.arklab.core:network:2.1.0'
+```
 
 ---
 
@@ -40,7 +62,7 @@ Demo 参考：`:base` 的 `MockRequestSignInterceptor`（占位头，非真签�
 | `bodyToString` | 仅调试日志用；one-shot / duplex 返回空串 |
 
 ```gradle
-implementation 'io.coderf.arklab.core:network:2.0.8'
+implementation 'io.coderf.arklab.core:network:2.0.8' // 历史；当前请钉 2.1.0
 ```
 
 ---
@@ -169,7 +191,7 @@ Loading 可取消（配合 **core-base ≥1.9.0**）：
 需要 HTTP / Repository 网络栈时：
 
 ```gradle
-implementation 'io.coderf.arklab.core:network:2.0.8'
+implementation 'io.coderf.arklab.core:network:2.1.0'
 // 或
 implementation project(':core-network')
 ```

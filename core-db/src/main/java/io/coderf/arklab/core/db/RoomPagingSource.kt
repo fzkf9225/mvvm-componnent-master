@@ -3,6 +3,7 @@ package io.coderf.arklab.core.db
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import io.coderf.arklab.core.bean.RoomPagingQuery
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.firstOrNull
 
 /**
@@ -48,6 +49,8 @@ class RoomPagingSource<T : Any, Q : RoomPagingQuery>(
                 prevKey = prevKey,
                 nextKey = nextKey
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             LoadResult.Error(e)
         }

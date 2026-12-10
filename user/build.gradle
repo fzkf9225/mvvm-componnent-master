@@ -80,7 +80,6 @@ dependencies {
     androidTestImplementation libs.androidx.espresso.core
     implementation libs.gson
     implementation libs.github.glide
-    implementation libs.com.squareup.picasso.picasso
     implementation libs.okhttp
     implementation libs.retrofit
     implementation libs.reactivex.rxandroid

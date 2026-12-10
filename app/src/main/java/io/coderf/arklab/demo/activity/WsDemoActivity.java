@@ -1,5 +1,7 @@
 package io.coderf.arklab.demo.activity;
+
 import androidx.annotation.NonNull;
+
 import android.os.Bundle;
 import android.text.TextUtils;
 
@@ -51,7 +53,7 @@ import io.coderf.arklab.ws.widget.WsReconnectDialog;
  */
 @AndroidEntryPoint
 public class WsDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityWsDemoBinding> {
-private WsClient wsClient;
+    private WsClient wsClient;
     private WsSession wsSession;
 
     @Nullable
@@ -136,7 +138,7 @@ private WsClient wsClient;
         dismissReconnectDialog();
         appendLog("正在连接 " + url + " ...");
         appendLog(TextUtils.isEmpty(token) ? "鉴权：匿名直连" : ("鉴权：Token via "
-                + (binding.switchAuthQuery.isChecked() ? "Query" : "Header")));
+                                                                + (binding.switchAuthQuery.isChecked() ? "Query" : "Header")));
         updateStatus("连接中...");
 
         wsClient.connect(builder.build(), new AbstractWsListener() {

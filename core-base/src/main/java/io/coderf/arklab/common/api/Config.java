@@ -418,6 +418,8 @@ public class Config {
     public Config init(Application application) {
         this.application = application;
         MMKV.initialize(application);
+        // 敏感加密库（Keystore 包装 cryptKey）；业务敏感 key 迁移见 UserAccountHelper.migrateSecureStorageOnce
+        MMKVHelper.getInstance().initSecureStorage();
         applyNightMode();
         applyAutoSize();
         if (crashHandlerEnabled) {

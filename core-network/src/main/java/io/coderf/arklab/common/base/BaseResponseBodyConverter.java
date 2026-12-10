@@ -26,7 +26,7 @@ import retrofit2.Converter;
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/10/30
+ * @updated 2026/12/10
  */
 public class BaseResponseBodyConverter<T> implements Converter<ResponseBody, T> {
     private final TypeAdapter<T> adapter;
@@ -80,8 +80,12 @@ public class BaseResponseBodyConverter<T> implements Converter<ResponseBody, T> 
     }
 
     /**
-     * data 为 null 时按接口声明类型返回合理空壳，避免 Observable 直接收到 null。
+     * data 为 null 时按接口声明类型返回合理空壳，避免 Retrofit Kotlin suspend
+     * 收到 null body 抛出 {@code Response from ... was null but response body type was declared as non-null}
+     * （Retrofit 读不到 suspend 返回类型的可空性，{@code T?} 也无效）。
+     * <p>
      * 优先使用构造传入的 {@link #actualType}，不再依赖 TypeAdapter 匿名类泛型反射。
+     * 业务方可继续按「空对象 / 空集合 / 默认标量」处理无数据场景，勿改为直接抛异常。
      */
     @SuppressWarnings("unchecked")
     public T responseConverterNull() {
@@ -120,7 +124,7 @@ public class BaseResponseBodyConverter<T> implements Converter<ResponseBody, T> 
             if (Object.class.equals(raw)) {
                 return (T) new Object();
             }
-            // 业务 Bean：尝试空 JSON 对象
+            // 业务 Bean：空 JSON 对象，保持链路走成功回调
             return gson.fromJson("{}", actualType);
         } catch (Exception e) {
             e.printStackTrace();

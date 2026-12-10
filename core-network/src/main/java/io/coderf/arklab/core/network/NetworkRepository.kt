@@ -29,14 +29,16 @@ interface NetworkRepository {
      * 发起请求，返回 [RequestResult] Flow；不含 Loading / 错误 UI。
      *
      * @param enableAuthRetry 是否走 [TokenRefresher] 鉴权刷新重试；登录 / 验证码 / refresh 自身传 `false`
-     * @param retryPolicy 瞬时网络失败退避；`null` → [RetryPolicy.Default]；失败即停用 [RetryPolicy.None]
+     * @param retryPolicy 瞬时网络失败退避；`null` 时按 [allowTransientRetry] 选 [RetryPolicy.Default] / [RetryPolicy.None]
      * @param timeoutMs 协程层单次 attempt 超时（毫秒）；`null` 不额外限制（不改 OkHttp 超时）
+     * @param allowTransientRetry 是否允许瞬时网络失败重试。写操作（POST/PUT/PATCH/DELETE）应传 `false`
      * @param block suspend API 调用体
      */
     fun <T> request(
         enableAuthRetry: Boolean = true,
         retryPolicy: RetryPolicy? = null,
         timeoutMs: Long? = null,
+        allowTransientRetry: Boolean = true,
         block: suspend () -> T
     ): Flow<RequestResult<T>>
 }

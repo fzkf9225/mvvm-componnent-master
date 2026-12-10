@@ -57,8 +57,13 @@ public class StoragePathHandler implements WebViewAssetLoader.PathHandler {
       File rootCanonical = root.getCanonicalFile();
       File target = new File(rootCanonical, relativePath).getCanonicalFile();
       String rootPath = rootCanonical.getPath();
+      // 必须以分隔符结尾再比前缀，避免 files 误匹配 files_extra 等同前缀兄弟目录
+      if (!rootPath.endsWith(File.separator)) {
+        rootPath = rootPath + File.separator;
+      }
       String targetPath = target.getPath();
-      if (!targetPath.startsWith(rootPath)) {
+      if (!targetPath.equals(rootCanonical.getPath())
+          && !targetPath.startsWith(rootPath)) {
         return null;
       }
       return target;

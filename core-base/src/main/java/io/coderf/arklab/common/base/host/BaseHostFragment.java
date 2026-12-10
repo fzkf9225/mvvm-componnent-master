@@ -168,10 +168,14 @@ public abstract class BaseHostFragment<VM extends BaseViewModel> extends Fragmen
     }
 
     protected void bindNetworkRequestUi() {
-        if (mViewModel == null || useActivityViewModel()) {
+        if (mViewModel == null) {
             return;
         }
-        NetworkRequestUiBinder.bind(getViewLifecycleOwner(), mViewModel.getNetworkRequestUiHost(), resolveRequestUi());
+        // useActivityViewModel 时 VM 在 Activity 作用域，类型可能与 Activity 主 VM 不同，
+        // 仍须 bind 本 Host；与 Activity 同实例时由 Host.tryClaimErrorBinder 保证单消费者。
+        androidx.lifecycle.LifecycleOwner owner =
+                useActivityViewModel() ? requireActivity() : getViewLifecycleOwner();
+        NetworkRequestUiBinder.bind(owner, mViewModel.getNetworkRequestUiHost(), resolveRequestUi());
     }
 
     @NonNull

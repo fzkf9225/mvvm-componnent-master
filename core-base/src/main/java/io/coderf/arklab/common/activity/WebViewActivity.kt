@@ -9,7 +9,6 @@ import android.location.Location
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
-import android.view.KeyEvent
 import android.webkit.WebViewClient
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
@@ -368,17 +367,7 @@ open class WebViewActivity : BaseActivity<EmptyViewModel, WebViewBinding>(), Web
 
     // endregion
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK) {
-            if (binding.webView.canGoBack()) {
-                binding.webView.goBack()
-                return true
-            }
-            finish()
-            return true
-        }
-        return super.onKeyDown(keyCode, event)
-    }
+    // Back 只走 OnBackPressedCallback，避免与 onKeyDown 双路径跳两页 / 竞态 finish。
 
     companion object {
         /** 底部菜单：在系统浏览器中打开 */

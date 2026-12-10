@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- 仅 LAUNCHER Activity 使用；installSplashScreen() 后切到 postSplashScreenTheme -->
     <style name="AppTheme.SplashScreen" parent="Theme.SplashScreen">
-        <!--背景颜色 - 使用语义颜色 -->
-        <item name="windowSplashScreenBackground">?attr/colorSurface</item>
-        <!--设置动画或图片,注意动画在Android12 以下不生效 很难受...-->
+        <!-- 须为不透明纯色；day/night 走 default_background -->
+        <item name="windowSplashScreenBackground">@color/default_background</item>
+        <!-- API 31+ 可用 AVD；静态可用 mipmap / vector。时长只影响图标动画元数据，不延长展示 -->
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
-        <!--动画执行时间-->
         <item name="windowSplashScreenAnimationDuration">1000</item>
         <item name="postSplashScreenTheme">@style/AppBaseTheme</item>
     </style>

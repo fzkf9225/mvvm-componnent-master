@@ -7,6 +7,7 @@ import io.coderf.arklab.common.R
 import io.coderf.arklab.common.base.BaseActivity
 import io.coderf.arklab.common.bean.base.ToolbarConfig
 import io.coderf.arklab.common.databinding.TextureViewPlayerActivityBinding
+import io.coderf.arklab.common.utils.theme.EdgeToEdgeHelper
 import io.coderf.arklab.common.viewmodel.VideoPlayerViewModel
 import io.coderf.arklab.common.widget.dialog.MessageDialog
 import io.coderf.arklab.common.widget.video.VideoPlayLaunchConfig
@@ -38,7 +39,10 @@ open class VideoPlayerActivity :
 
     override fun hasToolBar(): Boolean = false
 
-    override fun shouldApplyEdgeToEdge(): Boolean = false
+    /**
+     * target 35 仍强制边到边；须吃 WindowInsets，勿依赖「关闭」假象。
+     */
+    override fun shouldApplyEdgeToEdge(): Boolean = true
 
     override fun shouldHideStatusBar(): Boolean = true
 
@@ -52,6 +56,8 @@ open class VideoPlayerActivity :
     }
 
     override fun initView(savedInstanceState: Bundle?) {
+        // 控制条避开导航栏 / 刘海；画面仍可全屏绘制
+        EdgeToEdgeHelper.applySystemBarInsets(binding.root, false)
         val playerConfig = resolvePlayerConfig(VideoPlayLaunchConfig.fromIntent(intent))
         if (playerConfig.isDefaultLandscape) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE

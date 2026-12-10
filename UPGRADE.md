@@ -1,17 +1,114 @@
 # 升级与迁移说明
 
 > **当前主干（以各模块 `build.gradle` 发布号为准）：**  
-> **common `4.8.1`** · **core-base `2.4.0`** · **core-network `2.0.8`** · **core-db `2.0.5`** · **core-ui `1.3.2`** · **core-utils `1.2.3`** · **core-log `1.2.1`** · **core-autosize `1.1.0`** · **room-processor `1.2.0`** · **core-mqtt `1.6.2`** · **core-ws `1.0.1`** · **core-form `3.10.0`** · **core-media `4.2.0`** · **core-speak `1.1.3`** · **core-gnss `4.0.2`** · **annotation `3.3.2`**
+> **common `4.8.1`** · **core-base `2.5.0`** · **core-network `2.1.0`** · **core-db `2.1.0`** · **core-ui `1.3.3`** · **core-utils `1.2.5`** · **core-log `1.3.0`** · **core-autosize `1.1.0`** · **room-processor `1.2.0`** · **core-mqtt `1.6.4`** · **core-ws `1.0.3`** · **core-form `3.10.1`** · **core-media `4.2.1`** · **core-speak `1.1.3`** · **core-gnss `4.1.3`** · **annotation `3.3.2`**
 >
-> **本轮重点：** `awaitSuccess` 多步短路；media 半屏 `SHEET`；Form `chooseType` + 协程自动上传；`ApiRetrofit` 去内置验签。详见 [§00b](#00b-本轮-base-240--network-208--db-205--form-310--media-42--speak-113) 与各模块 README。  
-> **core-autosize `1.1.0`：** Kotlin 化 + MetaData 同步等，见 [§0.0a](#00a-core-autosize-110)。  
+> **本轮重点：** MMKV Secure；Host 错误 UI 改 `Channel<AppError>`；网络写操作 `allowTransientRetry`。详见 [§0.0c](#00c-本轮-base-250--network--db-210--form-3101--media--gnss--mqtt--ws)。  
+> **上一轮：** `awaitSuccess` / Form `chooseType` / 半屏 `SHEET` / ApiRetrofit 去内置验签，见 [§0.0b](#00b-上一轮-base-240--network-208--db-205--form-310--media-42--speak-113)。  
+> **core-autosize `1.1.0`：** 见 [§0.0a](#00a-core-autosize-110)。  
 > **core-base `2.2.0` ViewBinding 双轨：** 见 [§0.0](#00-core-base-220viewbinding-双轨兼容增补)。  
 > **2.0.0 请求契约：** 见 [**MIGRATION-2.0.0.md**](./MIGRATION-2.0.0.md)。  
 > 用法速查：[QuickStart.md](./QuickStart.md)；模块职责：[MODULES.md](./MODULES.md)。
 
 ---
 
-## 0.0b 本轮 base `2.4.0` / network `2.0.8` / db `2.0.5` / form `3.10.0` / media `4.2.0` / speak `1.1.3`
+## 0.0c 本轮 base `2.5.0` / network · db `2.1.0` / form `3.10.1` / media · gnss · mqtt · ws
+
+| 模块 | 版本 | 要点 |
+|------|------|------|
+| core-base | **2.5.0** | **MMKV Secure**；Host 错误改为 **`Channel<AppError>`**（见下） |
+| core-network | **2.1.0** | **`allowTransientRetry`**（写操作请传 `false`） |
+| core-db | **2.1.0** | `RoomRequestOptions` 去掉无效的 toast / deliver 字段；协程错误 UI 仍走 ViewModel `RequestOptions` |
+| core-form | **3.10.1** | 小修（跟随 base / media） |
+| core-media | **4.2.1** | 小修 |
+| core-gnss | **4.1.3** | 小修（权限 / 清单等） |
+| core-mqtt | **1.6.4** | 小修 |
+| core-ws | **1.0.3** | 小修 |
+
+```gradle
+implementation 'io.coderf.arklab.core:base:2.5.0'
+implementation 'io.coderf.arklab.core:network:2.1.0'
+implementation 'io.coderf.arklab.core:db:2.1.0'
+implementation 'io.coderf.arklab.ui:ui:3.10.1'
+implementation 'io.coderf.arklab.media:media:4.2.1'
+implementation 'io.coderf.arklab.gnss:core-gnss:4.1.3'
+implementation 'io.coderf.arklab.mqtt:mqtt:1.6.4'
+implementation 'io.coderf.arklab.ws:ws:1.0.3'
+```
+
+### 1）MMKV Secure（core-base `2.5.0`）
+
+`Config.init` 会调用 `MMKVHelper.initSecureStorage()`（Keystore 包装 cryptKey，mmapId=`ark_secure`）。
+
+| API | 用途 |
+|-----|------|
+| `putSecure` / `getSecureString` / `getSecureParcelable` | 写读敏感数据（token、密码、UserInfo 等） |
+| `removeSecureValueForKey` / `removeSecureValuesForKeys` | 清敏感 key |
+| `migrateSensitiveStringsOnce` / `migrateSensitiveParcelableOnce` | 明文 → 加密库一次性迁移 |
+| `markSecureMigrated` / `isSecureMigrated` | 迁移标记（明文库 flag） |
+
+**业务侧必做：**
+
+1. `Config.init` 之后调用一次业务自己的 `migrateSecureStorageOnce()`（Demo / serm：`UserAccountHelper.migrateSecureStorageOnce()`）。
+2. Token / refresh / 账号密码 / UserInfo 等改为 `putSecure` / `getSecure*`；迁移完成后读路径**不要**再回落明文 `getString`。
+3. **`isLogin` 不要强制要求 refreshToken**：服务端可不下发 refresh；Secure 缺省为 `null`（旧明文 `getString(key)` 缺省曾是 `""`），若仍把 refresh 当登录必要条件，会把已登录用户误判为未登录。
+
+```kotlin
+// Config.init(...) 之后
+UserAccountHelper.migrateSecureStorageOnce()
+
+// 敏感读写
+MMKVHelper.getInstance().putSecure("TOKEN_DATA", token)
+MMKVHelper.getInstance().getSecureString("TOKEN_DATA", null)
+```
+
+### 2）错误 UI：Host `Channel<AppError>`（core-base `2.5.0`）
+
+`NetworkRequestUiHost` 错误不再用 SharedFlow 热播，改为有界 **`Channel<AppError>`** → `errorEvents`；页面经 `NetworkRequestUiBinder` 在 `STARTED` 时 collect，逐条 `RequestUi.showError`。
+
+| 行为 | 说明 |
+|------|------|
+| 一次性事件 | 后台页不会「错过再补播」旧错误；回到前台只收后续新错误 |
+| 单消费者 | 同一 Host 仅一名 Binder 认领错误（避免 Activity + Fragment 双 collect） |
+| `AppError.Cancelled` | Host 直接丢弃，不进队列 |
+| ViewModel `RequestOptions` | `deliverErrorToUi` / `showErrorToast` **仍有效**（错误展示策略在 VM 侧） |
+
+一般业务页无需改代码；若曾自己 collect Host 错误流，请改绑 `NetworkRequestUiBinder` / `errorEvents`。
+
+### 3）`allowTransientRetry`（core-network `2.1.0`）
+
+`BaseNetworkRepository.request` / `NetworkPagingRepository.requestPage` 增加参数：
+
+```kotlin
+fun <T> request(
+    enableAuthRetry: Boolean = true,
+    retryPolicy: RetryPolicy? = null,
+    timeoutMs: Long? = null,
+    allowTransientRetry: Boolean = true, // 新增；默认 true 保持读接口可退避
+    block: suspend () -> T
+): Flow<RequestResult<T>>
+```
+
+- `retryPolicy != null` 时以显式策略为准；否则 `allowTransientRetry=true` → `RetryPolicy.Default`，`false` → `RetryPolicy.None`。
+- **写操作（POST / PUT / PATCH / DELETE、提交、上传、设备指令等）请传 `allowTransientRetry = false`**，避免瞬时失败重试导致重复提交。
+- 登录 / 验证码等已写 `retryPolicy = RetryPolicy.None` 的可不动。
+
+```kotlin
+// 读：默认即可
+fun detail(id: String) = request { api.detail(id) }
+
+// 写：关闭瞬时重试
+fun save(body: Body) = request(allowTransientRetry = false) { api.save(body) }
+```
+
+### 4）Room 选项收口（core-db `2.1.0`）
+
+`RoomRequestOptions` **删除**无效的 `deliverErrorToUi` / `showErrorToast` 及对应 Builder 方法；`noToast()` 标 `@Deprecated`，等价 `defaults()`。  
+协程 Room 错误 UI 请继续用 ViewModel `launchRequest(RequestOptions…)`；Rx 栈错误仍由订阅方处理。
+
+---
+
+## 0.0b 上一轮 base `2.4.0` / network `2.0.8` / db `2.0.5` / form `3.10.0` / media `4.2.0` / speak `1.1.3`
 
 | 模块 | 版本 | 要点 |
 |------|------|------|
@@ -146,26 +243,26 @@ implementation 'io.coderf.arklab.core:db:2.0.0'
 
 ```gradle
 implementation 'io.coderf.arklab.common:common:4.8.1'
-implementation 'io.coderf.arklab.core:base:2.4.0'
-implementation 'io.coderf.arklab.core:network:2.0.8'
-implementation 'io.coderf.arklab.core:db:2.0.5'
-implementation 'io.coderf.arklab.core:ui:1.3.2'
-implementation 'io.coderf.arklab.core:utils:1.2.3'
-implementation 'io.coderf.arklab.core:log:1.2.1'
+implementation 'io.coderf.arklab.core:base:2.5.0'
+implementation 'io.coderf.arklab.core:network:2.1.0'
+implementation 'io.coderf.arklab.core:db:2.1.0'
+implementation 'io.coderf.arklab.core:ui:1.3.3'
+implementation 'io.coderf.arklab.core:utils:1.2.5'
+implementation 'io.coderf.arklab.core:log:1.3.0'
 ksp 'io.coderf.arklab.room:room-processor:1.2.0'   // 使用 @RoomObservedEntity 时
 // 按需：
-implementation 'io.coderf.arklab.ui:ui:3.10.0'
-implementation 'io.coderf.arklab.media:media:4.2.0'
-implementation 'io.coderf.arklab.mqtt:mqtt:1.6.2'
-implementation 'io.coderf.arklab.ws:ws:1.0.1'
-implementation 'io.coderf.arklab.gnss:core-gnss:4.0.2'
+implementation 'io.coderf.arklab.ui:ui:3.10.1'
+implementation 'io.coderf.arklab.media:media:4.2.1'
+implementation 'io.coderf.arklab.mqtt:mqtt:1.6.4'
+implementation 'io.coderf.arklab.ws:ws:1.0.3'
+implementation 'io.coderf.arklab.gnss:core-gnss:4.1.3'
 ```
 
 工程依赖 `implementation project(':common')` 时随源码即可。
 
 ### core-form（原 commonui）
 
-Gradle 模块由 `:commonui` 重命名为 `:core-form`；**包名与 Maven 坐标不变**（`io.coderf.arklab.ui:ui:3.10.0`）。勿与 `:core-ui`（`io.coderf.arklab.core:ui`）混淆。
+Gradle 模块由 `:commonui` 重命名为 `:core-form`；**包名与 Maven 坐标不变**（`io.coderf.arklab.ui:ui:3.10.1`）。勿与 `:core-ui`（`io.coderf.arklab.core:ui`）混淆。
 
 ```gradle
 // 旧
@@ -173,12 +270,12 @@ implementation project(':commonui')
 // 新
 implementation project(':core-form')
 // Maven 仍为：
-implementation 'io.coderf.arklab.ui:ui:3.10.0'
+implementation 'io.coderf.arklab.ui:ui:3.10.1'
 ```
 
 ### core-media（原 commonmedia）
 
-Gradle 模块由 `:commonmedia` 重命名为 `:core-media`；**包名与 Maven 坐标不变**（`io.coderf.arklab.media:media:4.2.0`）。
+Gradle 模块由 `:commonmedia` 重命名为 `:core-media`；**包名与 Maven 坐标不变**（`io.coderf.arklab.media:media:4.2.1`）。
 
 ```gradle
 // 旧
@@ -186,7 +283,7 @@ implementation project(':commonmedia')
 // 新
 implementation project(':core-media')
 // Maven 仍为：
-implementation 'io.coderf.arklab.media:media:4.2.0'
+implementation 'io.coderf.arklab.media:media:4.2.1'
 ```
 
 ### core-gnss `4.0.0` 包名与模块重命名（原 googlegps）
@@ -199,7 +296,7 @@ implementation project(':googlegps')
 implementation 'io.coderf.arklab.googlegps:googlegps:3.4.0'
 // 新
 implementation project(':core-gnss')
-implementation 'io.coderf.arklab.gnss:core-gnss:4.0.2'
+implementation 'io.coderf.arklab.gnss:core-gnss:4.1.3'
 ```
 
 ```text
@@ -211,20 +308,20 @@ import io.coderf.arklab.googlegps.*  →  import io.coderf.arklab.gnss.*
 | 模块 | 坐标 |
 |------|------|
 | common | `io.coderf.arklab.common:common:4.8.1` |
-| core-base | `io.coderf.arklab.core:base:2.4.0` |
-| core-network | `io.coderf.arklab.core:network:2.0.8` |
-| core-db | `io.coderf.arklab.core:db:2.0.5` |
-| core-ui | `io.coderf.arklab.core:ui:1.3.2` |
-| core-utils | `io.coderf.arklab.core:utils:1.2.3` |
-| core-log | `io.coderf.arklab.core:log:1.2.1` |
+| core-base | `io.coderf.arklab.core:base:2.5.0` |
+| core-network | `io.coderf.arklab.core:network:2.1.0` |
+| core-db | `io.coderf.arklab.core:db:2.1.0` |
+| core-ui | `io.coderf.arklab.core:ui:1.3.3` |
+| core-utils | `io.coderf.arklab.core:utils:1.2.5` |
+| core-log | `io.coderf.arklab.core:log:1.3.0` |
 | core-autosize | `io.coderf.arklab.core:autosize:1.1.0` |
 | room-processor | `io.coderf.arklab.room:room-processor:1.2.0` |
-| core-mqtt | `io.coderf.arklab.mqtt:mqtt:1.6.2` |
-| core-ws | `io.coderf.arklab.ws:ws:1.0.1` |
-| core-form | `io.coderf.arklab.ui:ui:3.10.0`（原模块名 `commonui`；包名 / Maven 坐标不变） |
-| core-media | `io.coderf.arklab.media:media:4.2.0`（原模块名 `commonmedia`；包名 / Maven 坐标不变） |
+| core-mqtt | `io.coderf.arklab.mqtt:mqtt:1.6.4` |
+| core-ws | `io.coderf.arklab.ws:ws:1.0.3` |
+| core-form | `io.coderf.arklab.ui:ui:3.10.1`（原模块名 `commonui`；包名 / Maven 坐标不变） |
+| core-media | `io.coderf.arklab.media:media:4.2.1`（原模块名 `commonmedia`；包名 / Maven 坐标不变） |
 | core-speak | `io.coderf.arklab.speak:speak:1.1.3`（可选） |
-| core-gnss | `io.coderf.arklab.gnss:core-gnss:4.0.2`（原 `googlegps`，包名 `io.coderf.arklab.gnss`，无旧坐标兼容） |
+| core-gnss | `io.coderf.arklab.gnss:core-gnss:4.1.3`（原 `googlegps`，包名 `io.coderf.arklab.gnss`，无旧坐标兼容） |
 | annotation | `io.coderf.arklab.annotation:annotation:3.3.2` |
 
 ---
