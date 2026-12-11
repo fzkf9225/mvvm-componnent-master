@@ -61,6 +61,7 @@ implementation project(':userapi')  // 仅需要用户契约时
 | namespace | `io.coderf.arklab.common`（保留旧 R / 包名，业务 import 基本不用改） |
 | 何时用 | 一般通过 `common` 间接依赖；Maven 宿主请显式钉 `io.coderf.arklab.core:base:2.5.0` |
 | 双轨 | DB：`BaseActivity` / `BaseFragment` / `Base*Adapter`；VB：`base.viewbinding.BaseVb*`；共享 `base.host` + `ActivityToolbarShell`。空壳页推荐 VB，真 `@{}` 页留 DB。见 [core-base/README.md](./core-base/README.md#220) |
+| WebView | Cordova-lite `execute` + 插件 Hub + ViewModel/Coordinator 瘦身，见 [WEBVIEW.md](./core-base/WEBVIEW.md)（**源码已合入，待随 core-base 发版**） |
 | 现状 | 体积仍大；widget / 重工具二次迁出尚未完成。主题为 Material3，`ActionToolbar` / `TitleBar` 为 `MaterialToolbar`。SmartPaging 壳已无 `<layout>`。 |
 | 请求 | **无泛型** `BaseViewModel` + 唯一入口 `launchRequest`（推荐 Flow 重载；多步 Session + `awaitSuccess` / `collectSuccess`）；页面 bind `networkRequestUiHost`。**【已过时】** `BaseRxViewModel`（Rx 存量）。已删除 `createRepository` / `ensureRepository` / `launchUiRequest`。 |
 

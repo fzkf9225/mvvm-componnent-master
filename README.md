@@ -8,6 +8,7 @@
 | [MIGRATION-2.0.0.md](MIGRATION-2.0.0.md) | core-base/network/db **2.0.0** breaking migration (CN) |
 | [QuickStart.md](QuickStart.md) | 五分钟接入（依赖、Manifest、主题、配置、页面脚手架 / BaseVb*） |
 | [core-base/README.md](core-base/README.md) | 基座；**2.4.0** `awaitSuccess` / PhotoStack；**2.2.0** 起 DB/VB 双轨 |
+| [core-base/WEBVIEW.md](core-base/WEBVIEW.md) | WebView Cordova-lite Bridge / 插件化 / Activity 瘦身（**待随 core-base 发版**） |
 | [core-db/README.md](core-db/README.md) | Room 协程 / Rx 并行；**2.0.5** |
 | [room-processor/README.md](room-processor/README.md) | KSP Bridge：**1.2.0**（含 suspend RawQuery） |
 | [core-form/README.md](core-form/README.md) | 表单 / 日历等（原 commonui）；**3.10.1** |

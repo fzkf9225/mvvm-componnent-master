@@ -9,6 +9,8 @@ namespace：`io.coderf.arklab.common`
 > 注意：本模块 ≠ Demo case 的 Gradle `:base`。Maven 坐标是 `core:base`，对应工程模块是 **`:core-base`**。  
 > 业务工程升级见 [UPGRADE.md](../UPGRADE.md)（**§0.0c：MMKV Secure / Host 错误 Channel**；**§0.0：2.2.0 ViewBinding 双轨**）、[MIGRATION-2.0.0.md](../MIGRATION-2.0.0.md)；Loading 可取消见 [QuickStart.md](../QuickStart.md)。
 
+> **WebView（待发版）：** Cordova-lite Bridge / 插件化 / Activity 瘦身说明见 **[WEBVIEW.md](./WEBVIEW.md)**（源码已合入，阿里云坐标随下次 `core-base` 发布）。
+
 ---
 
 ## 2.5.0
