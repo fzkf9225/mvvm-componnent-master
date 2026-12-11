@@ -27,6 +27,9 @@
     <string name="webview_sheet_local_provider">本地内容</string>
     <string name="webview_action_open_browser">浏览器中打开</string>
     <string name="webview_action_copy_link">复制链接</string>
+    <string name="webview_action_share">分享</string>
+    <string name="webview_action_refresh">刷新</string>
+    <string name="webview_share_chooser">分享</string>
     <string name="state_refreshing">正在刷新</string>
     <string name="state_loading_error">数据加载中&#8230;</string>
     <string name="state_submit">正在提交中&#8230;</string>

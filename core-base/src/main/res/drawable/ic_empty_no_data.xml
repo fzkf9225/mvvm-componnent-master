@@ -7,7 +7,7 @@
     <!-- 后方叠放文档（空心）- 优化后 -->
     <path
         android:fillColor="@android:color/transparent"
-        android:strokeColor="#4D000000"
+        android:strokeColor="@color/cardOnSurfaceVariant"
         android:strokeWidth="18"
         android:strokeLineJoin="round"
         android:pathData="M310,70h370c26,0 48,22 48,48v400c0,26 -22,48 -48,48H310c-26,0 -48,-22 -48,-48V118c0,-26 22,-48 48,-48z"/>
@@ -15,7 +15,7 @@
     <!-- 主文档（空心） -->
     <path
         android:fillColor="@android:color/transparent"
-        android:strokeColor="#4D000000"
+        android:strokeColor="@color/cardOnSurfaceVariant"
         android:strokeWidth="18"
         android:strokeLineJoin="round"
         android:pathData="M250,115h370c26,0 48,22 48,48v400c0,26 -22,48 -48,48H250c-26,0 -48,-22 -48,-48V163c0,-26 22,-48 48,-48z"/>
@@ -23,19 +23,19 @@
     <!-- 内容占位线 -->
     <path
         android:fillColor="@android:color/transparent"
-        android:strokeColor="#4D000000"
+        android:strokeColor="@color/cardOnSurfaceVariant"
         android:strokeWidth="13"
         android:strokeLineCap="round"
         android:pathData="M310,225h270"/>
     <path
         android:fillColor="@android:color/transparent"
-        android:strokeColor="#4D000000"
+        android:strokeColor="@color/cardOnSurfaceVariant"
         android:strokeWidth="13"
         android:strokeLineCap="round"
         android:pathData="M310,290h220"/>
     <path
         android:fillColor="@android:color/transparent"
-        android:strokeColor="#4D000000"
+        android:strokeColor="@color/cardOnSurfaceVariant"
         android:strokeWidth="13"
         android:strokeLineCap="round"
         android:pathData="M310,355h150"/>
@@ -43,7 +43,7 @@
     <!-- 放大镜（空心） -->
     <path
         android:fillColor="@android:color/transparent"
-        android:strokeColor="#4D000000"
+        android:strokeColor="@color/cardOnSurfaceVariant"
         android:strokeWidth="17"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
@@ -53,14 +53,14 @@
     <!-- 左侧小圆点（空心） -->
     <path
         android:fillColor="@android:color/transparent"
-        android:strokeColor="#4D000000"
+        android:strokeColor="@color/cardOnSurfaceVariant"
         android:strokeWidth="12"
         android:pathData="M135,290m-20,0a20,20 0,1 1,40 0a20,20 0,1 1,-40 0"/>
 
     <!-- 右侧小圆点（空心） -->
     <path
         android:fillColor="@android:color/transparent"
-        android:strokeColor="#4D000000"
+        android:strokeColor="@color/cardOnSurfaceVariant"
         android:strokeWidth="12"
         android:pathData="M865,185m-20,0a20,20 0,1 1,40 0a20,20 0,1 1,-40 0"/>
 

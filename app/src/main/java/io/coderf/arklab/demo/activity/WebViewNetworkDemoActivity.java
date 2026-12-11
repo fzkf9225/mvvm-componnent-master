@@ -16,9 +16,9 @@ import io.coderf.arklab.common.webview.WebViewConfig;
  * <p>默认加载公网 https 页面；无网络时会在加载前提示。</p>
  *
  * @author fz
- * @version 1.0
+ * @version 1.2
  * @since 1.0
- * @updated 2026/12/4 15:25
+ * @updated 2026/12/11 10:55
  */
 @AndroidEntryPoint
 public class WebViewNetworkDemoActivity extends WebViewActivity {

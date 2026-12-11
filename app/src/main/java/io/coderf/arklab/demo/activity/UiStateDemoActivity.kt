@@ -1,19 +1,17 @@
 package io.coderf.arklab.demo.activity
 
-import android.annotation.SuppressLint
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import dagger.hilt.android.AndroidEntryPoint
+import io.coderf.arklab.common.base.BaseViewHolder
 import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
+import io.coderf.arklab.common.base.viewbinding.BaseVbRecyclerViewAdapter
 import io.coderf.arklab.core.ui.state.UiState
 import io.coderf.arklab.core.ui.state.collectUiState
 import io.coderf.arklab.demo.R
 import io.coderf.arklab.demo.databinding.ActivityUiStateDemoBinding
+import io.coderf.arklab.demo.databinding.ItemUiStateTextBinding
 import io.coderf.arklab.demo.viewmodel.UiStateDemoViewModel
 
 /**
@@ -97,31 +95,16 @@ private val listAdapter = SimpleStringAdapter()
         }
     }
 
-    /** 演示用轻量 Adapter，避免 ArrayAdapter 与 RecyclerView 不兼容。 */
-    private class SimpleStringAdapter : RecyclerView.Adapter<SimpleStringAdapter.VH>() {
-        private val items = mutableListOf<String>()
+    /** 演示用列表，走框架 [BaseVbRecyclerViewAdapter]。 */
+    private class SimpleStringAdapter :
+        BaseVbRecyclerViewAdapter<String, ItemUiStateTextBinding>() {
 
-        @SuppressLint("NotifyDataSetChanged")
         fun submit(data: List<String>) {
-            items.clear()
-            items.addAll(data)
-            notifyDataSetChanged()
+            setList(data)
         }
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-            val view = LayoutInflater.from(parent.context)
-                .inflate(android.R.layout.simple_list_item_1, parent, false)
-            return VH(view)
-        }
-
-        override fun onBindViewHolder(holder: VH, position: Int) {
-            holder.text.text = items[position]
-        }
-
-        override fun getItemCount(): Int = items.size
-
-        class VH(itemView: View) : RecyclerView.ViewHolder(itemView) {
-            val text: TextView = itemView.findViewById(android.R.id.text1)
+        override fun onBindHolder(holder: BaseViewHolder<ItemUiStateTextBinding>, pos: Int) {
+            holder.binding.tvText.text = getItem(pos)
         }
     }
 }

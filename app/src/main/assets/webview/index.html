@@ -16,7 +16,7 @@
 <h1>WebView 能力演示</h1>
 <p class="hint">本页位于 APK assets/webview/，用于 Demo 模块验收网络、本地、Bridge 等能力。</p>
 
-<a href="hybrid_demo.html">混合能力页（扫码 / 定位 / 文件 / Dialog）</a>
+<a href="hybrid_demo.html">混合能力页（ArkWebView.execute / service·action）</a>
 <a href="../用户协议.html">Assets：用户协议（上级目录）</a>
 
 <button type="button" onclick="loadSandbox()">沙盒 HTML（local://webview/sandbox_page.html）</button>
@@ -25,7 +25,6 @@
 <p id="out" class="hint"></p>
 
 <script>
-    /** 通过虚拟域名跳转到应用 files 目录下的页面（需 Demo 预置文件） */
     function loadSandbox() {
         window.location.href = 'local://webview/sandbox_page.html';
     }

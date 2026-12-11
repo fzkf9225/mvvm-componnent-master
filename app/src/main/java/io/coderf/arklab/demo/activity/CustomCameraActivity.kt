@@ -9,6 +9,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
 import io.coderf.arklab.common.helper.CameraHelper
 import io.coderf.arklab.common.helper.CornerShapeHelper
+import io.coderf.arklab.common.helper.bean.CameraConfig
 import io.coderf.arklab.core.utils.DensityUtil
 import io.coderf.arklab.common.utils.permission.PermissionManager
 import io.coderf.arklab.common.viewmodel.EmptyViewModel
@@ -18,12 +19,12 @@ import io.coderf.arklab.demo.databinding.ActivityCustomCameraBinding
 import io.coderf.arklab.media.helper.ConstantsHelper
 
 /**
- * CustomCameraActivity 类。
+ * 自定义相机 Demo：经 [CameraHelper] + [CameraConfig] 启动拍摄页。
  *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @updated 2026/12/11 16:34
  */
 @AndroidEntryPoint
 class CustomCameraActivity : BaseVbActivity<EmptyViewModel, ActivityCustomCameraBinding>() {
@@ -69,7 +70,15 @@ private var cameraHelper: CameraHelper? = null
                     return@setOnClickListener
                 }
             }
-            cameraHelper?.launch()
+            cameraHelper?.launch(
+                CameraConfig.defaults()
+                    .captureAndRecord()
+                    .setMaxDuration(45)
+                    .setMinRecordDuration(1)
+                    .facingBack()
+                    .setShowSwitchCamera(true)
+                    .setShowFlash(true),
+            )
         }
     }
 

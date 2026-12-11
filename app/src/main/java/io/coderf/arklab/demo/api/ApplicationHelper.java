@@ -10,6 +10,7 @@ import io.coderf.arklab.common.api.Config;
 import io.coderf.arklab.common.api.DefaultActivityLifecycleCallback;
 import io.coderf.arklab.common.inter.ErrorService;
 import io.coderf.arklab.demo.BuildConfig;
+import io.coderf.arklab.demo.webview.DemoWebViewHostInfoProvider;
 import io.coderf.arklab.gnss.api.GpsSettingConfig;
 import io.coderf.arklab.gnss.utils.DebugUtil;
 import io.coderf.arklab.log.ArkLog;
@@ -47,6 +48,7 @@ public class ApplicationHelper extends BaseApplication {
                 .setFolderName("arklab")
                 .setStableImageCacheKeyEnabled(true)
                 .addStableImageCacheIgnoredQueryParams("X-Amz-Signature", "X-Amz-Date","X-Amz-Credential","X-Amz-Expires","X-Amz-Algorithm","X-Amz-SignedHeaders")
+                .setWebViewHostInfoProvider(new DemoWebViewHostInfoProvider())
                 .init(this)
                 .enableDebug(BuildConfig.LOG_DEBUG, FileLogLevel.NONE);
         // Config.init 已打开加密 MMKV；此处一次性迁明文敏感 key（token/账号密码/UserInfo）

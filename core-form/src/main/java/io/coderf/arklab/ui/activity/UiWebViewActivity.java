@@ -1,16 +1,14 @@
 package io.coderf.arklab.ui.activity;
 
-import android.os.Bundle;
-
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
+
+import javax.inject.Inject;
 
 import dagger.hilt.android.AndroidEntryPoint;
 import io.coderf.arklab.common.activity.WebViewActivity;
 import io.coderf.arklab.common.utils.common.NativeWebChromeClient;
-import io.coderf.arklab.media.MediaBuilder;
 import io.coderf.arklab.media.MediaHelper;
-import io.coderf.arklab.media.enums.MediaPickerTypeEnum;
+import io.coderf.arklab.media.module.ActivityMediaHelper;
 import io.coderf.arklab.ui.webview.MediaWebChromeClient;
 
 /**
@@ -29,29 +27,16 @@ import io.coderf.arklab.ui.webview.MediaWebChromeClient;
  * activityClass 传 {@code UiWebViewActivity.class}。</p>
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
- * @updated 2026/12/4 15:20
+ * @updated 2026/12/11 11:15
  */
 @AndroidEntryPoint
 public class UiWebViewActivity extends WebViewActivity {
 
-    @Nullable
-    private MediaHelper mediaHelper;
-
-    @Override
-    public void initView(Bundle savedInstanceState) {
-        mediaHelper = new MediaBuilder(this)
-                .bindLifeCycle(this)
-                // Photo Picker 优先，减少存储权限与「已授权仍提示拒绝」问题
-                .setChooseType(MediaPickerTypeEnum.PICK)
-                .setFileMaxSelectedCount(9)
-                .setImageMaxSelectedCount(1)
-                .setVideoMaxSelectedCount(1)
-                .setWriteCaptureExifMetadata(false)
-                .builder();
-        super.initView(savedInstanceState);
-    }
+    @Inject
+    @ActivityMediaHelper
+    MediaHelper mediaHelper;
 
     @NonNull
     @Override

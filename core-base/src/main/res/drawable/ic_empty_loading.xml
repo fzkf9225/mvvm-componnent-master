@@ -1,49 +1,68 @@
-<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="120dp"
     android:height="120dp"
     android:viewportWidth="120"
     android:viewportHeight="120">
 
-    <!-- 顶盖 -->
-    <path
-        android:fillColor="#B0BBC8"
-        android:pathData="M36,28 L84,28 Q86,28 86,30 L86,34 Q86,36 84,36 L36,36 Q34,36 34,34 L34,30 Q34,28 36,28 Z" />
+    <group
+        android:scaleX="0.1171875"
+        android:scaleY="0.1171875">
 
-    <!-- 底盖 -->
-    <path
-        android:fillColor="#B0BBC8"
-        android:pathData="M36,82 L84,82 Q86,82 86,84 L86,88 Q86,90 84,90 L36,90 Q34,90 34,88 L34,84 Q34,82 36,82 Z" />
+        <!-- 顶部与底部横线 -->
+        <path
+            android:fillColor="@color/cardOnSurfaceVariant"
+            android:pathData="M931.8,88.6c0,22.6 -18.3,41 -41,41H120.5c-22.6,0 -41,-18.3 -41,-41 0,-22.6 18.3,-41 41,-41h770.3c22.6,0 41,18.4 41,41z" />
+        <path
+            android:fillColor="@color/cardOnSurfaceVariant"
+            android:pathData="M931.8,941.2c0,22.6 -18.3,41 -41,41H120.5c-22.6,0 -41,-18.3 -41,-41 0,-22.6 18.3,-41 41,-41h770.3c22.6,0 41,18.4 41,41z" />
 
-    <!-- 上半玻璃 -->
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M40,38 L80,38 L62,56 Z"
-        android:strokeWidth="2.5"
-        android:strokeColor="#A8B4C4"
-        android:strokeLineJoin="round" />
+        <!-- 中部短横线 -->
+        <path
+            android:fillColor="@color/cardOnSurfaceVariant"
+            android:pathData="M720.6,852.1c0,22.6 -18.3,41 -41,41h-348c-22.6,0 -41,-18.3 -41,-41 0,-22.6 18.3,-41 41,-41h348.1c22.6,0.1 40.9,18.4 40.9,41z" />
 
-    <!-- 下半玻璃 -->
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M62,60 L80,78 L40,78 Z"
-        android:strokeWidth="2.5"
-        android:strokeColor="#A8B4C4"
-        android:strokeLineJoin="round" />
+        <!-- 中间竖条与圆点 -->
+        <path
+            android:fillColor="@color/cardOnSurfaceVariant"
+            android:pathData="M505.6,569c22.6,0 41,18.3 41,41v80c0,22.6 -18.3,41 -41,41 -22.6,0 -41,-18.3 -41,-41v-80.1c0.1,-22.6 18.4,-40.9 41,-40.9z" />
+        <path
+            android:fillColor="@color/cardOnSurfaceVariant"
+            android:pathData="M505.6,391c22.6,0 41,18.3 41,41 0,22.6 -18.3,41 -41,41 -22.6,0 -41,-18.3 -41,-41 0.1,-22.7 18.4,-41 41,-41z" />
 
-    <!-- 上部沙 -->
-    <path
-        android:fillColor="#C5CED9"
-        android:pathData="M46,42 L74,42 L62,54 Z" />
+        <!-- 四角竖条 -->
+        <path
+            android:fillColor="@color/cardOnSurfaceVariant"
+            android:pathData="M214.9,55.8c22.6,0 41,18.3 41,41v149.1c0,22.6 -18.3,41 -41,41 -22.6,0 -41,-18.3 -41,-41V96.8c0,-22.6 18.4,-41 41,-41z" />
+        <path
+            android:fillColor="@color/cardOnSurfaceVariant"
+            android:pathData="M793,55.8c22.6,0 41,18.3 41,41v149.1c0,22.6 -18.3,41 -41,41 -22.6,0 -41,-18.3 -41,-41V96.8c0,-22.6 18.3,-41 41,-41z" />
+        <path
+            android:fillColor="@color/cardOnSurfaceVariant"
+            android:pathData="M214.9,966.6c22.6,0 41,-18.3 41,-41v-131c0,-22.6 -18.3,-41 -41,-41 -22.6,0 -41,18.3 -41,41v131c0,22.6 18.4,41 41,41z" />
+        <path
+            android:fillColor="@color/cardOnSurfaceVariant"
+            android:pathData="M793,966.6c22.6,0 41,-18.3 41,-41v-131c0,-22.6 -18.3,-41 -41,-41 -22.6,0 -41,18.3 -41,41v131c0,22.6 18.3,41 41,41z" />
 
-    <!-- 下部沙 -->
-    <path
-        android:fillColor="#C5CED9"
-        android:pathData="M54,68 L70,68 L62,74 Z" />
+        <!-- 左右两侧曲线 -->
+        <path
+            android:fillColor="@color/cardOnSurfaceVariant"
+            android:pathData="M443.3,478.2c-107.7,-27.1 -187.4,-124.5 -187.4,-240.6v-3.5H174v3.5c0,161.5 116.1,295.9 269.3,324.4v-83.8z" />
+        <path
+            android:fillColor="@color/cardOnSurfaceVariant"
+            android:pathData="M833.9,234.1H752v3.5c0,116.3 -80.1,213.9 -188.1,240.7v83.8c153.6,-28.2 270,-162.8 270,-324.5v-3.5z" />
+        <path
+            android:fillColor="@color/cardOnSurfaceVariant"
+            android:pathData="M443.4,561.9v-83.8C290.1,506.6 174,641 174,802.5v3.5h82v-3.5c-0.1,-116 79.7,-213.5 187.4,-240.6z" />
+        <path
+            android:fillColor="@color/cardOnSurfaceVariant"
+            android:pathData="M564,478v83.8c108,26.8 188.1,124.4 188.1,240.7v3.5H834v-3.5c0,-161.7 -116.4,-296.3 -270,-324.5z" />
 
-    <!-- 流沙 -->
-    <path
-        android:fillColor="#B8C3D0"
-        android:pathData="M59,56 L61,56 L60,62 Z" />
-
+        <!-- 两个小圆点 -->
+        <path
+            android:fillColor="@color/cardOnSurfaceVariant"
+            android:pathData="M414.805105,551.965894a42,42 0 1,0 54.565898,-63.863626 42,42 0 1,0 -54.565898,63.863626Z" />
+        <path
+            android:fillColor="@color/cardOnSurfaceVariant"
+            android:pathData="M541.039233,552.099941a42,42 0 1,0 54.565898,-63.863626 42,42 0 1,0 -54.565898,63.863626Z" />
+    </group>
 </vector>

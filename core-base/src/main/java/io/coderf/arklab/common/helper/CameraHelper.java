@@ -45,20 +45,9 @@ import io.coderf.arklab.common.widget.camera.CameraView;
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @updated 2026/12/11 16:34
  */
 public class CameraHelper {
-
-    private static final String EXTRA_MAX_DURATION = "maxDuration";
-    private static final String EXTRA_IMAGE_OUTPUT_PATH = "imageOutputPath";
-    private static final String EXTRA_VIDEO_OUTPUT_PATH = "videoOutputPath";
-    private static final String EXTRA_IMAGE_OUTPUT_FILE_NAME = "imageOutputFileName";
-    private static final String EXTRA_VIDEO_OUTPUT_FILE_NAME = "videoOutputFileName";
-    private static final String EXTRA_IMAGE_OUTPUT_FILE_MIME_TYPE = "imageOutputFileMimeType";
-    private static final String EXTRA_VIDEO_OUTPUT_FILE_MIME_TYPE = "videoOutputFileMimeType";
-    private static final String EXTRA_BUTTON_FEATURES = "buttonFeatures";
-    private static final String RESULT_PATH = "path";
-    private static final String RESULT_MEDIA_TYPE = "mediaType";
 
     public interface Callback {
         /**
@@ -107,7 +96,7 @@ public class CameraHelper {
      * 使用默认或已设置的 {@link #setDefaultConfig(CameraConfig)} 配置启动相机。
      */
     public void launch() {
-        launch(defaultConfig != null ? defaultConfig : CameraConfig.defaults());
+        launch(defaultConfig != null ? defaultConfig : CameraConfig.getGlobalDefaults());
     }
 
     /**
@@ -123,21 +112,8 @@ public class CameraHelper {
     @NonNull
     public static Intent buildIntent(@NonNull Context context, @NonNull CameraConfig config) {
         Intent intent = new Intent(context, CameraActivity.class);
-        intent.putExtra(EXTRA_MAX_DURATION, config.getMaxDuration());
-        putExtraIfPresent(intent, EXTRA_IMAGE_OUTPUT_PATH, config.getImageOutputPath());
-        putExtraIfPresent(intent, EXTRA_VIDEO_OUTPUT_PATH, config.getVideoOutputPath());
-        putExtraIfPresent(intent, EXTRA_IMAGE_OUTPUT_FILE_NAME, config.getImageOutputFileName());
-        putExtraIfPresent(intent, EXTRA_VIDEO_OUTPUT_FILE_NAME, config.getVideoOutputFileName());
-        putExtraIfPresent(intent, EXTRA_IMAGE_OUTPUT_FILE_MIME_TYPE, config.getImageOutputFileMimeType());
-        putExtraIfPresent(intent, EXTRA_VIDEO_OUTPUT_FILE_MIME_TYPE, config.getVideoOutputFileMimeType());
-        intent.putExtra(EXTRA_BUTTON_FEATURES, config.getButtonFeatures());
+        config.writeToIntent(intent);
         return intent;
-    }
-
-    private static void putExtraIfPresent(@NonNull Intent intent, @NonNull String key, @Nullable String value) {
-        if (value != null) {
-            intent.putExtra(key, value);
-        }
     }
 
     private static void dispatchResult(int resultCode, @Nullable Intent data, @NonNull Callback callback) {
@@ -151,7 +127,7 @@ public class CameraHelper {
             return;
         }
         Uri uri = getResultUri(bundle);
-        String mediaType = bundle.getString(RESULT_MEDIA_TYPE);
+        String mediaType = bundle.getString(CameraConfig.RESULT_MEDIA_TYPE);
         if (uri == null || mediaType == null) {
             callback.onCancel();
             return;
@@ -162,8 +138,8 @@ public class CameraHelper {
     @Nullable
     private static Uri getResultUri(@NonNull Bundle bundle) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            return bundle.getParcelable(RESULT_PATH, Uri.class);
+            return bundle.getParcelable(CameraConfig.RESULT_PATH, Uri.class);
         }
-        return bundle.getParcelable(RESULT_PATH);
+        return bundle.getParcelable(CameraConfig.RESULT_PATH);
     }
 }

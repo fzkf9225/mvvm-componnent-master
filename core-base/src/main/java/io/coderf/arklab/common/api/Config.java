@@ -27,6 +27,7 @@ import io.coderf.arklab.core.autosize.AutoSizeConfig;
 import io.coderf.arklab.common.glide.StableImageCache;
 import io.coderf.arklab.common.inter.ErrorService;
 import io.coderf.arklab.common.utils.log.CrashHandler;
+import io.coderf.arklab.common.webview.bridge.spi.WebViewHostInfoProvider;
 import io.coderf.arklab.common.widget.empty.EmptyLayoutConfig;
 import io.coderf.arklab.log.ArkLog;
 import io.coderf.arklab.log.FileLogLevel;
@@ -43,6 +44,9 @@ import io.coderf.arklab.log.FileLogLevel;
 public class Config {
     private Application application;
     private ErrorService errorService;
+    /** WebView JSBridge 用户画像 SPI；未设置时仅返回登录态摘要 */
+    @Nullable
+    private WebViewHostInfoProvider webViewHostInfoProvider;
     /**
      * 网络请求是否输出json格式
      */
@@ -457,6 +461,21 @@ public class Config {
 
     public ErrorService getErrorService() {
         return errorService;
+    }
+
+    /**
+     * 注册 WebView JSBridge 用户信息提供者（通常在 Application 中设置）。
+     * <p>实现勿返回 password 等敏感字段；见 {@link WebViewHostInfoProvider}。</p>
+     */
+    @NonNull
+    public Config setWebViewHostInfoProvider(@Nullable WebViewHostInfoProvider provider) {
+        this.webViewHostInfoProvider = provider;
+        return this;
+    }
+
+    @Nullable
+    public WebViewHostInfoProvider getWebViewHostInfoProvider() {
+        return webViewHostInfoProvider;
     }
 
     /**

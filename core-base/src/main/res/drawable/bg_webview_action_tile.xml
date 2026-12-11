@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#F5F5F5" />
+    <!-- 叠在 sheet（surfaceContainerHigh）上的磁贴，用更高一档容器色以适配亮/暗色 -->
+    <solid android:color="?attr/colorSurfaceContainerHighest" />
     <corners android:radius="@dimen/radius_m" />
 </shape>

@@ -20,7 +20,7 @@ public class ResponseCode {
     /**
      * 成功
      */
-    public static final String SUCCESS = "00000";
+    public static final String SUCCESS = "200";
     /**
      * 成功
      */

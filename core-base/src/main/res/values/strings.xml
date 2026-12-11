@@ -25,6 +25,9 @@
     <string name="webview_sheet_local_provider">Local content</string>
     <string name="webview_action_open_browser">Open it in a browser</string>
     <string name="webview_action_copy_link">Copy the link</string>
+    <string name="webview_action_share">Share</string>
+    <string name="webview_action_refresh">Refresh</string>
+    <string name="webview_share_chooser">Share</string>
     <string name="state_refreshing">refreshing</string>
     <string name="state_loading_error">data loading&#8230;</string>
     <string name="state_submit">being submitted&#8230;</string>

@@ -4,18 +4,20 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.annotation.ColorInt
 import com.journeyapps.barcodescanner.ScanOptions
-import io.coderf.arklab.common.activity.CaptureActivity
 import io.coderf.arklab.common.qrcode.model.QrCodeConfig
 import io.coderf.arklab.common.widget.gallery.config.PreviewGalleryConfig
 
 /**
  * 扫码页启动配置：UI / ZXing 参数 + 共用 [QrCodeConfig]。
  *
+ * <p>Intent Extra key 仅在本类维护；[io.coderf.arklab.common.activity.CaptureActivity]
+ * 通过 [fromIntent] 读取后应用 UI。</p>
+ *
  * @author fz
- * @version 2.0
+ * @version 2.1
  * @since 1.0
  * @created 2026/8/27 16:44
- * @updated 2026/12/4 14:38
+ * @updated 2026/12/11 16:34
  */
 class QrScanConfig private constructor() {
 
@@ -48,8 +50,8 @@ class QrScanConfig private constructor() {
         private set
 
     /**
-     * 在 [CaptureActivity] 内执行默认打开/风险处理；
-     * false 时只 [setResult] 回传选中文本（如 WebView H5）。
+     * 在扫码页内执行默认打开/风险处理；
+     * false 时只 [android.app.Activity.setResult] 回传选中文本（如 WebView H5）。
      */
     var handleResultInPage: Boolean = true
         private set
@@ -141,10 +143,10 @@ class QrScanConfig private constructor() {
 
     fun writeToIntent(intent: Intent) {
         if (scanColor != SCAN_COLOR_UNSET) {
-            intent.putExtra(CaptureActivity.SCAN_COLOR, scanColor)
+            intent.putExtra(EXTRA_SCAN_COLOR, scanColor)
         }
-        intent.putExtra(CaptureActivity.SHOW_FLASH_LIGHT, showFlashLight)
-        intent.putExtra(CaptureActivity.SHOW_GALLERY, showGallery)
+        intent.putExtra(EXTRA_SHOW_FLASH_LIGHT, showFlashLight)
+        intent.putExtra(EXTRA_SHOW_GALLERY, showGallery)
         intent.putExtra(EXTRA_MULTI_CODE_PICK, multiCodePickEnabled)
         intent.putExtra(EXTRA_HANDLE_RESULT_IN_PAGE, handleResultInPage)
         writeQrCodeConfig(intent, effectiveQrCodeConfig())
@@ -152,6 +154,15 @@ class QrScanConfig private constructor() {
 
     companion object {
         const val SCAN_COLOR_UNSET: Int = 0
+
+        /** 扫描框与扫描线颜色 */
+        const val EXTRA_SCAN_COLOR: String = "scanColor"
+
+        /** 是否显示底部闪光灯按钮，默认 true */
+        const val EXTRA_SHOW_FLASH_LIGHT: String = "showFlashLight"
+
+        /** 是否显示底部相册识码按钮，默认 true */
+        const val EXTRA_SHOW_GALLERY: String = "showGallery"
 
         const val EXTRA_MULTI_CODE_PICK: String = "arklab_qr_multi_code_pick"
         const val EXTRA_HANDLE_RESULT_IN_PAGE: String = "arklab_qr_handle_in_page"
@@ -191,16 +202,16 @@ class QrScanConfig private constructor() {
             if (intent == null) {
                 return base
             }
-            if (intent.hasExtra(CaptureActivity.SCAN_COLOR)) {
-                base.setScanColor(intent.getIntExtra(CaptureActivity.SCAN_COLOR, SCAN_COLOR_UNSET))
+            if (intent.hasExtra(EXTRA_SCAN_COLOR)) {
+                base.setScanColor(intent.getIntExtra(EXTRA_SCAN_COLOR, SCAN_COLOR_UNSET))
             }
-            if (intent.hasExtra(CaptureActivity.SHOW_FLASH_LIGHT)) {
+            if (intent.hasExtra(EXTRA_SHOW_FLASH_LIGHT)) {
                 base.setShowFlashLight(
-                    intent.getBooleanExtra(CaptureActivity.SHOW_FLASH_LIGHT, true),
+                    intent.getBooleanExtra(EXTRA_SHOW_FLASH_LIGHT, true),
                 )
             }
-            if (intent.hasExtra(CaptureActivity.SHOW_GALLERY)) {
-                base.setShowGallery(intent.getBooleanExtra(CaptureActivity.SHOW_GALLERY, true))
+            if (intent.hasExtra(EXTRA_SHOW_GALLERY)) {
+                base.setShowGallery(intent.getBooleanExtra(EXTRA_SHOW_GALLERY, true))
             }
             if (intent.hasExtra(EXTRA_MULTI_CODE_PICK)) {
                 base.setMultiCodePickEnabled(

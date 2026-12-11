@@ -102,6 +102,26 @@ class CameraView @JvmOverloads constructor(
     private var cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
 
     /**
+     * 启动时优先的摄像头朝向，见 [Facing]
+     */
+    private var preferredFacing: Int = Facing.BACK
+
+    /**
+     * 是否显示翻转摄像头按钮
+     */
+    private var showSwitchCamera: Boolean = true
+
+    /**
+     * 是否显示闪光灯入口（设备无闪光灯时仍会隐藏）
+     */
+    private var showFlash: Boolean = true
+
+    /**
+     * 最短有效录制时长（毫秒）
+     */
+    private var minRecordDurationMs: Int = MIN_RECORD_DURATION
+
+    /**
      * 拍照保存回调的执行线程
      */
     private var cameraExecutor = Executors.newSingleThreadExecutor()
@@ -229,7 +249,43 @@ class CameraView @JvmOverloads constructor(
     fun setVideoMaxDuration(maxDuration: Int) {
         this.maxDuration = maxDuration
         binding?.captureLayout?.btnCapture?.setDuration(maxDuration * 1000)
-        binding?.captureLayout?.btnCapture?.setMinDuration(MIN_RECORD_DURATION)
+        binding?.captureLayout?.btnCapture?.setMinDuration(minRecordDurationMs)
+    }
+
+    /**
+     * 设置最短有效录制时长（秒），短于该时长视为无效录制。
+     */
+    fun setMinRecordDurationSeconds(seconds: Int) {
+        minRecordDurationMs = (seconds.coerceAtLeast(0) * 1000).coerceAtLeast(0)
+        binding?.captureLayout?.btnCapture?.setMinDuration(minRecordDurationMs)
+    }
+
+    /**
+     * 设置初始摄像头朝向，见 [Facing]；需在绑定生命周期启动预览前调用。
+     */
+    fun setFacing(facing: Int) {
+        preferredFacing = if (facing == Facing.FRONT) Facing.FRONT else Facing.BACK
+        cameraSelector = if (preferredFacing == Facing.FRONT) {
+            CameraSelector.DEFAULT_FRONT_CAMERA
+        } else {
+            CameraSelector.DEFAULT_BACK_CAMERA
+        }
+    }
+
+    /**
+     * 是否显示翻转摄像头按钮。
+     */
+    fun setShowSwitchCamera(show: Boolean) {
+        showSwitchCamera = show
+        applyChromeVisibility(previewIdle = true)
+    }
+
+    /**
+     * 是否显示闪光灯入口（无闪光灯硬件时仍隐藏）。
+     */
+    fun setShowFlash(show: Boolean) {
+        showFlash = show
+        applyChromeVisibility(previewIdle = true)
     }
 
     /**
@@ -250,13 +306,13 @@ class CameraView @JvmOverloads constructor(
 
         binding?.captureLayout?.setButtonFeatures(buttonFeatures)
         binding?.captureLayout?.setIconSrc(iconLeft, iconRight)
-        binding?.captureLayout?.btnCapture?.setMinDuration(MIN_RECORD_DURATION)
+        binding?.captureLayout?.btnCapture?.setMinDuration(minRecordDurationMs)
+        applyChromeVisibility(previewIdle = true)
         //切换摄像头
         binding?.imageSwitch?.setOnClickListener { _: View? -> flipCamera() }
         binding?.captureLayout?.setCaptureListener(object : CaptureListener {
             override fun takePictures() {
-                binding?.imageSwitch?.visibility = GONE
-                binding?.imageFlash?.visibility = GONE
+                applyChromeVisibility(previewIdle = false)
                 this@CameraView.takePictures()
             }
 
@@ -265,8 +321,7 @@ class CameraView @JvmOverloads constructor(
             }
 
             override fun recordStart() {
-                binding?.imageSwitch?.visibility = GONE
-                binding?.imageFlash?.visibility = GONE
+                applyChromeVisibility(previewIdle = false)
                 captureVideo()
             }
 
@@ -479,10 +534,13 @@ class CameraView @JvmOverloads constructor(
                 CameraSelector.DEFAULT_BACK_CAMERA
             }
         } else {
-            if (hasBackCamera()) {
-                CameraSelector.DEFAULT_BACK_CAMERA
-            } else {
-                CameraSelector.DEFAULT_FRONT_CAMERA
+            when {
+                preferredFacing == Facing.FRONT && hasFrontCamera() ->
+                    CameraSelector.DEFAULT_FRONT_CAMERA
+                preferredFacing == Facing.BACK && hasBackCamera() ->
+                    CameraSelector.DEFAULT_BACK_CAMERA
+                hasBackCamera() -> CameraSelector.DEFAULT_BACK_CAMERA
+                else -> CameraSelector.DEFAULT_FRONT_CAMERA
             }
         }
     }
@@ -548,11 +606,9 @@ class CameraView @JvmOverloads constructor(
     }
 
     /**
-     * 按闪光灯模式刷新图标。设备没有闪光灯时隐藏入口
+     * 按闪光灯模式刷新图标；显隐由 [applyChromeVisibility] 统一处理。
      */
     private fun updateFlashUi() {
-        val hasFlash = camera?.cameraInfo?.hasFlashUnit() == true
-        binding?.imageFlash?.visibility = if (hasFlash) VISIBLE else GONE
         binding?.imageFlash?.setImageResource(
             when (flashMode) {
                 ImageCapture.FLASH_MODE_ON -> R.drawable.ic_flash_on
@@ -560,6 +616,24 @@ class CameraView @JvmOverloads constructor(
                 else -> R.drawable.ic_flash_off
             }
         )
+        applyChromeVisibility(previewIdle = binding?.photoView?.visibility != VISIBLE
+            && binding?.videoPlayer?.visibility != VISIBLE)
+    }
+
+    /**
+     * 预览空闲时按配置显示翻转/闪光灯；拍摄或确认预览中隐藏。
+     */
+    private fun applyChromeVisibility(previewIdle: Boolean) {
+        if (!previewIdle) {
+            binding?.imageSwitch?.visibility = GONE
+            binding?.imageFlash?.visibility = GONE
+            return
+        }
+        val canSwitch = showSwitchCamera && hasFrontCamera() && hasBackCamera()
+        binding?.imageSwitch?.visibility = if (canSwitch) VISIBLE else GONE
+        val hasFlashUnit = camera?.cameraInfo?.hasFlashUnit() == true
+        binding?.imageFlash?.visibility =
+            if (showFlash && hasFlashUnit) VISIBLE else GONE
     }
 
     /**
@@ -635,9 +709,8 @@ class CameraView @JvmOverloads constructor(
         }
         binding?.photoView?.visibility = GONE
         binding?.videoPlayer?.visibility = GONE
-        binding?.imageSwitch?.visibility = VISIBLE
-        binding?.imageFlash?.visibility = VISIBLE
         binding?.mCameraView?.visibility = VISIBLE
+        applyChromeVisibility(previewIdle = true)
         binding?.captureLayout?.resetCaptureLayout()
         if (binding?.videoPlayer?.isInPlayingState == true) {
             binding?.videoPlayer?.onVideoPause()
@@ -763,30 +836,31 @@ class CameraView @JvmOverloads constructor(
     /**
      * 拍照模式
      */
-    public fun captureOnly() {
-        buttonFeatures = Mode.BUTTON_STATE_ONLY_CAPTURE
+    fun captureOnly() {
+        setMode(Mode.BUTTON_STATE_ONLY_CAPTURE)
     }
 
     /**
      * 录像模式
      */
-    public fun recordOnly() {
-        buttonFeatures = Mode.BUTTON_STATE_ONLY_RECORDER
+    fun recordOnly() {
+        setMode(Mode.BUTTON_STATE_ONLY_RECORDER)
     }
 
     /**
      * 设置模式
-     * @param mode 参考mode
+     * @param mode 参考 [Mode]
      */
-    public fun setMode(mode: Int) {
+    fun setMode(mode: Int) {
         buttonFeatures = mode
+        binding?.captureLayout?.setButtonFeatures(buttonFeatures)
     }
 
     /**
      * 拍照和录像
      */
-    public fun cameraBoth() {
-        buttonFeatures = Mode.BUTTON_STATE_BOTH
+    fun cameraBoth() {
+        setMode(Mode.BUTTON_STATE_BOTH)
     }
 
     companion object {
@@ -819,6 +893,11 @@ class CameraView @JvmOverloads constructor(
              * 拍照和录像都可用
              */
             const val BUTTON_STATE_BOTH: Int = 0x103
+        }
+
+        object Facing {
+            const val BACK: Int = 0
+            const val FRONT: Int = 1
         }
 
         /**

@@ -50,7 +50,7 @@ import kotlin.math.min
  * @version 2.0
  * @since 1.0
  * @created 2023/11/8 11:10
- * @updated 2026/12/4 15:10
+ * @updated 2026/12/11 16:34
  */
 @AndroidEntryPoint
 open class CaptureActivity : BaseActivity<EmptyViewModel, ActivityCaptureBinding>() {
@@ -99,17 +99,19 @@ open class CaptureActivity : BaseActivity<EmptyViewModel, ActivityCaptureBinding
     }
 
     override fun initData(bundle: Bundle?) {
-        val scanColor = intent?.getIntExtra(SCAN_COLOR, ThemeAttrs.primary(this))
-            ?: ThemeAttrs.primary(this)
+        val scanColor = if (scanConfig.scanColor != QrScanConfig.SCAN_COLOR_UNSET) {
+            scanConfig.scanColor
+        } else {
+            ThemeAttrs.primary(this)
+        }
         val finder = binding.dbvCustom.findViewById<CustomViewfinderView>(R.id.zxing_viewfinder_view)
         finder.setLineColor(scanColor)
         finder.setScanLineColor(scanColor)
 
-        val showFlash = intent?.getBooleanExtra(SHOW_FLASH_LIGHT, true) ?: true
-        val showGallery = intent?.getBooleanExtra(SHOW_GALLERY, true) ?: true
         binding.scanFlashLight.visibility =
-            if (showFlash && isSupportFlashLight()) View.VISIBLE else View.GONE
-        binding.scanPhoto.visibility = if (showGallery) View.VISIBLE else View.GONE
+            if (scanConfig.showFlashLight && isSupportFlashLight()) View.VISIBLE else View.GONE
+        binding.scanPhoto.visibility =
+            if (scanConfig.showGallery) View.VISIBLE else View.GONE
     }
 
     private fun onCameraBarcode(rawResult: BarcodeResult) {
@@ -427,15 +429,6 @@ open class CaptureActivity : BaseActivity<EmptyViewModel, ActivityCaptureBinding
     }
 
     companion object {
-        /** Intent Extra：扫描框与扫描线颜色 */
-        const val SCAN_COLOR: String = "scanColor"
-
-        /** Intent Extra：是否显示底部闪光灯按钮，默认 true */
-        const val SHOW_FLASH_LIGHT: String = "showFlashLight"
-
-        /** Intent Extra：是否显示底部相册识码按钮，默认 true */
-        const val SHOW_GALLERY: String = "showGallery"
-
         private fun toHit(result: Result, sourceKey: String): QrCodeHit? {
             val raw = result.text?.takeIf { it.isNotBlank() } ?: return null
             return QrCodeHit(

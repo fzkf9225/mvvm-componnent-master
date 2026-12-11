@@ -18,15 +18,16 @@ import androidx.webkit.WebViewAssetLoader;
 
 import io.coderf.arklab.common.BuildConfig;
 import io.coderf.arklab.common.helper.WebViewLocalUrlResolver;
+import io.coderf.arklab.common.webview.error.WebViewErrorPages;
 
 /**
  * {@link io.coderf.arklab.common.widget.customview.ConfigurableWebView} 专用 WebViewClient。
- * <p>职责：AssetLoader 拦截、外链/电话/邮件跳转、加载错误与 SSL 策略。</p>
+ * <p>职责：AssetLoader 拦截、外链/电话/邮件跳转、加载错误与 SSL 策略、内置错误页重试协议。</p>
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @updated 2026/12/11 8:40
  */
 public class ConfigurableWebViewClient extends WebViewClient {
 
@@ -81,6 +82,13 @@ public class ConfigurableWebViewClient extends WebViewClient {
             return false;
         }
         String lower = scheme.toLowerCase();
+        // 内置错误页「重新加载」（同域路径或 arklab://webview/retry）
+        if (WebViewErrorPages.isRetryUri(scheme, uri.getHost(), uri.getPath())) {
+            if (pageLoadListener != null) {
+                pageLoadListener.onRetryRequested();
+            }
+            return true;
+        }
         // http(s) 及虚拟域名（assets/本地）在 WebView 内打开
         if ("http".equals(lower) || "https".equals(lower)) {
             if (virtualDomain != null) {
@@ -159,6 +167,24 @@ public class ConfigurableWebViewClient extends WebViewClient {
         }
     }
 
+    @Override
+    public void onReceivedHttpError(
+            @NonNull WebView view,
+            @NonNull WebResourceRequest request,
+            @NonNull WebResourceResponse errorResponse
+    ) {
+        super.onReceivedHttpError(view, request, errorResponse);
+        if (request.isForMainFrame() && pageLoadListener != null) {
+            String reason = errorResponse.getReasonPhrase();
+            String mime = errorResponse.getMimeType();
+            pageLoadListener.onMainFrameHttpError(
+                    errorResponse.getStatusCode(),
+                    reason != null ? reason : "",
+                    mime
+            );
+        }
+    }
+
     @SuppressLint("WebViewClientOnReceivedSslError")
     @Override
     public void onReceivedSslError(
@@ -178,7 +204,7 @@ public class ConfigurableWebViewClient extends WebViewClient {
     }
 
     /**
-     * 页面加载生命周期与错误回调，由 Activity 设置 Toast / 埋点等。
+     * 页面加载生命周期与错误回调，由 Activity 设置错误页 / Toast / 埋点等。
      */
     public interface OnPageLoadListener {
 
@@ -188,6 +214,26 @@ public class ConfigurableWebViewClient extends WebViewClient {
 
         void onMainFrameError(int errorCode, @NonNull String description);
 
+        /**
+         * 主文档 HTTP 错误（如 404 / 5xx）。默认空实现，便于旧调用方兼容。
+         *
+         * @param statusCode   HTTP 状态码
+         * @param reasonPhrase 原因短语，可能为空
+         * @param mimeType     响应 MIME，可能为 null；用于判断是否仍有可渲染 HTML 正文
+         */
+        default void onMainFrameHttpError(
+                int statusCode,
+                @NonNull String reasonPhrase,
+                @Nullable String mimeType
+        ) {
+        }
+
         void onSslError(@NonNull SslError error);
+
+        /**
+         * 内置错误页点击「重新加载」（{@code arklab://webview/retry}）。默认空实现。
+         */
+        default void onRetryRequested() {
+        }
     }
 }

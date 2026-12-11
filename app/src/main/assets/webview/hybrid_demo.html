@@ -3,40 +3,44 @@
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>WebView 混合能力</title>
+    <title>WebView Bridge Demo</title>
     <style>
         body { font-family: sans-serif; padding: 16px; }
         button { margin: 8px 0; padding: 10px 16px; width: 100%; font-size: 15px; }
         pre { background: #f5f5f5; padding: 8px; white-space: pre-wrap; word-break: break-all; }
-        input[type=file] { margin: 12px 0; width: 100%; display: block; }
-        label { display: block; margin: 10px 0; font-size: 14px; }
         .hint { color: #666; font-size: 14px; }
     </style>
 </head>
 <body>
-<h1>混合能力演示</h1>
-<p>依赖原生注入的 <code>ArkWebView</code> Bridge 与 WebView 文件/定位能力。</p>
+<h1>Bridge execute 演示</h1>
+<p class="hint">统一入口 <code>ArkWebView.execute(service, action, callbackId, argsJson)</code>，
+成功码 <code>code === '200'</code>。</p>
 
-<h2>JSBridge</h2>
-<button type="button" onclick="doScan()">原生扫码（CaptureActivity）</button>
-<button type="button" onclick="doLocation()">单次定位（原生 LocationManager）</button>
+<h2>同步信息</h2>
+<button type="button" onclick="doExec('App','getInfo')">App.getInfo</button>
+<button type="button" onclick="doExec('Device','getInfo')">Device.getInfo</button>
+<button type="button" onclick="doExec('Device','getSafeArea')">Device.getSafeArea</button>
+<button type="button" onclick="doExec('Network','getInfo')">Network.getInfo</button>
+<button type="button" onclick="doExec('Env','getInfo')">Env.getInfo</button>
+<button type="button" onclick="doExec('User','getInfo')">User.getInfo</button>
+<button type="button" onclick="doExec('User','isLogin')">User.isLogin</button>
+<button type="button" onclick="doExec('User','getToken')">User.getToken</button>
 
-<h2>系统 Dialog</h2>
-<button type="button" onclick="alert('这是 alert 示例')">alert</button>
-<button type="button" onclick="confirm('确认继续？')">confirm</button>
-<button type="button" onclick="prompt('请输入昵称','访客')">prompt</button>
+<h2>UI / 系统</h2>
+<button type="button" onclick="doExec('UI','toast', '', {message:'来自 H5 toast'})">UI.toast</button>
+<button type="button" onclick="doExec('UI','setTitle', '', {title:'H5 标题 '+Date.now()})">UI.setTitle</button>
+<button type="button" onclick="doExec('UI','copyText', '', {text:'Bridge copy demo'})">UI.copyText</button>
+<button type="button" onclick="doExec('Device','vibrate', '', {durationMs:40})">Device.vibrate</button>
+<button type="button" onclick="doExec('UI','share', '', {text:'分享文案', title:'Hybrid'})">UI.share</button>
+<button type="button" onclick="doExec('UI','openAppSettings')">UI.openAppSettings</button>
+<button type="button" onclick="doExec('UI','openExternal', '', {url:'https://www.example.com'})">UI.openExternal</button>
 
-<h2>文件选择</h2>
-<label>图片：<input type="file" accept="image/*" onchange="onFilePicked(event)"/></label>
-<label>视频：<input type="file" accept="video/*" onchange="onFilePicked(event)"/></label>
-<label>图片或视频：<input type="file" accept="image/*,video/*" onchange="onFilePicked(event)"/></label>
-<label>任意文件：<input type="file" accept="*/*" onchange="onFilePicked(event)"/></label>
-<label>拍照 capture：<input type="file" accept="image/*" capture="environment" onchange="onFilePicked(event)"/></label>
-<label>录像 capture：<input type="file" accept="video/*" capture="environment" onchange="onFilePicked(event)"/></label>
-
-<h2>浏览器 Geolocation API</h2>
-<p class="hint">本地 assets 页以 <b>https</b> 虚拟域名加载，方可使用浏览器定位；亦可使用上方 JSBridge 定位。</p>
-<button type="button" onclick="doBrowserGeo()">navigator.geolocation</button>
+<h2>异步</h2>
+<button type="button" onclick="doAsync('Scan','start')">Scan.start</button>
+<button type="button" onclick="doAsync('Location','getOnce')">Location.getOnce</button>
+<button type="button" onclick="doAsync('User','requestLogin', {reason:'demo_token_expired'})">User.requestLogin</button>
+<button type="button" onclick="doExec('User','goLogin', '', {reason:'demo_token_expired'})">User.goLogin</button>
+<button type="button" onclick="doExec('UI','close')">UI.close</button>
 
 <h2>结果</h2>
 <pre id="log">等待操作…</pre>
@@ -47,70 +51,55 @@
         logEl.textContent = typeof msg === 'string' ? msg : JSON.stringify(msg, null, 2);
     }
 
-    window.__arkWebViewCallbacks = {
-        onScanResult: function (text) {
-            log('扫码结果：' + (text || '(空/取消)'));
+    function requireBridge() {
+        if (typeof ArkWebView === 'undefined') {
+            log('ArkWebView 未注入，请确认 enableJsBridge=true');
+            return false;
+        }
+        return true;
+    }
+
+    function parseResponse(raw) {
+        if (typeof raw === 'object' && raw !== null) return raw;
+        try { return JSON.parse(raw); } catch (e) { return { code: '30099', message: String(raw) }; }
+    }
+
+    function isOk(res) {
+        return res && String(res.code) === '200';
+    }
+
+    /** 同步 execute */
+    function doExec(service, action, callbackId, args) {
+        if (!requireBridge()) return;
+        var cb = callbackId == null ? '' : callbackId;
+        var argsJson = args == null ? '{}' : (typeof args === 'string' ? args : JSON.stringify(args));
+        var raw = ArkWebView.execute(service, action, cb, argsJson);
+        var res = parseResponse(raw);
+        log(res);
+        return res;
+    }
+
+    /** 异步：结果走 __arkBridge.onResult */
+    function doAsync(service, action, args) {
+        if (!requireBridge()) return;
+        var id = service + '-' + Date.now();
+        log({ pending: true, callbackId: id, service: service, action: action });
+        return doExec(service, action, id, args || {});
+    }
+
+    window.__arkBridge = {
+        onResult: function (callbackId, response) {
+            log({
+                type: 'onResult',
+                callbackId: callbackId,
+                ok: isOk(response),
+                response: response
+            });
         },
-        onLocationResult: function (requestId, data) {
-            if (data == null) {
-                log('定位 [' + requestId + '] 失败：请确认已授予定位权限且系统定位已开启');
-                return;
-            }
-            log('定位 [' + requestId + ']：' + JSON.stringify(data));
+        onEvent: function (event, data) {
+            log({ type: 'onEvent', event: event, data: data });
         }
     };
-
-    function onFilePicked(event) {
-        var input = event.target;
-        var files = input.files;
-        if (!files || files.length === 0) {
-            log('未选择文件');
-            return;
-        }
-        var names = [];
-        for (var i = 0; i < files.length; i++) {
-            names.push(files[i].name + ' (' + files[i].type + ')');
-        }
-        log('已选择：\n' + names.join('\n'));
-    }
-
-    function doScan() {
-        if (typeof ArkWebView === 'undefined') {
-            log('ArkWebView 未注入，请确认 ENABLE_JS_BRIDGE=true');
-            return;
-        }
-        ArkWebView.startScan();
-    }
-
-    function doLocation() {
-        if (typeof ArkWebView === 'undefined') {
-            log('ArkWebView 未注入');
-            return;
-        }
-        var id = 'demo-' + Date.now();
-        log('正在请求定位…');
-        ArkWebView.requestLocation(id);
-    }
-
-    function doBrowserGeo() {
-        if (!navigator.geolocation) {
-            log('当前环境不支持 geolocation');
-            return;
-        }
-        navigator.geolocation.getCurrentPosition(
-            function (pos) {
-                log({
-                    lat: pos.coords.latitude,
-                    lng: pos.coords.longitude,
-                    accuracy: pos.coords.accuracy
-                });
-            },
-            function (err) {
-                log('geolocation 失败：' + err.message + '（需授予定位权限）');
-            },
-            { enableHighAccuracy: true, timeout: 15000 }
-        );
-    }
 </script>
 </body>
 </html>

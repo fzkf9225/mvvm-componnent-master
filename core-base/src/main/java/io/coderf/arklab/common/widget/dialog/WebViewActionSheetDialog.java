@@ -4,9 +4,9 @@ import android.content.Context;
 import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -15,15 +15,24 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import java.util.List;
 
 import io.coderf.arklab.common.R;
-import io.coderf.arklab.common.webview.WebViewMenuAction;
+import io.coderf.arklab.common.base.BaseViewHolder;
+import io.coderf.arklab.common.base.viewbinding.BaseVbRecyclerViewAdapter;
+import io.coderf.arklab.common.databinding.DialogWebviewActionSheetBinding;
+import io.coderf.arklab.common.databinding.ItemWebviewActionSheetBinding;
+import io.coderf.arklab.common.webview.menu.WebViewMenuAction;
+import io.coderf.arklab.common.widget.recyclerview.GridSpacingItemDecoration;
+import io.coderf.arklab.common.widget.recyclerview.RecycleViewDivider;
+import io.coderf.arklab.core.utils.DensityUtil;
 
 /**
  * WebView 底部操作面板（微信风格：来源提示 + 横向图标菜单 + 取消）。
  *
  * @author fz
- * @version 1.1
+ * <p>颜色走 M3 token（surfaceContainer* / onSurface*），适配亮暗色。</p>
+ *
+ * @version 1.3
  * @since 1.0
- * @updated 2026/9/23
+ * @updated 2026/12/11 9:05
  */
 public class WebViewActionSheetDialog extends BaseBottomSheetDialog {
 
@@ -46,28 +55,25 @@ public class WebViewActionSheetDialog extends BaseBottomSheetDialog {
             @NonNull List<WebViewMenuAction> actions,
             @NonNull OnActionClickListener listener
     ) {
-        View content = inflateWithHostAdapt(() -> LayoutInflater.from(getContext())
-                .inflate(R.layout.dialog_webview_action_sheet, null, false));
-        View tvProviderHint = content.findViewById(R.id.tvProviderHint);
-        RecyclerView recyclerView = content.findViewById(R.id.rvWebViewActions);
-        View btnCancel = content.findViewById(R.id.btnCancel);
+        DialogWebviewActionSheetBinding binding = DialogWebviewActionSheetBinding.inflate(LayoutInflater.from(getContext()), null, false);
 
-        if (tvProviderHint instanceof com.google.android.material.textview.MaterialTextView) {
-            ((com.google.android.material.textview.MaterialTextView) tvProviderHint).setText(providerHint);
-        }
+        binding.tvProviderHint.setText(providerHint);
 
-        WebViewActionSheetAdapter adapter = new WebViewActionSheetAdapter(actions, action -> {
-            listener.onActionClick(action);
+        WebViewActionSheetAdapter adapter = new WebViewActionSheetAdapter(actions);
+        adapter.setOnItemClickListener((view, position) -> {
+            WebViewMenuAction action = adapter.getItem(position);
+            if (action != null) {
+                listener.onActionClick(action);
+            }
             dismiss();
         });
-        recyclerView.setLayoutManager(
-                new LinearLayoutManager(getContext(), LinearLayoutManager.HORIZONTAL, false)
-        );
-        recyclerView.setAdapter(adapter);
+        binding.rvWebViewActions.setLayoutManager(new GridLayoutManager(getContext(), 4));
+        binding.rvWebViewActions.addItemDecoration(new GridSpacingItemDecoration(DensityUtil.dp2px(getContext(),12f)));
+        binding.rvWebViewActions.setAdapter(adapter);
 
-        btnCancel.setOnClickListener(v -> dismiss());
+        binding.btnCancel.setOnClickListener(v -> dismiss());
 
-        setContentView(content);
+        setContentView(binding.getRoot());
         setCanceledOnTouchOutside(true);
         setCancelable(true);
 
@@ -85,49 +91,23 @@ public class WebViewActionSheetDialog extends BaseBottomSheetDialog {
         }
     }
 
-    private static final class WebViewActionSheetAdapter extends RecyclerView.Adapter<WebViewActionSheetAdapter.Holder> {
+    /**
+     * 无 DataBinding 表达式的菜单项列表，走 ViewBinding 轨
+     * {@link BaseVbRecyclerViewAdapter}（非 {@link io.coderf.arklab.common.base.BaseRecyclerViewAdapter}）。
+     */
+    private static final class WebViewActionSheetAdapter
+            extends BaseVbRecyclerViewAdapter<WebViewMenuAction, ItemWebviewActionSheetBinding> {
 
-        private final List<WebViewMenuAction> actions;
-        private final OnActionClickListener listener;
-
-        WebViewActionSheetAdapter(
-                @NonNull List<WebViewMenuAction> actions,
-                @NonNull OnActionClickListener listener
-        ) {
-            this.actions = actions;
-            this.listener = listener;
-        }
-
-        @NonNull
-        @Override
-        public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            View itemView = LayoutInflater.from(parent.getContext())
-                    .inflate(R.layout.item_webview_action_sheet, parent, false);
-            return new Holder(itemView);
+        WebViewActionSheetAdapter(@NonNull List<WebViewMenuAction> actions) {
+            super(actions);
         }
 
         @Override
-        public void onBindViewHolder(@NonNull Holder holder, int position) {
-            WebViewMenuAction action = actions.get(position);
-            holder.iconView.setImageResource(action.getIconRes());
-            holder.titleView.setText(action.getTitle());
-            holder.itemView.setOnClickListener(v -> listener.onActionClick(action));
-        }
-
-        @Override
-        public int getItemCount() {
-            return actions.size();
-        }
-
-        static final class Holder extends RecyclerView.ViewHolder {
-            final com.google.android.material.imageview.ShapeableImageView iconView;
-            final com.google.android.material.textview.MaterialTextView titleView;
-
-            Holder(@NonNull View itemView) {
-                super(itemView);
-                iconView = itemView.findViewById(R.id.ivActionIcon);
-                titleView = itemView.findViewById(R.id.tvActionTitle);
-            }
+        public void onBindHolder(BaseViewHolder<ItemWebviewActionSheetBinding> holder, int pos) {
+            WebViewMenuAction action = getItem(pos);
+            ItemWebviewActionSheetBinding binding = holder.getBinding();
+            binding.ivActionIcon.setImageResource(action.getIconRes());
+            binding.tvActionTitle.setText(action.getTitle());
         }
     }
 }
