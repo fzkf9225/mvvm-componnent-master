@@ -113,15 +113,6 @@ public class RoomRequestOptions {
     }
 
     /**
-     * @deprecated 错误 Toast 由网络/ViewModel RequestOptions 控制；Room 选项不再含 toast 开关。
-     *             等价于 {@link #defaults()}。
-     */
-    @Deprecated
-    public static RoomRequestOptions noToast() {
-        return defaults();
-    }
-
-    /**
      * 不设置超时（适合大批量写入 / 复杂查询）。
      */
     public static RoomRequestOptions noTimeout() {

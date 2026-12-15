@@ -2,13 +2,17 @@
 
 本地持久化：Room Database / DAO / Entity，以及 Rx / 协程两套 Repository。
 
-当前版本：**2.1.0**  
-Maven：`io.coderf.arklab.core:db:2.1.0`  
+当前版本：**2.1.1**  
+Maven：`io.coderf.arklab.core:db:2.1.1`  
 namespace：`io.coderf.arklab.core.db`  
 配套 KSP：`io.coderf.arklab.room:room-processor:1.2.0`（见 [room-processor/README.md](../room-processor/README.md)）  
 升级说明：[UPGRADE.md](../UPGRADE.md)；Loading 可取消见 [QuickStart.md](../QuickStart.md)
 
 ---
+## 2.1.1
+
+优化一些小问题
+
 
 ## 2.1.0
 
@@ -16,8 +20,7 @@ namespace：`io.coderf.arklab.core.db`
 
 | 项 | 说明 |
 |----|------|
-| 删除 | `deliverErrorToUi` / `showErrorToast` 及 Builder 对应方法（对协程栈本就无效） |
-| `noToast()` | `@Deprecated`，等价 `defaults()` |
+| 删除 | `deliverErrorToUi` / `showErrorToast` 及 Builder 对应方法；工厂 `noToast()` 已删除（请用 `defaults()` / `silent()`） |
 | 错误 UI | 协程请用 ViewModel `launchRequest(RequestOptions…)`；Rx 仍由订阅方处理 |
 
 ```gradle
@@ -242,8 +245,8 @@ execute(
         .build()
 ) { dao.insertSuspend(entity) }
 
-// 或工厂：默认无 Loading + 关 Toast（需要 Loading 请用 Builder / withLoading / cancellable）
-execute(RoomRequestOptions.noToast()) { dao.countAllSuspend() }
+// 或工厂：默认无 Loading（需要 Loading 请用 Builder / withLoading / cancellable）
+execute(RoomRequestOptions.defaults()) { dao.countAllSuspend() }
 
 // 大批量：不超时
 execute(RoomRequestOptions.noTimeout()) { dao.insertAllSuspend(list) }
@@ -260,7 +263,7 @@ repository.findAll(RoomRequestOptions.query(false, true))
 | `throwOnEmptyList` | 空 `List` → `NOT_FOUND` |
 | `deliverErrorToUi` | 协程栈是否 `RequestUi.showError` |
 | `showErrorToast` / `errorToastMessage` | Toast 开关与覆盖文案 |
-| `silent()` / `noToast()` / `noTimeout()` / `defaults()` / `withLoading(msg)` | 常用工厂 |
+| `silent()` / `noTimeout()` / `defaults()` / `withLoading(msg)` | 常用工厂 |
 | `cancellable()` / `cancellableExit()` | 可取消 Loading（1.7.0+） |
 | `query` / `insert` / `update` / `delete` | 按操作类型的默认文案（仍为不可取消） |
 

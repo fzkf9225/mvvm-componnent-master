@@ -4,12 +4,12 @@
 **推荐入口**是 [`SpeakHelper.attach(View)`](src/main/java/io/coderf/arklab/speak/SpeakHelper.kt)——把能力挂到任意 View（底栏图标 / `ImageView` / 普通 `Button` 等）。`SpeakButton` 仅为带 XML attrs 的便捷封装。  
 **本期不含 ASR / 网关**；松手「编辑」仅回传录音结果，转写由宿主自行接入。
 
-| 项 | 值 |
-|----|-----|
-| 当前版本 | **1.1.3** |
-| Maven | `io.coderf.arklab.speak:speak:1.1.3` |
-| namespace | `io.coderf.arklab.speak` |
-| Gradle 模块 | `:core-speak` |
+| 项 | 值                                    |
+|----|--------------------------------------|
+| 当前版本 | **1.1.4**                            |
+| Maven | `io.coderf.arklab.speak:speak:1.1.4` |
+| namespace | `io.coderf.arklab.speak`             |
+| Gradle 模块 | `:core-speak`                        |
 
 ---
 
@@ -156,6 +156,10 @@ val repo = VoiceMessageRepository(
 ## 版本变更
 
 > 新版本请插在本节最上方。
+
+### 1.1.4 — 2026-12-15
+
+基础优化
 
 ### 1.1.3 — 2026-12-09
 
