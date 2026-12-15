@@ -72,12 +72,7 @@ public final class FileUtil {
      * @return 临时文件
      */
     public static File getTempFile(String url, String saveBasePath) {
-        String tempFileName = null;
-        try {
-            tempFileName = "TEMP" + MD5Util.md5Encode(url);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+        String tempFileName = "TEMP" + MD5Util.md5(url);
         return new File(saveBasePath, tempFileName + ".temp.download");
     }
 

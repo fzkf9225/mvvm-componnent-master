@@ -72,30 +72,6 @@ public final class DateUtil {
     public static final DateTimeFormatter DEFAULT_HOUR_TIME_FORMATTER =
             DateTimeFormatter.ofPattern(DEFAULT_HOUR_FORMAT_TIME, Locale.getDefault());
 
-    /**
-     * @deprecated 请使用 {@link #DEFAULT_DATE_TIME_FORMATTER}
-     */
-    @Deprecated
-    public static final ThreadLocal<SimpleDateFormat> defaultDateTimeFormat = ThreadLocal.withInitial(() -> new SimpleDateFormat(DEFAULT_DATE_TIME_FORMAT, Locale.getDefault()));
-
-    /**
-     * @deprecated 请使用 {@link #DEFAULT_DATE_FORMATTER}
-     */
-    @Deprecated
-    public static final ThreadLocal<SimpleDateFormat> defaultDateFormat = ThreadLocal.withInitial(() -> new SimpleDateFormat(DEFAULT_FORMAT_DATE, Locale.getDefault()));
-
-    /**
-     * @deprecated 请使用 {@link #DEFAULT_TIME_FORMATTER}
-     */
-    @Deprecated
-    public static final ThreadLocal<SimpleDateFormat> defaultTimeFormat = ThreadLocal.withInitial(() -> new SimpleDateFormat(DEFAULT_FORMAT_TIME, Locale.getDefault()));
-
-    /**
-     * @deprecated 请使用 {@link #DEFAULT_HOUR_TIME_FORMATTER}
-     */
-    @Deprecated
-    public static final ThreadLocal<SimpleDateFormat> defaultHourTimeFormat = ThreadLocal.withInitial(() -> new SimpleDateFormat(DEFAULT_HOUR_FORMAT_TIME, Locale.getDefault()));
-
     private DateUtil() {
         throw new UnsupportedOperationException("Utility class");
     }

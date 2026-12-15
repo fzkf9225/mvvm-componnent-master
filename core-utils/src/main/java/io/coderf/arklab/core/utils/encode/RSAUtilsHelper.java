@@ -61,21 +61,9 @@ public final class RSAUtilsHelper {
 	}
 
 	/**
-	 * 随机生成 RSA 密钥对（密钥长度 1024）。
-	 * <p>1024 位安全性不足，新业务请使用 {@link #generateRSAKeyPair(int)} 并传入 2048 或以上。</p>
-	 *
-	 * @return 密钥对，失败时返回 null
-	 * @deprecated 默认长度过短，请改用 {@link #generateRSAKeyPair(int)} 并指定 {@link #RECOMMENDED_KEY_LENGTH}
-	 */
-	@Deprecated
-	public static KeyPair generateRSAKeyPair() {
-		return generateRSAKeyPair(DEFAULT_KEY_LENGTH);
-	}
-
-	/**
 	 * 随机生成 RSA 密钥对。
 	 *
-	 * @param keyLength 密钥长度（bit），常见范围 512～4096，推荐 2048
+	 * @param keyLength 密钥长度（bit），常见范围 512～4096，推荐 2048（见 {@link #RECOMMENDED_KEY_LENGTH}）
 	 * @return 密钥对，算法不可用时返回 null
 	 */
 	public static KeyPair generateRSAKeyPair(int keyLength) {
@@ -294,12 +282,11 @@ public final class RSAUtilsHelper {
 	 * 打印公钥模数与指数信息（调试用）。
 	 */
 	public static void printPublicKeyInfo(PublicKey publicKey) {
-		if (!(publicKey instanceof RSAPublicKey)) {
+		if (!(publicKey instanceof RSAPublicKey rsaPublicKey)) {
 			System.out.println("Not an RSAPublicKey");
 			return;
 		}
-		RSAPublicKey rsaPublicKey = (RSAPublicKey) publicKey;
-		System.out.println("----------RSAPublicKey----------");
+        System.out.println("----------RSAPublicKey----------");
 		System.out.println("Modulus.length=" + rsaPublicKey.getModulus().bitLength());
 		System.out.println("Modulus=" + rsaPublicKey.getModulus().toString());
 		System.out.println("PublicExponent.length=" + rsaPublicKey.getPublicExponent().bitLength());
@@ -310,12 +297,11 @@ public final class RSAUtilsHelper {
 	 * 打印私钥模数与指数信息（调试用）。
 	 */
 	public static void printPrivateKeyInfo(PrivateKey privateKey) {
-		if (!(privateKey instanceof RSAPrivateKey)) {
+		if (!(privateKey instanceof RSAPrivateKey rsaPrivateKey)) {
 			System.out.println("Not an RSAPrivateKey");
 			return;
 		}
-		RSAPrivateKey rsaPrivateKey = (RSAPrivateKey) privateKey;
-		System.out.println("----------RSAPrivateKey ----------");
+        System.out.println("----------RSAPrivateKey ----------");
 		System.out.println("Modulus.length=" + rsaPrivateKey.getModulus().bitLength());
 		System.out.println("Modulus=" + rsaPrivateKey.getModulus().toString());
 		System.out.println("PrivateExponent.length=" + rsaPrivateKey.getPrivateExponent().bitLength());

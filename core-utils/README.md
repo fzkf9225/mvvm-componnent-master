@@ -2,11 +2,15 @@
 
 轻量工具层：尽量不绑定 Android `R` / DataBinding，供 `core-base` 等上层复用。
 
-当前版本：**1.2.3**  
-Maven：`io.coderf.arklab.core:utils:1.2.3`  
+当前版本：**1.2.6**  
+Maven：`io.coderf.arklab.core:utils:1.2.6`  
 namespace：`io.coderf.arklab.core.utils`
 
 ---
+## 1.2.6
+
+- 移除一些历史过度的兼容写法，不再提供过度的`API`
+
 
 ## 职责
 

@@ -92,29 +92,4 @@ public final class RSAUtils {
         }
     }
 
-    /**
-     * 公钥加密，返回 Base64 密文。
-     *
-     * @param context Context
-     * @param data    明文
-     * @return Base64 密文或 {@code "加密错误"}
-     * @deprecated 请改用 {@link #encrypt(Context, String)}
-     */
-    @Deprecated
-    public static String enCode(Context context, String data) {
-        return encrypt(context, data);
-    }
-
-    /**
-     * 私钥解密 Base64 密文。
-     *
-     * @param context Context
-     * @param data    Base64 密文
-     * @return 明文或 {@code "解密错误"}
-     * @deprecated 请改用 {@link #decrypt(Context, String)}
-     */
-    @Deprecated
-    public static String deCode(Context context, String data) {
-        return decrypt(context, data);
-    }
 }

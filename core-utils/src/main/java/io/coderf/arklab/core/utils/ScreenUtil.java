@@ -74,14 +74,6 @@ public class ScreenUtil {
     }
 
     /**
-     * @deprecated 请改用 {@link #getStatusBarHeight(Context)}。保留以兼容旧调用。
-     */
-    @Deprecated
-    public static int getStatusHeight(Context context) {
-        return getStatusBarHeight(context);
-    }
-
-    /**
      * 导航栏高度（px）。手势导航时多为底部细条 inset，传统三键导航为完整高度。
      * <p>
      * 优先当前窗口 {@link WindowInsetsCompat.Type#navigationBars()}；拿不到时回退系统 dimen。

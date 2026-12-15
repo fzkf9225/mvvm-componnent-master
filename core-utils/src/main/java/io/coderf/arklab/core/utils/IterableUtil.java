@@ -127,24 +127,6 @@ public class IterableUtil {
      * c: 3<br>
      *
      * @param <T>  集合元素类型
-     * @param iter {@link Iterable}，如果为null返回一个空的Map
-     * @return {@link Map}
-     * @deprecated 如果对象同时实现Iterable和Iterator接口会产生歧义，请使用CollUtil.countMap
-     */
-    @Deprecated
-    public static <T> Map<T, Integer> countMap(Iterable<T> iter) {
-        return countMap(null == iter ? null : iter.iterator());
-    }
-
-    /**
-     * 根据集合返回一个元素计数的 {@link Map}<br>
-     * 所谓元素计数就是假如这个集合中某个元素出现了n次，那将这个元素做为key，n做为value<br>
-     * 例如：[a,b,c,c,c] 得到：<br>
-     * a: 1<br>
-     * b: 1<br>
-     * c: 3<br>
-     *
-     * @param <T>  集合元素类型
      * @param iter {@link Iterator}，如果为null返回一个空的Map
      * @return {@link Map}
      */
