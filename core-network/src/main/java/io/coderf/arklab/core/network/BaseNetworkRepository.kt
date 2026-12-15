@@ -33,9 +33,9 @@ import javax.net.ssl.SSLException
 /**
  * [NetworkRepository] 业务基类（Flow）。不依赖旧 BaseRepository，可独立单测。
  *
- * [TokenRefresher] 解析顺序（对齐旧栈「按 ApiRetrofit 实例」，非进程全局）：
+ * [TokenRefresher] 解析顺序（按 ApiRetrofit 实例，非进程全局）：
  * 1. 构造参数 [tokenRefresher] 非空 → 局部覆盖
- * 2. [boundApiService] 对应 `ApiRetrofit.Builder` 上的 tokenRefresher / flowRetryService
+ * 2. [boundApiService] 对应 `ApiRetrofit.Builder` 上的 tokenRefresher
  * 3. Builder 未配置 → 本仓库不做鉴权重试
  *
  * **[boundApiService] 必传**：业务仓库须绑定主 ApiService，否则无法从该 Retrofit 实例解析刷新器。
@@ -77,10 +77,7 @@ open class BaseNetworkRepository(
      */
     protected fun resolveTokenRefresher(): TokenRefresher? {
         tokenRefresher?.let { return it }
-        val builder = boundApiService.retrofit?.builder ?: return null
-        builder.tokenRefresher?.let { return it }
-        val flowRetry = builder.flowRetryService
-        return flowRetry as? TokenRefresher
+        return boundApiService.retrofit?.builder?.tokenRefresher
     }
 
     /**

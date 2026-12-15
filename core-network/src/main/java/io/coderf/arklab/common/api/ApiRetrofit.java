@@ -18,7 +18,7 @@ import java.util.stream.IntStream;
 import io.coderf.arklab.common.base.BaseConverterFactory;
 import io.coderf.arklab.common.impl.ApiServiceWrapper;
 import io.coderf.arklab.common.inter.ErrorService;
-import io.coderf.arklab.common.inter.FlowRetryService;
+import io.coderf.arklab.common.inter.RequestHeaderProvider;
 import io.coderf.arklab.common.inter.RetryService;
 import io.coderf.arklab.core.network.TokenRefresher;
 import io.coderf.arklab.common.utils.log.LogUtil;
@@ -37,15 +37,22 @@ import retrofit2.adapter.rxjava3.RxJava3CallAdapterFactory;
 /**
  * Retrofit+okhttp初始化。
  *
- * <p>验签、业务自定义头等请通过 {@link Builder#addInterceptor} 由业务侧挂载，
+ * <p>验签、复杂业务自定义头请通过 {@link Builder#addInterceptor} 由业务侧挂载，
  * 框架不内置具体签名算法。</p>
+ *
+ * <p>请求头扩展点：</p>
+ * <ul>
+ *   <li>构建期静态头：{@link Builder#setHeader} / {@link Builder#addHeader}</li>
+ *   <li>业务半静态头：{@link Builder#setHeaderProvider}（{@link RequestHeaderProvider}）</li>
+ *   <li>鉴权动态头：{@link Builder#setErrorService} → {@link ErrorService#defaultRequestHeader}</li>
+ * </ul>
  *
  * @update 2026/4/21 10:18
  *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/12/8
+ * @updated 2026/12/14
  */
 public class ApiRetrofit {
     public static final String TAG = ApiRetrofit.class.getSimpleName();
@@ -241,15 +248,15 @@ public class ApiRetrofit {
          */
         private ErrorService errorService = null;
         /**
-         * 请求接口重试服务
+         * 业务静态 / 半静态请求头提供者（渠道、灰度等；与 ErrorService 鉴权头分工）
+         */
+        private RequestHeaderProvider headerProvider = null;
+        /**
+         * 请求接口重试服务（Rx 栈）
          */
         private RetryService retryService = null;
         /**
-         * 协程鉴权重试服务（setTokenRefresher 时会自动写入适配器，供新栈解析）
-         */
-        private FlowRetryService flowRetryService = null;
-        /**
-         * 新版网络栈鉴权刷新（按本 Builder / ApiService 实例生效，非进程全局）
+         * 网络栈鉴权刷新（按本 Builder / ApiService 实例生效，非进程全局）
          */
         private TokenRefresher tokenRefresher = null;
         /**
@@ -258,8 +265,8 @@ public class ApiRetrofit {
         private String successCode;
         /**
          * 是否单例模式
+         * 默认 false：避免多 baseUrl / 刷新器静默共用首个客户端。需要单例请显式 setSingleInstance(true)。
          */
-        /** 默认 false：避免多 baseUrl / 刷新器静默共用首个客户端。需要单例请显式 setSingleInstance(true)。 */
         private boolean singleInstance = false;
 
         public Builder setSuccessCode(String successCode) {
@@ -269,6 +276,16 @@ public class ApiRetrofit {
 
         public Builder setErrorService(ErrorService errorService) {
             this.errorService = errorService;
+            return this;
+        }
+
+        /**
+         * 设置业务请求头提供者。每次请求会调用 {@link RequestHeaderProvider#provideHeaders}，
+         * 适合渠道、灰度、地区等可运行时更新、又与鉴权无关的头。
+         * <p>token / 登录态请仍走 {@link #setErrorService}。</p>
+         */
+        public Builder setHeaderProvider(RequestHeaderProvider headerProvider) {
+            this.headerProvider = headerProvider;
             return this;
         }
 
@@ -291,24 +308,11 @@ public class ApiRetrofit {
             return this;
         }
 
-        public Builder setFlowRetryService(FlowRetryService flowRetryService) {
-            this.flowRetryService = flowRetryService;
-            // 同一实现若同时是 TokenRefresher，自动挂到本实例，供新栈按 ApiService 解析
-            if (flowRetryService instanceof TokenRefresher) {
-                this.tokenRefresher = (TokenRefresher) flowRetryService;
-            }
-            return this;
-        }
-
         /**
-         * 为当前 ApiRetrofit 实例设置新版鉴权刷新。未设置则新栈 request 不走鉴权重试。
-         * 会经 {@link TokenRefresher#asFlowRetryService} 同步写入 {@code flowRetryService}。
-         * 与 {@link #setFlowRetryService} 独立；也可只设其一（setFlowRetryService 在实现类
-         * 同时实现 TokenRefresher 时会自动写入本字段）。
+         * 为当前 ApiRetrofit 实例设置鉴权刷新。未设置则 request 不走鉴权重试。
          */
         public Builder setTokenRefresher(TokenRefresher tokenRefresher) {
             this.tokenRefresher = tokenRefresher;
-            this.flowRetryService = TokenRefresher.asFlowRetryService(tokenRefresher);
             return this;
         }
 
@@ -346,6 +350,11 @@ public class ApiRetrofit {
             return this;
         }
 
+        /**
+         * 竞态不变的才能放在这里，比如token等等一些可能会变或者刷新的不能这样设置请使用 [ setHeaderProvider ]
+         * @param headerMap 静态不可变请求头
+         * @return 静态不变的请求头配置
+         */
         public Builder setHeader(Map<String, String> headerMap) {
             if (headerMap == null || headerMap.isEmpty()) {
                 return this;
@@ -470,8 +479,9 @@ public class ApiRetrofit {
 
             // 构建期快照：拦截器内禁止再 mutate 共享 headerMap
             final Map<String, String> baseHeaders =
-                    Collections.unmodifiableMap(new HashMap<>(headerMap));
+                    Map.copyOf(headerMap);
             final ErrorService errorServiceRef = errorService;
+            final RequestHeaderProvider headerProviderRef = headerProvider;
             final String systemRef = system;
 
             if (client == null) {
@@ -479,7 +489,15 @@ public class ApiRetrofit {
                 OkHttpClient.Builder build = new OkHttpClient.Builder()
                         .addInterceptor(chain -> {
                             Request.Builder requestBuilder = chain.request().newBuilder();
+                            // 合并顺序（后者覆盖前者同名 key）：
+                            // 构建期静态头 → HeaderProvider → ErrorService 鉴权动态头
                             Map<String, String> requestHeaders = new HashMap<>(baseHeaders);
+                            if (headerProviderRef != null) {
+                                Map<String, String> provided = headerProviderRef.provideHeaders(systemRef);
+                                if (provided != null && !provided.isEmpty()) {
+                                    requestHeaders.putAll(provided);
+                                }
+                            }
                             if (errorServiceRef != null) {
                                 Map<String, String> dynamic = errorServiceRef.defaultRequestHeader(systemRef);
                                 if (dynamic != null && !dynamic.isEmpty()) {
@@ -632,12 +650,12 @@ public class ApiRetrofit {
             return errorService;
         }
 
-        public RetryService getRetryService() {
-            return retryService;
+        public RequestHeaderProvider getHeaderProvider() {
+            return headerProvider;
         }
 
-        public FlowRetryService getFlowRetryService() {
-            return flowRetryService;
+        public RetryService getRetryService() {
+            return retryService;
         }
 
         public TokenRefresher getTokenRefresher() {

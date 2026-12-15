@@ -2,11 +2,15 @@
 
 网络层：Retrofit / OkHttp、Repository 基类，以及推荐使用的请求 API（`RequestOptions` / `RequestResult` / `RequestUi` 等）。
 
-当前版本：**2.1.0**  
-Maven：`io.coderf.arklab.core:network:2.1.0`  
+当前版本：**2.2.0**  
+Maven：`io.coderf.arklab.core:network:2.2.0`  
 namespace：`io.coderf.arklab.core.network`
 
 ---
+## 2.2.0
+
+- 新增`RequestHeaderProvider`请求头提供者为每个请求实例提供单独配置可变请求头的能力，原`serHeader`为不可变请求头配置，请勿混用
+- 去除`TokenRefresher` `Token`刷新`SPI`的一些历史兼容过度方法，不在提供兼容，历史版本需要适配
 
 ## 2.1.0
 

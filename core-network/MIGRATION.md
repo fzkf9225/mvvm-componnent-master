@@ -69,9 +69,8 @@
 | `FlowPagingViewModel` | `NetworkFlowPagingViewModel` | 同上 |
 | `ApiRequestOptions` | `RequestOptions` | 请求选项 |
 | `ErrorConsumer` | `RequestResult.Error` + `RequestUi.showError` | 错误不再强制 Consumer |
-| `RetryService` | `TokenRefresher` | 鉴权刷新契约 |
-| `FlowRetryService` | `TokenRefresher` | 只需实现 TokenRefresher，框架自动适配旧 Flow 栈 |
-| Builder 上 `setRetryService` / `setFlowRetryService` | 同 Builder `setTokenRefresher` | **按 ApiService 实例**，自动适配旧 Flow 栈 |
+| `RetryService` / 旧 `FlowRetryService` | `TokenRefresher` | 鉴权刷新契约（旧 FlowRetryService 已删除） |
+| Builder 上 `setRetryService` / `setFlowRetryService` | 同 Builder `setTokenRefresher` | **按 ApiService 实例** |
 | `MutableLiveData` 直写成功数据 | `RequestResult` + `onSuccess` | 成功/失败显式分支 |
 | Rx `PagingSource` | `NetworkPagingSource` | 对接 `NetworkPagingRepository` |
 
@@ -140,12 +139,12 @@ public ApiServiceHelper provideApiServiceHelper(..., TokenRefresher tokenRefresh
     return new ApiRetrofit.Builder(application)
         .setBaseUrl(config.getBaseUrl())
         .setRetryService(retryService)
-        .setTokenRefresher(tokenRefresher)  // 自动适配旧 Flow 栈，无需再实现/绑定 FlowRetryService
+        .setTokenRefresher(tokenRefresher)
         .builder()
         .getApiService(ApiServiceHelper.class);
 }
 
-// app: 不需要鉴权的文件/第三方 API — 不要 setFlowRetryService / setTokenRefresher
+// app: 不需要鉴权的文件/第三方 API — 不要 setTokenRefresher
 @Provides
 public FileApiService provideFileApiService(...) {
     return new ApiRetrofit.Builder(application)
@@ -368,21 +367,21 @@ ViewModel 持有 `NetworkRequestUiHost`，页面经 `NetworkRequestUiBinder` 订
 
 ### 7.1 解析顺序对比
 
-**旧 Rx / 旧 Flow**
+**旧 Rx**
 
 ```text
-Repository 构造传入的 RetryService / FlowRetryService
+Repository 构造传入的 RetryService
         ↓ 没有
-ApiRetrofit.Builder 上 setRetryService / setFlowRetryService（全局）
+ApiRetrofit.Builder 上 setRetryService
 ```
 
-**新版 Flow（按 ApiService 实例，对齐旧栈）**
+**新版 Flow（按 ApiService 实例）**
 
 ```text
 Repository 构造传入的 TokenRefresher（局部覆盖）
         ↓ 没有
 boundApiService → ApiRetrofit.Builder.getTokenRefresher()
-  （Module 里对该 Builder setTokenRefresher / setFlowRetryService）
+  （Module 里对该 Builder setTokenRefresher）
         ↓ 没有
 不鉴权重试（例如未配置的 FileApiService）
 ```
@@ -431,7 +430,7 @@ override fun createRepository() = XxxRepository(api)
 ### 7.3 实现要求（业务模块）
 
 `TokenRefresher` 实现内必须 **Single-Flight**（可用 `CompletableDeferred`），避免并发 401 重复消费 `refresh_token`。  
-参考：`user` 模块 `FlowRetryServiceImpl`（同时实现 `FlowRetryService` + `TokenRefresher`）。
+参考：`user` 模块 `FlowRetryServiceImpl`（实现 `TokenRefresher`）。
 
 ---
 
@@ -744,7 +743,7 @@ val silent = BaseNetworkRepository(requestUi = NoOpRequestUi)
 
 ### 建议步骤
 
-1. **Hilt**：确认 `TokenRefresher` / `FlowRetryService` 已绑定，并在需要鉴权的 `ApiRetrofit.Builder` 上 `setFlowRetryService` 或 `setTokenRefresher`。
+1. **Hilt**：确认 `TokenRefresher` 已绑定，并在需要鉴权的 `ApiRetrofit.Builder` 上 `setTokenRefresher`。
 2. **API**：为接口补充 `suspend` 方法（可与 Rx 方法并存）。
 3. **Repository**：新建或改继承 `BaseNetworkRepository`，用 `request { }` 替换 `sendRequest`。
 4. **ViewModel**：`viewModelScope.launch { flow.collect { } }`；去掉多余的 `TokenRefresher` 构造注入。
@@ -776,7 +775,7 @@ val silent = BaseNetworkRepository(requestUi = NoOpRequestUi)
 | `PagingRepositoryImpl` | `NetworkPagingRepository` |
 | `PagingFlowRepositoryImpl` | `NetworkPagingRepository` |
 | `PagingViewModel` / `FlowPagingViewModel` | `NetworkFlowPagingViewModel` |
-| 期望新栈自动鉴权 | 对该 ApiService 的 Builder `setFlowRetryService`/`setTokenRefresher`，且 Repository `boundApiService = api` |
+| 期望新栈自动鉴权 | 对该 ApiService 的 Builder `setTokenRefresher`，且 Repository `boundApiService = api` |
 
 ---
 
