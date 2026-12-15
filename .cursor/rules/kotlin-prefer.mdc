@@ -1,0 +1,21 @@
+---
+description: Prefer Kotlin for new classes and source files unless Java is explicitly requested
+alwaysApply: true
+---
+
+# 新建类默认使用 Kotlin
+
+新建 **类 / object / interface / 源文件** 时，默认使用 **Kotlin**（`.kt`）。
+
+## 约定
+
+- 未特别说明语言时，一律按 Kotlin 实现
+- 仅当用户明确要求 Java、或必须对接仅支持 Java 的既有 API/注解限制时，才使用 `.java`
+- 在既有 Java 文件中做小改动时，保持 Java，不要无故改写成 Kotlin
+- 新增与 Java 类同级的新类型时，仍优先新建 `.kt`（除非用户要求保持同语言）
+
+## 示例
+
+- ✅ 「新建一个 UserRepository」→ 创建 `UserRepository.kt`
+- ✅ 「给现有 `Foo.java` 加一个方法」→ 继续改 Java
+- ❌ 未说明语言却创建 `UserRepository.java`

@@ -1,0 +1,31 @@
+---
+description: Class-level KDoc comment template for Kotlin (default) source files
+alwaysApply: true
+---
+
+# 类文件 KDoc 模板
+
+新建或补全 **类 / object / interface** 顶部注释时，统一使用以下 **KDoc** 模板（不要用其他作者/版本格式）：
+
+```text
+/**
+ * <一句话类说明>
+ *
+ * <可选：补充职责或使用注意，可多行>
+ *
+ * @author fz
+ * @version 1.0
+ * @since 1.0
+ * @created yyyy/M/d H:mm
+ */
+```
+
+## 约定
+
+- 默认面向 **Kotlin**；仅在用户明确要求改 Java 文件时，用等价的类头 Javadoc（字段含义相同）
+- `@author` 固定为 `fz`
+- `@version` / `@since` 新类默认 `1.0`（重大变更再升 version）
+- `@created` 填实际创建日期时间，格式如 `2026/12/1 10:51`
+- 第一段写简要说明；需要时再加空行后的详细说明
+- 使用块注释 `/** ... */`，不要改成纯 `//`
+- 本模板仅用于**类 / object / interface 顶部**；属性、构造、主要函数的注释见 `member-kdoc` 规则，勿套用本 `@author`/`@created` 模板

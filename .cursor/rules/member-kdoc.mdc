@@ -1,0 +1,58 @@
+---
+description: Require KDoc on Kotlin properties, constructors, and primary functions; detail level by complexity
+alwaysApply: true
+---
+
+# 类成员 KDoc 约定
+
+新建或补全 **Kotlin** 源文件时，以下成员应使用 **KDoc**（`/** ... */`）：
+
+1. **属性**（`val` / `var`，含伴生对象中的属性）
+2. **构造函数**（主构造、次构造；主构造参数若提升为属性，用 KDoc 说明含义与约束）
+3. **主要函数**（对外 API、核心业务；非显而易见的私有辅助函数也建议写）
+
+本规则只管**成员级 KDoc**；类 / object / interface 顶部说明仍用 `class-kdoc-template` 中的类头模板。
+
+## KDoc 写法要点
+
+- 优先自然语言说明「做什么 / 注意什么」，需要时再补标签
+- 常用标签：`@param`、`@return`、`@throws`、`@property`、`@see`
+- 属性可把文档写在属性上方；主构造参数可用 `@param` 或属性上方的 KDoc
+- **不要**用纯 `//` 代替应对文档化成员的 KDoc
+
+## 详略原则
+
+按实际情况选择简约或详细，**不为注释而注释**：
+
+| 场景 | 写法 |
+|------|------|
+| 命名已自解释、逻辑直白 | 一句话即可 |
+| 有副作用、线程/生命周期约束、非直觉行为 | 写清前提、返回含义、注意点 |
+| 复杂算法或状态机 | 可多行说明步骤与边界条件 |
+| 数据类组件、简单透传、显而易见的私有一行函数 | 可不写或只在类头概括 |
+
+## 示例
+
+```kotlin
+/** 当前登录用户缓存；仅在主线程读写。 */
+private var currentUser: User? = null
+
+/**
+ * @param userId 用户 ID，非空
+ */
+constructor(userId: String) { ... }
+
+/**
+ * 拉取并刷新本地用户资料。
+ *
+ * 失败时不抛异常，返回 `null`，由调用方决定是否提示。
+ *
+ * @return 最新用户；失败为 `null`
+ */
+fun refreshProfile(): User? { ... }
+```
+
+## 注意
+
+- 默认按 Kotlin / KDoc 编写；仅在用户明确要求改 Java 文件时，再用等价的 Javadoc
+- 补全已有文件时：改动到的成员补 KDoc；不必一次性给全文件旧成员补全
