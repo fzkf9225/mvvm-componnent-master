@@ -2,12 +2,12 @@
 
 可选 UI 能力库：通用表单与若干可复用界面组件（日历、文件展示等）。
 
-| 项 | 值 |
-|----|-----|
-| 当前版本 | **3.10.1** |
-| Maven | `io.coderf.arklab.ui:ui:3.10.1` |
-| namespace | `io.coderf.arklab.ui` |
-| Gradle 模块 | `:core-form`（原 `:commonui`） |
+| 项 | 值                               |
+|----|---------------------------------|
+| 当前版本 | **3.10.2**                      |
+| Maven | `io.coderf.arklab.ui:ui:3.10.2` |
+| namespace | `io.coderf.arklab.ui`           |
+| Gradle 模块 | `:core-form`（原 `:commonui`）     |
 
 > **模块重命名**：工程模块由 `commonui` 改为 `core-form`；**包名与 Maven 坐标不变**（`io.coderf.arklab.ui:ui`）。依赖请写 `project(':core-form')` 或上述 Maven 坐标。  
 > 勿与 `io.coderf.arklab.core:ui`（`:core-ui`，Activity 委托层）混淆。
@@ -17,6 +17,11 @@
 ---
 
 ## 版本
+
+### 3.10.2
+
+- 迁移原来`WebView`增强版基础框架到`core-media`
+- 修复图片视频选择回调异常的问题
 
 ### 3.10.1
 
@@ -63,13 +68,13 @@ formImage.bindLifecycle(this);
 
 | 项 | 说明 |
 |----|------|
-| `UiWebViewActivity` | **删除**全部 `show(Context, …)`；启动改 `WebViewHelper.show(context, WebViewConfig, UiWebViewActivity.class)` |
+| WebView 选图 | 已迁至 **core-media** `MediaWebViewActivity`（原 `UiWebViewActivity` 已删除，无兼容转发） |
 | `FileAddAdapter` / `FileShowAdapter` | 视频预览改 `VideoPlayerHelper` + `VideoPlayLaunchConfig` |
 
 ```java
 WebViewHelper.show(context,
         WebViewConfig.create(loadUrl).setTitle(title),
-        UiWebViewActivity.class);
+        MediaWebViewActivity.class);
 ```
 
 ### 3.7.7

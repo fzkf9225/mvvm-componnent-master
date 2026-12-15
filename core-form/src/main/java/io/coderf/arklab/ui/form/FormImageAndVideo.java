@@ -187,9 +187,12 @@ public class FormImageAndVideo extends FormMedia implements MediaAddAdapter.Medi
         this.compress = compress;
     }
 
+    /**
+     * 图+视频默认 MIME。若只返回 image/*，Photo Picker 会被解析成 ImageOnly，相册里看不到视频。
+     */
     @Override
     public String[] defaultFileType() {
-        return new String[]{"image/*"};
+        return new String[]{"image/*", "video/*"};
     }
 
     public MaterialTextView getTvCountLabel() {
@@ -367,7 +370,8 @@ public class FormImageAndVideo extends FormMedia implements MediaAddAdapter.Medi
                 .setVideoPreset(VideoExportPreset.fromAttrValue(compressVideo))
                 .setShowPermissionDialog(protocolDialog)
                 .setMediaType(fileType)
-                .setImageSelectedListener(new MediaListener() {
+                // 混合选择必须走 ImageAndVideo 计数监听；误用 ImageSelectedListener 会导致上限/已选计数对不上
+                .setImageAndVideoSelectedListener(new MediaListener() {
                     @Override
                     public int onSelectedCount() {
                         return mediaAddAdapter.getList().size();
@@ -380,10 +384,11 @@ public class FormImageAndVideo extends FormMedia implements MediaAddAdapter.Medi
                 return;
             }
             MediaBean mediaBean = result.getMediaBean();
+            // 接受 IMAGE / VIDEO / IMAGE_AND_VIDEO：拍照/录像或系统选择器可能回单类型
+            if (!isImageOrVideoResult(mediaBean.getMediaType())) {
+                return;
+            }
             if (result instanceof MediaResult.Pick) {
-                if (mediaBean.getMediaType() != MediaTypeEnum.IMAGE_AND_VIDEO) {
-                    return;
-                }
                 // 半屏勾选「原图」时不再压缩；未勾选原图由 MediaHelper 压完后走 Compress
                 if (compress && !mediaBean.getSendOriginal()) {
                     mediaHelper.startCompressMedia(mediaBean.getMediaList());
@@ -391,12 +396,16 @@ public class FormImageAndVideo extends FormMedia implements MediaAddAdapter.Medi
                 }
                 appendMediaAndMaybeUpload(mediaBean.getMediaList());
             } else if (result instanceof MediaResult.Compress) {
-                if (mediaBean.getMediaType() != MediaTypeEnum.IMAGE_AND_VIDEO) {
-                    return;
-                }
                 appendMediaAndMaybeUpload(mediaBean.getMediaList());
             }
         });
+    }
+
+    /** 本控件只处理图片/视频（含混合）结果 */
+    private static boolean isImageOrVideoResult(MediaTypeEnum type) {
+        return type == MediaTypeEnum.IMAGE
+                || type == MediaTypeEnum.VIDEO
+                || type == MediaTypeEnum.IMAGE_AND_VIDEO;
     }
 
     /**
