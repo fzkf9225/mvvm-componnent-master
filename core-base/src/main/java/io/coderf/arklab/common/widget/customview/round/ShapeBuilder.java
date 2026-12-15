@@ -95,39 +95,12 @@ public class ShapeBuilder {
     }
 
     /**
-     * @deprecated 拼写错误，请使用 {@link #Solid(int)}。
-     */
-    @Deprecated
-    public ShapeBuilder Soild(int color) {
-        return Solid(color);
-    }
-
-    /**
      * @param px -圆角，四个角保持一致
      */
     public ShapeBuilder Radius(float px) {
         drawable.setCornerRadius(px);
         if (container != null) {
             container.setRadius(px, px, px, px);
-        }
-        return this;
-    }
-
-    /**
-     * 圆角
-     *
-     * @param topleft  左上
-     * @param topright 右上
-     * @param botleft  左下
-     * @param botright 右下
-     * @Deprecated 左下和右下颠倒了，换用RoundRadius()方法
-     */
-    @Deprecated
-    public ShapeBuilder Radius(float topleft, float topright, float botleft, float botright) {
-        drawable.setCornerRadii(new float[]{topleft, topleft, topright, topright, botleft,
-                botleft, botright, botright});
-        if (container != null) {
-            container.setRadius(topleft, topright, botleft, botright);
         }
         return this;
     }
@@ -323,7 +296,7 @@ public class ShapeBuilder {
             this.Type(container.type)
                     .Stroke(container.strokeWidth, container.strokeColor, container.dashWidth,
                             container.dashGap)
-                    .Radius(container.topLeft, container.topRight, container.botLeft, container.botRight)
+                    .RoundRadius(container.topLeft, container.topRight, container.botLeft, container.botRight)
                     .setSize(container.width, container.height)
                     .GradientType(container.gradientType)
                     .GradientCenter(container.gradientCenterX, container.gradientCenterY)
@@ -334,7 +307,7 @@ public class ShapeBuilder {
         }
     }
 
-    private class AttrContainer {
+    private static class AttrContainer {
         public int type;
         public int strokeWidth;
         public int strokeColor;

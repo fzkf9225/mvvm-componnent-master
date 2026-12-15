@@ -164,17 +164,6 @@ public class BannerView<T extends IBannerItem> extends ConstraintLayout {
         public final static int OUTER_BOTTOM_RIGHT = 5;
     }
 
-    /** @deprecated 使用 {@link IndicatorPosition} */
-    @Deprecated
-    public final static class DotPosition {
-        public final static int INNER_BOTTOM_CENTER = IndicatorPosition.INNER_BOTTOM_CENTER;
-        public final static int INNER_BOTTOM_LEFT = IndicatorPosition.INNER_BOTTOM_LEFT;
-        public final static int INNER_BOTTOM_RIGHT = IndicatorPosition.INNER_BOTTOM_RIGHT;
-        public final static int OUTER_CENTER = IndicatorPosition.OUTER_CENTER;
-        public final static int OUTER_BOTTOM_LEFT = IndicatorPosition.OUTER_BOTTOM_LEFT;
-        public final static int OUTER_BOTTOM_RIGHT = IndicatorPosition.OUTER_BOTTOM_RIGHT;
-    }
-
     public final static class IndicatorStyle {
         public final static int DOT = 0;
         public final static int TEXT = 1;

@@ -81,4 +81,7 @@
 
     <color name="textInputOutlineDefault">#FF938F99</color>
     <color name="textInputFilledDefault">#FF49454F</color>
+    <!-- 与 values 别名一致，显式写出避免被误判为漏配；值跟随 night themeColor -->
+    <color name="textInputOutlineActive">@color/themeColor</color>
+    <color name="textInputFilledActive">@color/themeColor</color>
 </resources>

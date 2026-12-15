@@ -51,7 +51,6 @@ open class VideoPlayerActivity :
     override fun createdToolbarConfig(): ToolbarConfig {
         return ToolbarConfig(this)
             .setStatusBarColor(android.R.color.black)
-            .setLightMode(false)
             .applyStatusBar()
     }
 
@@ -134,8 +133,8 @@ open class VideoPlayerActivity :
         fun isLocalMediaPath(path: String): Boolean {
             val lower = path.lowercase()
             return lower.startsWith("content:")
-                || lower.startsWith("file:")
-                || lower.startsWith("/")
+                    || lower.startsWith("file:")
+                    || lower.startsWith("/")
         }
     }
 }

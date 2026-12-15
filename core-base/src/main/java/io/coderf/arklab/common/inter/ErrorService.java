@@ -80,13 +80,6 @@ public interface ErrorService {
     boolean unifyHandling();
 
     /**
-     * app主页Activity，因为登录页在其他模块，这个主要是其他子模块使用
-     * @return app主页Activity
-     */
-    @Deprecated
-    Class<?> getMainActivity();
-
-    /**
      * 跳转到App的首页，也就是关闭全部activity,重启到MainActivity
      */
     void toMain(Context context,Bundle bundle);

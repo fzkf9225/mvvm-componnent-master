@@ -740,14 +740,6 @@ public class VerificationCodeInputView extends TextInputEditText implements View
         }
     }
 
-    /**
-     * @deprecated 请使用 {@link #setCustomInputFilter(InputFilter)}
-     */
-    @Deprecated
-    public void setInputFilters(InputFilter filter) {
-        setCustomInputFilter(filter);
-    }
-
     @Override
     public void onFocusChange(View v, boolean hasFocus) {
         if (getText() == null) {

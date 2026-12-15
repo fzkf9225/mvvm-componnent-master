@@ -42,6 +42,9 @@ class WebViewViewModel @Inject constructor(
     /** Scan.start 的 callbackId */
     var pendingScanCallbackId: String? = null
 
+    /** Location.watch 的 callbackId（keepCallback 流） */
+    var pendingWatchCallbackId: String? = null
+
     /**
      * 从 Bundle 解析配置并写入 [config]。
      */

@@ -327,6 +327,17 @@ public class MMKVHelper {
         return mmkv.decodeStringSet(key, defaultValue);
     }
 
+    /** 【明文·读】是否存在 key */
+    public boolean containsKey(String key) {
+        return mmkv != null && key != null && mmkv.containsKey(key);
+    }
+
+    /** 【明文·读】全部 key（可能为 null） */
+    @Nullable
+    public String[] allKeys() {
+        return mmkv == null ? null : mmkv.allKeys();
+    }
+
     /** 【明文·删】单个 key */
     public void removeValueForKey(String key) {
         mmkv.removeValueForKey(key);
@@ -378,6 +389,17 @@ public class MMKVHelper {
         return ensureSecure().decodeParcelable(key, clx);
     }
 
+    /** 【加密·读】是否存在敏感 key */
+    public boolean containsSecureKey(String key) {
+        return key != null && ensureSecure().containsKey(key);
+    }
+
+    /** 【加密·读】敏感库全部 key（可能为 null） */
+    @Nullable
+    public String[] allSecureKeys() {
+        return ensureSecure().allKeys();
+    }
+
     /**
      * 【加密·删】单个敏感 key。
      */
@@ -397,6 +419,27 @@ public class MMKVHelper {
      */
     public void clearSecureAll() {
         ensureSecure().clearAll();
+    }
+
+    /**
+     * 【加密·读】boolean。
+     */
+    public boolean getSecureBoolean(String key, boolean defaultValue) {
+        return ensureSecure().decodeBool(key, defaultValue);
+    }
+
+    /**
+     * 【加密·读】double（JS number）。
+     */
+    public double getSecureDouble(String key, double defaultValue) {
+        return ensureSecure().decodeDouble(key, defaultValue);
+    }
+
+    /**
+     * 【加密·读】long。
+     */
+    public long getSecureLong(String key, long defaultValue) {
+        return ensureSecure().decodeLong(key, defaultValue);
     }
 
     // -------------------------------------------------------------------------

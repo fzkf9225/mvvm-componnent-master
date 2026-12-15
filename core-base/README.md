@@ -2,16 +2,20 @@
 
 框架核心 UI / MVVM 基座：Activity / Fragment / ViewModel、历史 widget、helper，以及 **common 体系的资源与 Binding**（R 包名保持 `io.coderf.arklab.common`）。
 
-当前版本：**2.5.0**  
-Maven：`io.coderf.arklab.core:base:2.5.0`  
+当前版本：**2.6.0**  
+Maven：`io.coderf.arklab.core:base:2.6.0`  
 namespace：`io.coderf.arklab.common`
 
 > 注意：本模块 ≠ Demo case 的 Gradle `:base`。Maven 坐标是 `core:base`，对应工程模块是 **`:core-base`**。  
 > 业务工程升级见 [UPGRADE.md](../UPGRADE.md)（**§0.0c：MMKV Secure / Host 错误 Channel**；**§0.0：2.2.0 ViewBinding 双轨**）、[MIGRATION-2.0.0.md](../MIGRATION-2.0.0.md)；Loading 可取消见 [QuickStart.md](../QuickStart.md)。
 
-> **WebView（待发版）：** Cordova-lite Bridge / 插件化 / Activity 瘦身说明见 **[WEBVIEW.md](./WEBVIEW.md)**（源码已合入，阿里云坐标随下次 `core-base` 发布）。
-
 ---
+
+## 2.6.0
+
+- 新增`JsBridge`架构，`JsBridge 插件化` 说明见 **[WEBVIEW.md](./WEBVIEW.md)**
+- `MMKV`新增加密算法，和加密存储`API`，同时提供一键迁移能力
+- 移除一些过时过度的兼容写法，更新后项目上需要轻微适配
 
 ## 2.5.0
 
@@ -284,7 +288,7 @@ Loading 可取消闭环 + 遮罩引用计数（配合 **core-network ≥1.8.0** 
 ### 1.6.0
 
 - M3 night 状态色对齐；Dialog 按钮 style 与页面对齐
-- `ToolbarConfig.setLightMode` 废弃 → `setStatusBarIconsLight`
+- `ToolbarConfig.setLightMode` 已删除 → `setStatusBarIconsLight` / `applyStatusBar`
 - `DensityUtil` 弃用 `scaledDensity`；软键盘监听可销毁；删除死代码 `SoftHideKeyBoardUtil`
 
 ### 1.2.6

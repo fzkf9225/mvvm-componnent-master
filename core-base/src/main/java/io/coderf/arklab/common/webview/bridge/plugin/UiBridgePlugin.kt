@@ -9,19 +9,17 @@ import org.json.JSONObject
  * 内置插件 {@code UI}：页面壳与系统能力。
  *
  * <ul>
- *   <li>{@code toast} — args: message 或 text</li>
- *   <li>{@code setTitle} — args: title</li>
- *   <li>{@code close}</li>
- *   <li>{@code copyText} — args: text</li>
- *   <li>{@code openExternal} — args: url</li>
- *   <li>{@code openAppSettings}</li>
- *   <li>{@code share} — args: text, title?</li>
+ *   <li>{@code toast} — message / text</li>
+ *   <li>{@code setTitle} — title</li>
+ *   <li>{@code setToolbar} — 批量更新 Toolbar（不含返回图标 drawable）</li>
+ *   <li>{@code close} / {@code copyText} / {@code openExternal} / {@code openAppSettings} / {@code share}</li>
  * </ul>
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2026/12/11 14:45
+ * @updated 2026/12/14 10:25
  */
 class UiBridgePlugin : BridgePlugin {
 
@@ -51,6 +49,11 @@ class UiBridgePlugin : BridgePlugin {
                     null
                 }
                 host.setWebTitle(title)
+                callbackContext.success()
+                return true
+            }
+            "setToolbar" -> {
+                host.applyWebToolbar(args)
                 callbackContext.success()
                 return true
             }

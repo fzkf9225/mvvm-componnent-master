@@ -24,7 +24,7 @@ object WebViewHelper {
     }
 
     /**
-     * 启动指定 WebView 容器（如 core-form 的 UiWebViewActivity）。
+     * 启动指定 WebView 容器（如 MediaWebViewActivity / GnssWebViewActivity）。
      */
     @JvmStatic
     fun show(

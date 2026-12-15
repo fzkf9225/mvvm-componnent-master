@@ -344,7 +344,6 @@ public abstract class BaseHostActivity<VM extends BaseViewModel> extends AppComp
     public ToolbarConfig createdToolbarConfig() {
         return new ToolbarConfig(this)
                 .setEnableImmersionBar(enableImmersionBar())
-                .setLightMode(false)
                 .setTitle(setTitleBar())
                 .setBgColor(R.color.cardSurface)
                 .applyStatusBar();

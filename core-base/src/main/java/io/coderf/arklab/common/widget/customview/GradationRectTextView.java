@@ -375,15 +375,9 @@ public class GradationRectTextView extends MaterialTextView {
             shapeBuilder = ShapeBuilder.create().Type(type).Radius(mRadius).Stroke
                     (mStrokeWidth, mStrokeColor);
         } else {
-            if (mTopRightRadius != 0 || mTopLeftRadius != 0 || mBottomRightRadius != 0 || mBottomLeftRadius != 0) {
-                shapeBuilder = ShapeBuilder.create().Type(type).RoundRadius(mTopLeftRadius,
-                        mTopRightRadius, mBottomLeftRadius, mBottomRightRadius).Stroke
-                        (mStrokeWidth, mStrokeColor);
-            } else {
-                shapeBuilder = ShapeBuilder.create().Type(type).Radius(mTopLeftRadius,
-                        mTopRightRadius, mBottomLeftRadius, mBottomRightRadius).Stroke
-                        (mStrokeWidth, mStrokeColor);
-            }
+            shapeBuilder = ShapeBuilder.create().Type(type).RoundRadius(mTopLeftRadius,
+                    mTopRightRadius, mBottomLeftRadius, mBottomRightRadius).Stroke
+                    (mStrokeWidth, mStrokeColor);
         }
         if (orientation != null && startColor != null && endColor != null) {
             //渐变

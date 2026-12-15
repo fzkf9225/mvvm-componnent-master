@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
@@ -24,18 +25,19 @@ import io.coderf.arklab.common.databinding.WebViewBinding
 import io.coderf.arklab.common.enums.WebViewUrlTypeEnum
 import io.coderf.arklab.common.helper.CordovaDialogsHelper
 import io.coderf.arklab.common.helper.WebViewLocalUrlResolver
+import io.coderf.arklab.common.helper.WebViewLocationEngine
 import io.coderf.arklab.common.helper.WebViewNativeLocationHelper
 import io.coderf.arklab.common.qrcode.scan.QrScanConfig
 import io.coderf.arklab.common.qrcode.scan.QrScanHelper
 import io.coderf.arklab.common.utils.common.ConfigurableWebViewClient
 import io.coderf.arklab.common.utils.common.NativeWebChromeClient
+import io.coderf.arklab.common.utils.theme.ThemeUtils
 import io.coderf.arklab.common.viewmodel.WebViewViewModel
 import io.coderf.arklab.common.webview.WebViewConfig
 import io.coderf.arklab.common.webview.bridge.BridgeCodes
 import io.coderf.arklab.common.webview.bridge.BridgeHost
 import io.coderf.arklab.common.webview.bridge.BridgePluginHub
 import io.coderf.arklab.common.webview.bridge.WebViewBridgeCoordinator
-import io.coderf.arklab.common.webview.bridge.WebViewJsBridge
 import io.coderf.arklab.common.webview.bridge.info.WebViewHostInfo
 import io.coderf.arklab.common.webview.bridge.plugin.LocationBridgePlugin
 import io.coderf.arklab.common.webview.bridge.plugin.ScanBridgePlugin
@@ -44,7 +46,10 @@ import io.coderf.arklab.common.widget.dialog.WebViewActionSheetDialog
 import io.coderf.arklab.common.webview.error.WebViewErrorPages
 import io.coderf.arklab.common.webview.menu.WebViewMenuAction
 import io.coderf.arklab.common.webview.menu.WebViewMenuCoordinator
+import io.coderf.arklab.core.utils.DensityUtil
 import org.json.JSONObject
+import androidx.core.graphics.toColorInt
+import io.coderf.arklab.common.toolbar.ToolbarConfigApplier
 
 /**
  * 通用 WebView 容器（仅依赖 common 模块，无 core-media / core-gnss）。
@@ -55,7 +60,8 @@ import org.json.JSONObject
  * <p>状态见 [WebViewViewModel]；Bridge / 菜单见
  * [WebViewBridgeCoordinator] / [WebViewMenuCoordinator]。</p>
  *
- * <p>需要 MediaHelper 增强请使用 core-form 的 UiWebViewActivity。
+ * <p>媒体选图增强请用 core-media 的 MediaWebViewActivity；
+ * GNSS 定位增强请用 core-gnss 的 GnssWebViewActivity。
  * 启动请用 [io.coderf.arklab.common.webview.WebViewHelper] + [WebViewConfig]。</p>
  *
  * @author fz
@@ -74,21 +80,22 @@ open class WebViewActivity :
     protected val webViewConfig: WebViewConfig
         get() = mViewModel.config
 
+    /** JS `alert` / `confirm` / `prompt` 原生对话框 */
     protected lateinit var dialogsHelper: CordovaDialogsHelper
-    protected var nativeWebChromeClient: NativeWebChromeClient? = null
-    protected var nativeLocationHelper: WebViewNativeLocationHelper? = null
 
+    /** 文件选择、拍照、进度等 Chrome 能力；子类可 [createWebChromeClient] 替换 */
+    protected var nativeWebChromeClient: NativeWebChromeClient? = null
+
+    /** Bridge Location 引擎；默认 [WebViewNativeLocationHelper]，子类可 [createLocationHelper] 替换 */
+    protected var nativeLocationHelper: WebViewLocationEngine? = null
+
+    /** JSBridge Hub 注入、扫码/登录回传、`authExpired` 等；destroy 时 detach */
     protected var bridgeCoordinator: WebViewBridgeCoordinator? = null
+
+    /** 底部菜单（刷新 / 浏览器 / 复制 / 分享）构建与点击 */
     protected var menuCoordinator: WebViewMenuCoordinator? = null
 
-    /** 兼容旧访问：当前 Bridge */
-    protected val jsBridge: WebViewJsBridge?
-        get() = bridgeCoordinator?.jsBridge
-
-    /** 兼容旧访问：插件 Hub */
-    protected val bridgePluginHub: BridgePluginHub?
-        get() = bridgeCoordinator?.pluginHub
-
+    /** ZXing 扫码结果回传 Bridge（`Scan.start`） */
     private var scanLauncher: ActivityResultLauncher<ScanOptions>? = null
 
     override fun getLayoutId(): Int = R.layout.web_view
@@ -133,7 +140,7 @@ open class WebViewActivity :
     }
 
     /**
-     * 创建 WebChromeClient，默认 [NativeWebChromeClient]。子类可覆盖以接入 core-form 增强实现。
+     * 创建 WebChromeClient，默认 [NativeWebChromeClient]。子类可覆盖以接入 media 选图增强。
      */
     protected open fun createWebChromeClient(): NativeWebChromeClient {
         return NativeWebChromeClient(
@@ -145,10 +152,10 @@ open class WebViewActivity :
     }
 
     /**
-     * 创建定位助手，默认 [WebViewNativeLocationHelper]。
-     * 返回 null 表示由子类自行实现定位（如 GpsStarter）。
+     * 创建定位引擎，默认 [WebViewNativeLocationHelper]。
+     * 返回 null 表示不可用；GNSS 增强请返回 GpsStarter 封装实现。
      */
-    protected open fun createLocationHelper(): WebViewNativeLocationHelper? {
+    protected open fun createLocationHelper(): WebViewLocationEngine? {
         return WebViewNativeLocationHelper(this)
     }
 
@@ -178,6 +185,8 @@ open class WebViewActivity :
                     false
                 }
             }
+            // inflate 后按当前 ToolbarConfig 标题色着色 more 图标（兼容后续 setToolbar）
+            tintWebToolbarMenuFromConfig()
         }
 
         val loadUrl = config.loadUrl
@@ -403,6 +412,17 @@ open class WebViewActivity :
      * 释放定位资源，子类若使用 GpsStarter 需覆盖此方法。
      */
     protected open fun releaseLocationHelper() {
+        val watchId = mViewModel.pendingWatchCallbackId
+        mViewModel.pendingWatchCallbackId = null
+        if (!watchId.isNullOrEmpty()) {
+            bridgeCoordinator?.pluginHub?.completeError(
+                watchId,
+                BridgeCodes.CANCELLED,
+                "webview destroyed",
+                LocationBridgePlugin.SERVICE,
+                "watch",
+            )
+        }
         nativeLocationHelper?.cancel()
         nativeLocationHelper = null
     }
@@ -415,7 +435,7 @@ open class WebViewActivity :
         runOnUiThread {
             mViewModel.pendingScanCallbackId = callbackId
             val launcher = scanLauncher ?: run {
-                bridgePluginHub?.completeError(
+                bridgeCoordinator?.pluginHub?.completeError(
                     callbackId,
                     BridgeCodes.INTERNAL_ERROR,
                     "scan launcher unavailable",
@@ -434,11 +454,8 @@ open class WebViewActivity :
 
     override fun requestSingleLocation(callbackId: String) {
         runOnUiThread {
-            val hub = bridgePluginHub
+            val hub = bridgeCoordinator?.pluginHub ?: return@runOnUiThread
             val helper = nativeLocationHelper
-            if (hub == null) {
-                return@runOnUiThread
-            }
             if (helper == null) {
                 hub.completeError(
                     callbackId,
@@ -470,6 +487,87 @@ open class WebViewActivity :
                         "getOnce",
                     )
                 }
+            }
+        }
+    }
+
+    override fun requestLocationWatch(callbackId: String, minTimeMs: Long, minDistanceM: Float) {
+        runOnUiThread {
+            val hub = bridgeCoordinator?.pluginHub ?: return@runOnUiThread
+            val helper = nativeLocationHelper
+            if (helper == null) {
+                hub.completeError(
+                    callbackId,
+                    BridgeCodes.INTERNAL_ERROR,
+                    "location helper unavailable",
+                    LocationBridgePlugin.SERVICE,
+                    "watch",
+                )
+                return@runOnUiThread
+            }
+            // 新 watch 前结束旧流
+            val previous = mViewModel.pendingWatchCallbackId
+            if (!previous.isNullOrEmpty() && previous != callbackId) {
+                helper.stopWatch()
+                hub.completeError(
+                    previous,
+                    BridgeCodes.CANCELLED,
+                    "replaced by new watch",
+                    LocationBridgePlugin.SERVICE,
+                    "watch",
+                )
+            }
+            mViewModel.pendingWatchCallbackId = callbackId
+            helper.startWatch(minTimeMs, minDistanceM, object : WebViewLocationEngine.WatchCallback {
+                override fun onLocation(location: android.location.Location) {
+                    if (mViewModel.pendingWatchCallbackId != callbackId) {
+                        return
+                    }
+                    hub.completeSuccess(
+                        callbackId,
+                        WebViewHostInfo.buildLocation(
+                            location.latitude,
+                            location.longitude,
+                            location.accuracy,
+                        ),
+                        LocationBridgePlugin.SERVICE,
+                        "watch",
+                        true,
+                    )
+                }
+
+                override fun onFailed() {
+                    if (mViewModel.pendingWatchCallbackId != callbackId) {
+                        return
+                    }
+                    mViewModel.pendingWatchCallbackId = null
+                    hub.completeError(
+                        callbackId,
+                        BridgeCodes.PERMISSION_DENIED,
+                        "location watch failed",
+                        LocationBridgePlugin.SERVICE,
+                        "watch",
+                    )
+                }
+            })
+        }
+    }
+
+    override fun clearLocationWatch(callbackId: String?) {
+        runOnUiThread {
+            val hub = bridgeCoordinator?.pluginHub
+            val activeId = callbackId?.takeIf { it.isNotEmpty() }
+                ?: mViewModel.pendingWatchCallbackId
+            nativeLocationHelper?.stopWatch()
+            mViewModel.pendingWatchCallbackId = null
+            if (!activeId.isNullOrEmpty() && hub != null && hub.hasPending(activeId)) {
+                hub.completeSuccess(
+                    activeId,
+                    org.json.JSONObject().put("stopped", true),
+                    LocationBridgePlugin.SERVICE,
+                    "watch",
+                    false,
+                )
             }
         }
     }
@@ -506,15 +604,154 @@ open class WebViewActivity :
     }
 
     /**
+     * H5 [UiBridgePlugin] {@code setToolbar}：写入 [ToolbarConfig]，由
+     * [io.coderf.arklab.common.toolbar.ToolbarConfigApplier] 动态刷新（与 ToolbarPreview Demo 同路径）。
+     * <p>不支持 {@code backIconRes} / 字体资源 id；颜色支持语义 token（theme/surface/…）或 hex。</p>
+     */
+    override fun applyWebToolbar(options: JSONObject) {
+        runOnUiThread {
+            if (!webViewConfig.hasToolbar) {
+                return@runOnUiThread
+            }
+            val config = toolbarBind?.toolbarConfig ?: return@runOnUiThread
+
+            if (options.has("title") && !options.isNull("title")) {
+                config.setTitle(options.optString("title"))
+            }
+            if (options.has("showBackButton")) {
+                config.setShowBackButton(options.optBoolean("showBackButton", true))
+            }
+            if (options.has("defaultTheme")) {
+                config.setDefaultTheme(options.optBoolean("defaultTheme", true))
+            }
+            if (options.has("titleTextSizeSp")) {
+                val sp = options.optDouble("titleTextSizeSp", 0.0).toFloat()
+                if (sp > 0f) {
+                    config.setTitleTextSizeSp(sp)
+                }
+            }
+            if (options.has("titleBold")) {
+                config.setTitleBold(options.optBoolean("titleBold", false))
+            }
+            if (options.has("titleMaxLines")) {
+                config.setTitleMaxLines(options.optInt("titleMaxLines", 1))
+            }
+            if (options.has("titleGravity")) {
+                when (options.optString("titleGravity").trim().lowercase()) {
+                    "start", "left" -> config.setTitleGravityStart()
+                    "end", "right" -> config.setTitleGravityEnd()
+                    else -> config.setTitleGravityCenter()
+                }
+            }
+            if (options.has("titleFontFamily") && !options.isNull("titleFontFamily")) {
+                config.setTitleFontFamily(options.optString("titleFontFamily"))
+            }
+            if (options.has("titleLetterSpacing")) {
+                config.setTitleLetterSpacing(options.optDouble("titleLetterSpacing", 0.0).toFloat())
+            }
+            if (options.has("titleAllCaps")) {
+                config.setTitleAllCaps(options.optBoolean("titleAllCaps", false))
+            }
+            if (options.has("elevationDp")) {
+                config.setElevationDp(options.optDouble("elevationDp", -1.0).toFloat())
+            }
+            if (options.has("enableImmersionBar")) {
+                config.setEnableImmersionBar(options.optBoolean("enableImmersionBar", false))
+            }
+            if (options.has("contentUnderToolbar")) {
+                config.setContentUnderToolbar(options.optBoolean("contentUnderToolbar", false))
+            }
+            if (options.has("keepStatusBarHeight")) {
+                config.setKeepStatusBarHeight(options.optBoolean("keepStatusBarHeight", false))
+            }
+            if (options.has("statusBarIconsLight") && !options.isNull("statusBarIconsLight")) {
+                config.setStatusBarIconsLight(options.optBoolean("statusBarIconsLight"))
+            }
+            if (options.has("heightDp")) {
+                val dp = options.optDouble("heightDp", 0.0)
+                if (dp > 0) {
+                    config.setHeight(DensityUtil.dp2px(this, dp.toFloat()))
+                }
+            }
+
+            applyBridgeColorToConfig(options, "bgColor", useRes = { config.setBgColor(it) }, useInt = { config.setBgColorInt(it) })
+            applyBridgeColorToConfig(options, "textColor", useRes = { config.setTextColor(it) }, useInt = { config.setTextColorInt(it) })
+            applyBridgeColorToConfig(
+                options,
+                "backIconColor",
+                useRes = { config.setBackIconColor(it) },
+                useInt = { config.setBackIconColorInt(it) },
+            )
+            applyBridgeColorToConfig(
+                options,
+                "statusBarColor",
+                useRes = { config.setStatusBarColor(it) },
+                useInt = { config.setStatusBarColorInt(it) },
+            )
+
+            // 只改了背景、未给标题色：按亮度自动选 onPrimary / cardOnSurface（对齐 Preview Demo）
+            if (options.has("bgColor") && !options.has("textColor")) {
+                if (ThemeUtils.isColorLight(config.resolveBgColor(this))) {
+                    config.setTextColor(R.color.cardOnSurface).setBackIconColor(0)
+                } else {
+                    config.setTextColor(R.color.onPrimary).setBackIconColor(0)
+                }
+            }
+
+            applyToolbarHeight()
+            applyContentUnderToolbarIfNeeded()
+            // notifyChange 已触发 Applier（含菜单着色）；再 applyStatusBar
+            config.applyStatusBar()
+            // 若本次未触发 notify（仅状态栏等），仍确保菜单色与标题一致
+            tintWebToolbarMenuFromConfig()
+        }
+    }
+
+    /** 按当前 [ToolbarConfig] 标题色着色 WebView more 菜单。 */
+    private fun tintWebToolbarMenuFromConfig() {
+        val toolbar = toolbar ?: return
+        val config = toolbarBind?.toolbarConfig ?: return
+        ToolbarConfigApplier.applyMenuIconTint(
+            toolbar,
+            config.resolveTextColor(this),
+        )
+    }
+
+    /**
+     * 颜色：语义 token（theme/surface/onPrimary/onSurface）走 ColorRes；其余按 hex ColorInt。
+     */
+    private fun applyBridgeColorToConfig(
+        options: JSONObject,
+        key: String,
+        useRes: (Int) -> Unit,
+        useInt: (Int) -> Unit,
+    ) {
+        if (!options.has(key) || options.isNull(key)) {
+            return
+        }
+        val raw = options.optString(key).trim()
+        if (raw.isEmpty()) {
+            return
+        }
+        when (raw.lowercase()) {
+            "theme", "themecolor", "primary" -> useRes(R.color.themeColor)
+            "surface", "cardsurface" -> useRes(R.color.cardSurface)
+            "onprimary" -> useRes(R.color.onPrimary)
+            "onsurface", "cardonsurface" -> useRes(R.color.cardOnSurface)
+            else -> parseCssColor(raw)?.let(useInt)
+        }
+    }
+
+    /**
      * H5 {@code User.goLogin} / {@code User.requestLogin}。
      */
     override fun onAuthRequired(callbackId: String?, reason: String?) {
         runOnUiThread {
             val service = errorService
-            val hub = bridgePluginHub
+            val hub = bridgeCoordinator?.pluginHub?:return@runOnUiThread
             if (service == null) {
                 showToast("未配置 ErrorService，无法跳转登录")
-                if (!callbackId.isNullOrEmpty() && hub != null) {
+                if (!callbackId.isNullOrEmpty()) {
                     hub.completeError(
                         callbackId,
                         BridgeCodes.INTERNAL_ERROR,
@@ -618,17 +855,12 @@ open class WebViewActivity :
             if (vibrator == null || !vibrator.hasVibrator()) {
                 return@runOnUiThread
             }
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                vibrator.vibrate(
-                    android.os.VibrationEffect.createOneShot(
-                        ms,
-                        android.os.VibrationEffect.DEFAULT_AMPLITUDE,
-                    ),
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                vibrator.vibrate(ms)
-            }
+            vibrator.vibrate(
+                android.os.VibrationEffect.createOneShot(
+                    ms,
+                    android.os.VibrationEffect.DEFAULT_AMPLITUDE,
+                ),
+            )
         }
     }
 
@@ -668,19 +900,34 @@ open class WebViewActivity :
     // endregion
 
     companion object {
-        /** @see WebViewMenuCoordinator.WEB_MENU_REFRESH */
-        const val WEB_MENU_REFRESH: Int = WebViewMenuCoordinator.WEB_MENU_REFRESH
-
-        /** @see WebViewMenuCoordinator.WEB_MENU_OPEN_BROWSER */
-        const val WEB_MENU_OPEN_BROWSER: Int = WebViewMenuCoordinator.WEB_MENU_OPEN_BROWSER
-
-        /** @see WebViewMenuCoordinator.WEB_MENU_COPY_LINK */
-        const val WEB_MENU_COPY_LINK: Int = WebViewMenuCoordinator.WEB_MENU_COPY_LINK
-
-        /** @see WebViewMenuCoordinator.WEB_MENU_SHARE */
-        const val WEB_MENU_SHARE: Int = WebViewMenuCoordinator.WEB_MENU_SHARE
-
         /** 传给 ErrorService.toLogin 的 Bundle：登录原因（来自 H5） */
         const val EXTRA_LOGIN_REASON: String = "webview_login_reason"
+
+        /** 解析 `#RGB` / `#RRGGBB` / `#AARRGGBB`；非法返回 null。 */
+        @JvmStatic
+        fun parseCssColor(raw: String?): Int? {
+            if (raw.isNullOrBlank()) {
+                return null
+            }
+            var s = raw.trim()
+            if (!s.startsWith("#")) {
+                s = "#$s"
+            }
+            return try {
+                when (s.length) {
+                    4 -> {
+                        // #RGB -> #RRGGBB
+                        val r = s[1]
+                        val g = s[2]
+                        val b = s[3]
+                        "#$r$r$g$g$b$b".toColorInt()
+                    }
+                    7, 9 -> s.toColorInt()
+                    else -> null
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 }

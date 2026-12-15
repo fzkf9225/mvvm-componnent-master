@@ -20,7 +20,7 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:indicatorColor="?attr/colorPrimary"
-            app:trackColor="#E3E3E3"
+            app:trackColor="?attr/colorSurfaceVariant"
             app:trackCornerRadius="2dp" />
 
         <io.coderf.arklab.common.widget.customview.ConfigurableWebView

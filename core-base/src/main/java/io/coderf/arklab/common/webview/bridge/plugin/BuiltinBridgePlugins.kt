@@ -16,7 +16,7 @@ import io.coderf.arklab.common.webview.bridge.BridgePluginHub
 object BuiltinBridgePlugins {
 
     /**
-     * 创建全部内置插件实例（App/Device/Network/User/Env/UI/Scan/Location）。
+     * 创建全部内置插件实例（App/Device/Network/User/Env/UI/Scan/Location/Storage）。
      */
     @JvmStatic
     fun createAll(): List<BridgePlugin> = listOf(
@@ -28,6 +28,7 @@ object BuiltinBridgePlugins {
         UiBridgePlugin(),
         ScanBridgePlugin(),
         LocationBridgePlugin(),
+        StorageBridgePlugin(),
     )
 
     /**

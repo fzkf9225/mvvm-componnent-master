@@ -46,6 +46,22 @@ interface BridgeHost {
      */
     fun requestSingleLocation(callbackId: String)
 
+    /**
+     * 开始持续定位；每次点位经 PluginHub [BridgePluginHub.completeSuccess] 且 keepCallback=true 回传。
+     *
+     * @param callbackId   与 H5 watch 的 callbackId 一致
+     * @param minTimeMs    最小间隔，&lt;=0 用默认
+     * @param minDistanceM 最小位移，&lt;0 用默认
+     */
+    fun requestLocationWatch(callbackId: String, minTimeMs: Long, minDistanceM: Float)
+
+    /**
+     * 停止持续定位并结束对应 callback（keepCallback=false）。
+     *
+     * @param callbackId 可空：空则结束当前活动的 watch
+     */
+    fun clearLocationWatch(callbackId: String?)
+
     /** 关闭当前 WebView 页（通常 finish Activity）。 */
     fun closeWebView()
 
@@ -55,9 +71,17 @@ interface BridgeHost {
     fun showBridgeToast(message: String?)
 
     /**
-     * 更新原生标题栏；无 Toolbar 时可忽略。
+     * 更新原生标题栏标题；无 Toolbar 时可忽略。
      */
     fun setWebTitle(title: String?)
+
+    /**
+     * 按 H5 参数更新 Toolbar（标题样式 / 显隐返回 / 颜色 hex / 沉浸相关等）。
+     * <p>不支持改返回图标 drawable 资源；颜色传 {@code #RRGGBB} / {@code #AARRGGBB}。</p>
+     *
+     * @param options 见 UI.setToolbar 约定
+     */
+    fun applyWebToolbar(options: org.json.JSONObject)
 
     /**
      * H5 请求登录。

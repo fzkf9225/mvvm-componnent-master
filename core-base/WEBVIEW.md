@@ -1,7 +1,5 @@
 # WebView 架构说明（Cordova-lite Bridge）
 
-> **状态：** 能力已合入 `:core-base` 源码，**尚未发布到阿里云 Maven**。  
-> **版本：** 随下次 `core-base` 发版一并发布（版本号由维护者填写，例如 `2.x.x`）。  
 > **模块：** `io.coderf.arklab.core:base` · 包名 `io.coderf.arklab.common.webview.**`  
 > **Demo：** `app` 模块 `WebViewBasicDemoActivity` / `WebViewHybridDemoActivity` + `assets/webview/`
 
@@ -14,8 +12,10 @@
 | 方向 | 说明 |
 |------|------|
 | Bridge 模型 | 取消扁平 `@JavascriptInterface` 堆叠；统一 `execute(service, action, callbackId, argsJson)`（Cordova-lite） |
-| 响应信封 | 对齐 `BaseResponse`：`code` / `message` / `data`，并带 `service` / `action` / `callbackId` |
-| 插件化 | `BridgePlugin` + `BridgePluginHub`；内置 App / Device / Network / User / Env / UI / Scan / Location |
+| 响应信封 | 对齐 `BaseResponse`：`code` / `message` / `data`，并带 `service` / `action` / `callbackId` / **`keepCallback`** |
+| 三通道 | 单次 `onResult` · **keepCallback 流** · `onEvent` 广播（分工见 §3.2a） |
+| 插件化 | `BridgePlugin` + `BridgePluginHub`；内置 App / Device / Network / User / Env / UI / Scan / Location（含 watch） |
+| H5 SDK | assets 示例 [ArkBridge](../app/src/main/assets/webview/sdk/ark-bridge.js)，说明见 [SDK.md](../app/src/main/assets/webview/SDK.md) |
 | Activity 瘦身 | `WebViewViewModel` 持状态；`WebViewBridgeCoordinator` / `WebViewMenuCoordinator` 持能力 |
 | 可扩展 | `registerBridgePlugins`、`WebViewHostInfoProvider`、`OnWebViewShareAction`、`jsBridgeName` |
 | 破坏性 | **无**旧扁平 Bridge API 兼容层；H5 / 业务请按本文迁移 |
@@ -23,7 +23,8 @@
 **未改 / 未做：**
 
 - `WebViewHelper` + `WebViewConfig` 启动方式不变  
-- `UiWebViewActivity`（`core-form`）仍继承本 Activity，仅换 ChromeClient 选文件  
+- 增强壳：`MediaWebViewActivity`（`core-media` 选图）/ `GnssWebViewActivity`（`core-gnss` 定位）；无融合壳  
+
 - 沙盒仅支持 **加载** 私有目录文件（`local://` 等），**无**下载解压 / 版本比对 / 回滚
 
 ---
@@ -68,11 +69,20 @@ sequenceDiagram
     alt 同步
         Plugin-->>Hub: ctx.success / error
         Hub-->>H5: 返回信封 JSON
-    else 异步
-        Plugin->>Host: 扫码 / 登录 / 定位…
+    else 异步单次
+        Plugin->>Host: 扫码 / 登录 / getOnce…
         Hub-->>H5: pending 信封
-        Host->>Hub: completeSuccess / completeError
-        Hub-->>H5: __arkBridge.onResult(callbackId, response)
+        Host->>Hub: completeSuccess keep=false
+        Hub-->>H5: onResult 一次
+    else keepCallback流
+        Plugin->>Host: Location.watch…
+        Hub-->>H5: pending 信封
+        loop 点位
+            Host->>Hub: completeSuccess keep=true
+            Hub-->>H5: onResult
+        end
+        Host->>Hub: complete keep=false
+        Hub-->>H5: onResult 结束
     end
 ```
 
@@ -107,11 +117,32 @@ ArkWebView.execute('Scan', 'start', 'cb-1', '{}');
 ArkWebView.ping(); // { code: "200", data: "pong" }
 ```
 
-全局对象名须与 `jsBridgeName` 一致。
+全局对象名须与 `jsBridgeName` 一致。推荐业务使用 H5 SDK（见 §3.8），勿手写解析。
+
+### 3.2a 三通道：call / keepCallback / onEvent
+
+| 通道 | Native | H5（ArkBridge） | 适用 |
+|------|--------|-----------------|------|
+| 单次 | `success` / `completeSuccess`（keep=false） | `call` → Promise | getInfo、Scan、getOnce |
+| **流式** | `success(data, true)` / `completeSuccess(..., keep=true)` | `watch` + `cancel` | 持续定位、进度 |
+| **广播** | `notifyEvent` | `on` / `off` | authExpired 等无发起方 |
+
+对齐 Cordova：`PluginResult.setKeepCallback(true)` ↔ 信封字段 **`keepCallback: true`**；为 true 时 Hub **不**从 pending 移除，可再次 `onResult`。
+
+插件流式示例：
+
+```kotlin
+ctx.setPending()
+// 每次进度 / 点位
+ctx.success(payload, keepCallback = true)
+// 结束
+ctx.success(finalPayload, keepCallback = false)
+// 或 ctx.error(code, message)
+```
 
 ### 3.3 响应信封与结果码
 
-成功判断：**`response.code === '200'`**（字符串）。
+成功判断：**`response.code === '200'`**（字符串）。流式中间帧额外带 **`keepCallback: true`**。
 
 | code | 含义 |
 |------|------|
@@ -124,7 +155,7 @@ ArkWebView.ping(); // { code: "200", data: "pong" }
 | `30006` | 用户取消 |
 | `30099` | 内部错误 |
 
-异步挂起时，`execute` 的同步返回为 **pending** 信封；完成后由 Native 注入 `__arkBridge.onResult`。
+异步挂起时，`execute` 的同步返回为 **pending** 信封；后续由 Native 注入 `__arkBridge.onResult`。
 
 ### 3.4 内置插件（service → action）
 
@@ -135,9 +166,10 @@ ArkWebView.ping(); // { code: "200", data: "pong" }
 | `Network` | `getInfo` | 连通性 / 类型 |
 | `Env` | `getInfo` | 依赖 SPI 环境 JSON |
 | `User` | `getInfo`, `isLogin`, `getToken`, `getRefreshToken`, `goLogin`, `requestLogin` | `requestLogin` 需 `callbackId`；登录走宿主鉴权 |
-| `UI` | `toast`, `setTitle`, `close`, `copyText`, `openExternal`, `openAppSettings`, `share` | |
+| `UI` | `toast`, `setTitle`, **`setToolbar`**, `close`, `copyText`, `openExternal`, `openAppSettings`, `share` | setToolbar → `ToolbarConfig` + Applier（同 Preview Demo）；菜单 more 随标题色；色可用 `theme`/`surface`/hex；**不能**换返回图标 drawable |
 | `Scan` | `start` | 异步，须 `callbackId` |
-| `Location` | `getOnce` | 异步单次定位 |
+| `Location` | `getOnce`, **`watch`**, **`clearWatch`** | watch 用 keepCallback；`LocationManager`，不依赖 core-gnss |
+| `Storage` | `set`, `get`, `remove`, `contains`, `clear` | MMKV；强制 `h5.` 前缀；`secure` 可选；`clear` 只清前缀键；**无 Room** |
 
 注册时机：`WebViewBridgeCoordinator.attach` → `BuiltinBridgePlugins.registerDefaults`，再调业务 `registerBridgePlugins`。
 
@@ -186,9 +218,19 @@ Demo 参考：`app/.../webview/DemoWebViewHostInfoProvider.kt`。
 | Tag | 内容 |
 |-----|------|
 | `WebViewJsBridge` | 入站 `execute`（args 截断约 200 字符） |
-| `BridgePluginHub` | 空参 / 未知 service·action、异常、`sync`/`pending`、`onResult`、`onEvent` |
+| `BridgePluginHub` | 空参 / 未知 service·action、异常、`sync`/`pending`、`onResult keep=`、`onEvent` |
 
 不打印完整业务 `data`，避免刷屏与敏感信息泄露。
+
+### 3.8 H5 示例 SDK（ArkBridge）
+
+| 项 | 说明 |
+|----|------|
+| 文件 | [app/src/main/assets/webview/sdk/ark-bridge.js](../app/src/main/assets/webview/sdk/ark-bridge.js) |
+| 接入说明 | [app/src/main/assets/webview/SDK.md](../app/src/main/assets/webview/SDK.md) |
+| Demo | [hybrid_demo.html](../app/src/main/assets/webview/hybrid_demo.html) |
+| 能力 | `call` / `watch` / `on` / `register` + 内置门面 |
+| npm | **暂不发布**；协议稳定后再抽包 |
 
 ---
 
@@ -196,7 +238,7 @@ Demo 参考：`app/.../webview/DemoWebViewHostInfoProvider.kt`。
 
 | 组件 | 职责 |
 |------|------|
-| `WebViewViewModel` | `WebViewConfig`、原加载 URL、错误页状态、login/scan 的 pending callbackId |
+| `WebViewViewModel` | `WebViewConfig`、原加载 URL、错误页状态、login/scan/**watch** 的 pending callbackId |
 | `WebViewBridgeCoordinator` | Hub 创建与注入、扫码/登录回传、`authExpired` 事件 |
 | `WebViewMenuCoordinator` | 刷新 / 浏览器打开 / 复制链接 / 分享 |
 | `WebViewActivity` | WebView 装配、实现 `BridgeHost`、Launcher、对话框、生命周期 |
@@ -248,7 +290,9 @@ val config = WebViewConfig.create("webview/hybrid_demo.html")
 
 WebViewHelper.show(context, config)
 // 需 Media 选文件 / 拍照：
-// WebViewHelper.show(context, config, UiWebViewActivity::class.java)
+// WebViewHelper.show(context, config, MediaWebViewActivity::class.java)
+// 需 GNSS（GpsStarter）定位：
+// WebViewHelper.show(context, config, GnssWebViewActivity::class.java)
 ```
 
 ### 扩展点速查
@@ -256,7 +300,8 @@ WebViewHelper.show(context, config)
 | 诉求 | 做法 |
 |------|------|
 | 业务 Bridge | 子类 `registerBridgePlugins` |
-| 选文件 / 拍照 | `UiWebViewActivity`（core-form） |
+| 选文件 / 拍照 | `MediaWebViewActivity`（core-media） |
+| GNSS 定位 | `GnssWebViewActivity`（core-gnss；复用 Location Bridge） |
 | 用户 / Env JSON | `WebViewHostInfoProvider` |
 | 自定义分享 | `WebViewConfig.setMenuShareAction` |
 | 改注入名 | `setJsBridgeName`（H5 同步改全局名） |
@@ -278,7 +323,8 @@ WebViewHelper.show(context, config)
 | 项 | 位置 |
 |----|------|
 | 基础能力 | `WebViewBasicDemoActivity` · UseCase `WEB_VIEW_BASIC` |
-| 混合（含 form 选文件） | `WebViewHybridDemoActivity` · `WEB_VIEW_HYBRID` |
+| 媒体增强 | `WebViewHybridDemoActivity` · `WEB_VIEW_HYBRID`（`MediaWebViewActivity`） |
+| GNSS 增强 | `WebViewGnssDemoActivity` · `WEB_VIEW_GNSS`（`GnssWebViewActivity`） |
 | Bridge 演示页 | `app/src/main/assets/webview/hybrid_demo.html` |
 | 沙盒演示页 | `sandbox_page.html`（启动时拷到 `files/webview/`） |
 | SPI Demo | `DemoWebViewHostInfoProvider` |
@@ -287,15 +333,15 @@ WebViewHelper.show(context, config)
 
 ## 9. 发版清单（维护者）
 
-发布到阿里云仓库时建议勾选：
+### 2.6.0
 
-- [ ] 填写 / 提升 `core-base` 版本号，并更新本页文首版本与下方坐标  
-- [ ] [core-base/README.md](./README.md) 增加对应版本小节（可摘要本文 §1）  
-- [ ] [UPGRADE.md](../UPGRADE.md) 增加迁移条目（破坏性 Bridge + 链接本文）  
-- [ ] 确认 `core-form` 的 `UiWebViewActivity` 与新 Activity 签名兼容（一般无需改）  
-- [ ] Demo 工程依赖钉到新版本，跑一遍 Basic / Hybrid WebView
+- 填写 / 提升 `core-base` 版本号，并更新本页文首版本与下方坐标  
+- [core-base/README.md](./README.md) 增加对应版本小节（可摘要本文 §1：含 **keepCallback** / Location.watch / H5 SDK）  
+- [UPGRADE.md](../UPGRADE.md) 增加迁移条目（破坏性 Bridge + keepCallback + 链接本文 / SDK.md）  
+- 确认 `MediaWebViewActivity` / `GnssWebViewActivity` 随 media / gnss 发版  
+- Demo 工程依赖钉到新版本，跑一遍 Basic / Hybrid / GNSS：`call` / `Location.watch` / 选图 / `authExpired` 监听
 
 ```gradle
 // 发布后取消注释并填入实际版本
-// implementation 'io.coderf.arklab.core:base:x.y.z'
+// implementation 'io.coderf.arklab.core:base:2.6.0'
 ```

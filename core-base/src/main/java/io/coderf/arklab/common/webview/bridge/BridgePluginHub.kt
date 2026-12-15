@@ -125,13 +125,17 @@ class BridgePluginHub(
     }
 
     /**
-     * 异步完成后向 H5 派发 {@code __arkBridge.onResult(callbackId, response)}。
+     * 向 H5 派发 {@code __arkBridge.onResult(callbackId, response)}。
+     * <p>仅当 [BridgeResponse.keepCallback] 为 false 时从 pending 移除（对齐 Cordova）。</p>
      */
     internal fun notifyResult(callbackId: String, response: BridgeResponse) {
-        pending.remove(callbackId)
+        if (!response.keepCallback) {
+            pending.remove(callbackId)
+        }
         LogUtil.logger(
             TAG,
-            "onResult ${response.service}.${response.action} cb=$callbackId code=${response.code}",
+            "onResult ${response.service}.${response.action} cb=$callbackId " +
+                "code=${response.code} keep=${response.keepCallback}",
         )
         val escaped = escapeJsString(response.toJsonString())
         val cbEscaped = escapeJsString(callbackId)
@@ -168,12 +172,14 @@ class BridgePluginHub(
             )
             return
         }
-        pending.remove(callbackId)
+        if (!response.keepCallback) {
+            pending.remove(callbackId)
+        }
         notifyResult(callbackId, response.withMeta(service, action, callbackId))
     }
 
     /**
-     * 成功完成异步调用。
+     * 成功完成异步调用（结束，keepCallback=false）。
      */
     fun completeSuccess(
         callbackId: String,
@@ -181,11 +187,26 @@ class BridgePluginHub(
         service: String?,
         action: String?,
     ) {
-        complete(callbackId, BridgeResponse.ok(data), service, action)
+        complete(callbackId, BridgeResponse.ok(data, false), service, action)
     }
 
     /**
-     * 失败完成异步调用。
+     * 成功推送异步结果。
+     *
+     * @param keepCallback true 时保持 pending，可继续推送（watch / 进度）
+     */
+    fun completeSuccess(
+        callbackId: String,
+        data: Any?,
+        service: String?,
+        action: String?,
+        keepCallback: Boolean,
+    ) {
+        complete(callbackId, BridgeResponse.ok(data, keepCallback), service, action)
+    }
+
+    /**
+     * 失败完成异步调用（始终结束）。
      */
     fun completeError(
         callbackId: String,
@@ -196,6 +217,9 @@ class BridgePluginHub(
     ) {
         complete(callbackId, BridgeResponse.fail(code, message), service, action)
     }
+
+    /** 是否仍有未结束的 pending callback。 */
+    fun hasPending(callbackId: String): Boolean = pending.containsKey(callbackId)
 
     /**
      * Native → H5 通用事件，走 {@code __arkBridge.onEvent(event, data)}。

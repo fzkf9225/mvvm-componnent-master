@@ -1,6 +1,7 @@
 package io.coderf.arklab.common.bean.base;
 
 
+import android.content.Context;
 import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -9,6 +10,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.activity.ComponentActivity;
+import androidx.annotation.ColorInt;
 import androidx.annotation.ColorRes;
 import androidx.annotation.DimenRes;
 import androidx.annotation.DrawableRes;
@@ -76,6 +78,24 @@ public class ToolbarConfig extends BaseObservable {
      */
     private @ColorRes int bgColor = R.color.cardSurface;
     /**
+     * 运行时背景色（如 H5 hex）；非 null 时优先于 {@link #bgColor}。
+     */
+    @Nullable
+    @ColorInt
+    private Integer bgColorInt = null;
+    /**
+     * 运行时标题色；非 null 时优先于 {@link #textColor}。
+     */
+    @Nullable
+    @ColorInt
+    private Integer textColorInt = null;
+    /**
+     * 运行时返回图标色；非 null 时优先；未设则跟随标题色。
+     */
+    @Nullable
+    @ColorInt
+    private Integer backIconColorInt = null;
+    /**
      * toolbar 高度（px）；0 表示使用 actionBarSize
      */
     private int height = 0;
@@ -85,11 +105,11 @@ public class ToolbarConfig extends BaseObservable {
      */
     private @ColorRes Integer statusBarColor = null;
     /**
-     * @deprecated 不再生效；见 {@link #setStatusBarIconsLight(Boolean)}
+     * 运行时状态栏参考色；非 null 时优先于 {@link #statusBarColor} / bg。
      */
-    @Deprecated
-    private boolean isLightMode = false;
-
+    @Nullable
+    @ColorInt
+    private Integer statusBarColorInt = null;
     /**
      * 强制状态栏图标深浅；{@code null} 表示按背景亮度自动计算。
      */
@@ -237,28 +257,6 @@ public class ToolbarConfig extends BaseObservable {
         return this;
     }
 
-    /**
-     * @deprecated {@link #applyStatusBar()} 已按背景亮度自动决定图标颜色，本字段不再生效。
-     */
-    @Deprecated
-    @Bindable
-    public boolean isLightMode() {
-        return isLightMode;
-    }
-
-    /**
-     * @deprecated 无效。请依赖 {@link #applyStatusBar()} / {@link ThemeUtils#setupStatusBarAuto}；
-     * 若需强制浅/深图标，请使用 {@link #setStatusBarIconsLight(Boolean)}。
-     *
-     * @param lightMode 历史参数，已忽略
-     */
-    @Deprecated
-    public ToolbarConfig setLightMode(boolean lightMode) {
-        isLightMode = lightMode;
-        notifyChange();
-        return this;
-    }
-
     @Nullable
     public Boolean getStatusBarIconsLightOverride() {
         return statusBarIconsLightOverride;
@@ -315,9 +313,17 @@ public class ToolbarConfig extends BaseObservable {
 
     /**
      * 状态栏参考色资源（Edge-to-Edge 下不写入 Window，仅作业务记录；图标深浅仍由 lightMode 决定）。
+     * 运行时状态栏参考色；传 {@code null} 清除。
      */
+    public ToolbarConfig setStatusBarColorInt(@Nullable @ColorInt Integer statusBarColorInt) {
+        this.statusBarColorInt = statusBarColorInt;
+        notifyChange();
+        return this;
+    }
+
     public ToolbarConfig setStatusBarColor(@ColorRes Integer statusBarColor) {
         this.statusBarColor = statusBarColor;
+        this.statusBarColorInt = null;
         notifyChange();
         return this;
     }
@@ -351,6 +357,16 @@ public class ToolbarConfig extends BaseObservable {
 
     public ToolbarConfig setTextColor(@ColorRes int textColor) {
         this.textColor = textColor;
+        this.textColorInt = null;
+        notifyChange();
+        return this;
+    }
+
+    /**
+     * 运行时标题色（H5 hex 等）；传 {@code null} 清除，回退 {@link #setTextColor}。
+     */
+    public ToolbarConfig setTextColorInt(@Nullable @ColorInt Integer textColorInt) {
+        this.textColorInt = textColorInt;
         notifyChange();
         return this;
     }
@@ -370,6 +386,16 @@ public class ToolbarConfig extends BaseObservable {
      */
     public ToolbarConfig setBackIconColor(@ColorRes int backIconColor) {
         this.backIconColor = backIconColor;
+        this.backIconColorInt = null;
+        notifyChange();
+        return this;
+    }
+
+    /**
+     * 运行时返回图标色；传 {@code null} 清除。
+     */
+    public ToolbarConfig setBackIconColorInt(@Nullable @ColorInt Integer backIconColorInt) {
+        this.backIconColorInt = backIconColorInt;
         notifyChange();
         return this;
     }
@@ -381,8 +407,66 @@ public class ToolbarConfig extends BaseObservable {
 
     public ToolbarConfig setBgColor(@ColorRes int bgColor) {
         this.bgColor = bgColor;
+        this.bgColorInt = null;
         notifyChange();
         return this;
+    }
+
+    /**
+     * 运行时背景色（H5 hex 等）；传 {@code null} 清除，回退 {@link #setBgColor}。
+     */
+    public ToolbarConfig setBgColorInt(@Nullable @ColorInt Integer bgColorInt) {
+        this.bgColorInt = bgColorInt;
+        notifyChange();
+        return this;
+    }
+
+    /**
+     * 解析最终背景色（优先 ColorInt）。
+     */
+    @ColorInt
+    public int resolveBgColor(@NonNull Context context) {
+        if (bgColorInt != null) {
+            return bgColorInt;
+        }
+        return ContextCompat.getColor(context, bgColor);
+    }
+
+    /**
+     * 解析最终标题色（优先 ColorInt）。
+     */
+    @ColorInt
+    public int resolveTextColor(@NonNull Context context) {
+        if (textColorInt != null) {
+            return textColorInt;
+        }
+        return ContextCompat.getColor(context, textColor);
+    }
+
+    /**
+     * 解析最终返回图标色（优先 ColorInt，否则资源 / 跟随标题色）。
+     */
+    @ColorInt
+    public int resolveBackIconColor(@NonNull Context context) {
+        if (backIconColorInt != null) {
+            return backIconColorInt;
+        }
+        return ContextCompat.getColor(context, getBackIconColor());
+    }
+
+    /**
+     * 解析状态栏参考色（优先 ColorInt）。
+     */
+    @ColorInt
+    public int resolveStatusBarColor(@NonNull Context context) {
+        if (statusBarColorInt != null) {
+            return statusBarColorInt;
+        }
+        int res = statusBarColor != null ? statusBarColor : bgColor;
+        if (statusBarColor == null && bgColorInt != null) {
+            return bgColorInt;
+        }
+        return ContextCompat.getColor(context, res);
     }
 
     @Bindable
@@ -424,7 +508,7 @@ public class ToolbarConfig extends BaseObservable {
     public ToolbarConfig setTitleTextSizeRes(@DimenRes int dimenRes) {
         if (activity != null) {
             float px = activity.getResources().getDimension(dimenRes);
-            float sp = px / activity.getResources().getDisplayMetrics().scaledDensity;
+            float sp = DensityUtil.px2sp(activity,px);
             return setTitleTextSizeSp(sp);
         }
         return this;
@@ -576,13 +660,12 @@ public class ToolbarConfig extends BaseObservable {
      * 应用状态栏：Edge-to-Edge 下状态栏透明。
      * 默认按 {@link #statusBarColor} / {@link #bgColor} 亮度自动选图标；
      * 若设置了 {@link #setStatusBarIconsLight(Boolean)} 则强制覆盖。
-     * {@link #isLightMode} 已废弃，不参与决策。
      */
     public ToolbarConfig applyStatusBar() {
         if (activity == null || activity.isFinishing()) {
             return this;
         }
-        int color = ContextCompat.getColor(activity, Objects.requireNonNullElseGet(statusBarColor, () -> bgColor));
+        int color = resolveStatusBarColor(activity);
         if (statusBarIconsLightOverride != null) {
             // iconsLight=true → 浅色图标 → darkIcons=false
             ThemeUtils.setupStatusBar(activity, color, !statusBarIconsLightOverride);

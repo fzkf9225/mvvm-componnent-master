@@ -88,50 +88,7 @@ public final class BadgeHelper {
     }
 
     /**
-     * 挂数字角标，全部使用默认样式。仅兼容旧用法，请迁移到
-     * {@link #attach(View, int, BadgeConfig)} 并持有 {@link BadgeHandle}；
-     * 移除角标请用 {@link #detach(View, BadgeDrawable)}。
-     *
-     * @deprecated 返回的 {@link BadgeDrawable} 无句柄能力（持续坐标跟随、文字更新），
-     *             请改用 {@link #attach(View, int, BadgeConfig)}
-     */
-    @Deprecated
-    @NonNull
-    public static BadgeDrawable attach(@NonNull View anchor, int number) {
-        BadgeDrawable badge = createBadge(anchor.getContext(), BadgeConfig.builder().build());
-        applyNumber(badge, number);
-        // 兜底监听：锚点可能尚未布局完成，布局完成后再挂载；已布局时直接挂载并移除监听，避免重复 attach
-        View.OnLayoutChangeListener listener = new View.OnLayoutChangeListener() {
-            @Override
-            public void onLayoutChange(View v, int left, int top, int right, int bottom,
-                                       int oldLeft, int oldTop, int oldRight, int oldBottom) {
-                v.removeOnLayoutChangeListener(this);
-                BadgeUtils.attachBadgeDrawable(badge, v);
-            }
-        };
-        anchor.addOnLayoutChangeListener(listener);
-        if (anchor.isLaidOut()) {
-            anchor.removeOnLayoutChangeListener(listener);
-            BadgeUtils.attachBadgeDrawable(badge, anchor);
-        }
-        return badge;
-    }
-
-    /**
-     * 更新数字角标：&gt;0 显示数字，&lt;=0 清空并隐藏。
-     *
-     * @deprecated 请改用 {@link BadgeHandle#update(int)}
-     */
-    @Deprecated
-    public static void update(@Nullable BadgeDrawable badge, int number) {
-        if (badge == null) {
-            return;
-        }
-        applyNumber(badge, number);
-    }
-
-    /**
-     * 移除角标：新 API 挂载的角标走句柄完整清理，旧 API 挂载的走官方移除。
+     * 移除角标：走句柄完整清理；无句柄时回退官方移除。
      * 需在主线程调用。
      *
      * @param anchor 角标锚点
@@ -146,7 +103,7 @@ public final class BadgeHelper {
             handle.detach();
             return;
         }
-        // 旧 API 挂载的角标没有句柄，直接走官方移除
+        // 无句柄时回退官方移除
         BadgeUtils.detachBadgeDrawable(badge, anchor);
     }
 
@@ -210,8 +167,14 @@ public final class BadgeHelper {
             Field field = BadgeDrawable.class.getDeclaredField(FIELD_TEXT_DRAWABLE_HELPER);
             field.setAccessible(true);
             Object helper = field.get(badge);
+            if (helper == null) {
+                return;
+            }
             Method getTextPaint = helper.getClass().getMethod("getTextPaint");
             TextPaint paint = (TextPaint) getTextPaint.invoke(helper);
+            if (paint == null) {
+                return;
+            }
             paint.setTextSize(DensityUtil.sp2px(context, textSizeSp));
             // 标记文字尺寸脏，后续测量/坐标计算会按新字号重算
             Method setTextSizeDirty = helper.getClass().getMethod("setTextSizeDirty", boolean.class);
