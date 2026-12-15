@@ -14,8 +14,8 @@ import androidx.core.app.NotificationCompat
 import io.coderf.arklab.common.api.AppManager
 import io.coderf.arklab.core.utils.DateUtil
 import io.coderf.arklab.core.utils.MathUtil
-import io.coderf.arklab.demo.activity.GoogleGPSActivity
-import io.coderf.arklab.demo.activity.GoogleGPSActivity.Companion.STOP_ACTION_REQUEST_CODE
+import io.coderf.arklab.demo.activity.GNSSActivity
+import io.coderf.arklab.demo.activity.GNSSActivity.Companion.STOP_ACTION_REQUEST_CODE
 import io.coderf.arklab.demo.api.GpsDemoSettingHelper
 import io.coderf.arklab.gnss.api.GpsCallback
 import io.coderf.arklab.gnss.api.GpsSettingConfig
@@ -29,7 +29,7 @@ import java.util.Locale
  * Demo GPS 回调：通知与配置均从 [GpsDemoSettingHelper] 读取。
  */
 class GpsCallbackImpl(
-    private val activity: GoogleGPSActivity
+    private val activity: GNSSActivity
 ) : GpsCallback() {
 
     private var gpsSettingConfig: GpsSettingConfig? = null
@@ -72,7 +72,7 @@ class GpsCallbackImpl(
             channel.setShowBadge(true)
             manager.createNotificationChannel(channel)
 
-            val clickIntent = Intent(activity, GoogleGPSActivity::class.java).apply {
+            val clickIntent = Intent(activity, GNSSActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra("from_notification", true)
             }

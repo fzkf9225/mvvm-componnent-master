@@ -1,14 +1,115 @@
 # 升级与迁移说明
 
 > **当前主干（以各模块 `build.gradle` 发布号为准）：**  
-> **common `4.8.1`** · **core-base `2.5.0`** · **core-network `2.1.0`** · **core-db `2.1.0`** · **core-ui `1.3.3`** · **core-utils `1.2.5`** · **core-log `1.3.0`** · **core-autosize `1.1.0`** · **room-processor `1.2.0`** · **core-mqtt `1.6.4`** · **core-ws `1.0.3`** · **core-form `3.10.1`** · **core-media `4.2.1`** · **core-speak `1.1.3`** · **core-gnss `4.1.3`** · **annotation `3.3.2`**
+> **common `4.8.1`** · **core-base `2.6.0`** · **core-network `2.2.0`** · **core-db `2.1.1`** · **core-ui `1.3.3`** · **core-utils `1.2.6`** · **core-log `1.3.0`** · **core-autosize `1.1.0`** · **room-processor `1.2.0`** · **core-mqtt `1.6.4`** · **core-ws `1.0.3`** · **core-form `3.10.2`** · **core-media `4.2.2`** · **core-speak `1.1.4`** · **core-gnss `4.1.4`** · **annotation `3.3.2`**
 >
-> **本轮重点：** MMKV Secure；Host 错误 UI 改 `Channel<AppError>`；网络写操作 `allowTransientRetry`。详见 [§0.0c](#00c-本轮-base-250--network--db-210--form-3101--media--gnss--mqtt--ws)。  
-> **上一轮：** `awaitSuccess` / Form `chooseType` / 半屏 `SHEET` / ApiRetrofit 去内置验签，见 [§0.0b](#00b-上一轮-base-240--network-208--db-205--form-310--media-42--speak-113)。  
+> **本轮重点：** WebView JsBridge 插件化（base 2.6.0）；`RequestHeaderProvider` + `TokenRefresher` 收口（network 2.2.0）；清理历史过度兼容 API。详见 [§0.0d](#00d-本轮-base-260--network-220--db-211--form-3102--media-422--gnss-414--utils-126--speak-114)。  
+> **上一轮：** MMKV Secure；Host 错误 UI 改 `Channel<AppError>`；网络写操作 `allowTransientRetry`。见 [§0.0c](#00c-本轮-base-250--network--db-210--form-3101--media--gnss--mqtt--ws)。  
+> **更早一轮：** `awaitSuccess` / Form `chooseType` / 半屏 `SHEET` / ApiRetrofit 去内置验签，见 [§0.0b](#00b-上一轮-base-240--network-208--db-205--form-310--media-42--speak-113)。  
 > **core-autosize `1.1.0`：** 见 [§0.0a](#00a-core-autosize-110)。  
 > **core-base `2.2.0` ViewBinding 双轨：** 见 [§0.0](#00-core-base-220viewbinding-双轨兼容增补)。  
 > **2.0.0 请求契约：** 见 [**MIGRATION-2.0.0.md**](./MIGRATION-2.0.0.md)。  
 > 用法速查：[QuickStart.md](./QuickStart.md)；模块职责：[MODULES.md](./MODULES.md)。
+
+---
+
+## 0.0d 本轮 base `2.6.0` / network `2.2.0` / db `2.1.1` / form `3.10.2` / media `4.2.2` / gnss `4.1.4` / utils `1.2.6` / speak `1.1.4`
+
+| 模块 | 版本 | 要点 |
+|------|------|------|
+| core-base | **2.6.0** | **WebView JsBridge 插件化**（破坏性，见下）；MMKV Secure 增补（类型化读取 + key 查询）；清理历史过度兼容 API；`ToolbarConfig` 支持运行时 `ColorInt` 色值 |
+| core-network | **2.2.0** | 新增 **`RequestHeaderProvider`**（运行时业务请求头）；**删除** `FlowRetryService` 及 `TokenRefresher` 旧兼容方法（破坏性） |
+| core-db | **2.1.1** | 移除已废弃的 `RoomRequestOptions.noToast()`；小修 |
+| core-form | **3.10.2** | WebView 增强壳迁往 `core-media`（删 `UiWebViewActivity`）；修复 `FormImageAndVideo` 视频 MIME 与选择回调 |
+| core-media | **4.2.2** | 承接 `MediaWebViewActivity` / `MediaWebChromeClient`（JsBridge 增强）；视频压缩错误提示可读化；清理过时代码 |
+| core-gnss | **4.1.4** | 承接 / 开放 `GnssWebViewActivity`（JsBridge 定位增强）；`api` 透传 `core-base` |
+| core-utils | **1.2.6** | 清理已弃用的兼容方法 / 常量（`MD5Util` / `RSAUtils` / `DateUtil` 等） |
+| core-speak | **1.1.4** | 基础优化；`api` 透传 `core-utils` |
+
+```gradle
+implementation 'io.coderf.arklab.core:base:2.6.0'
+implementation 'io.coderf.arklab.core:network:2.2.0'
+implementation 'io.coderf.arklab.core:db:2.1.1'
+implementation 'io.coderf.arklab.core:utils:1.2.6'
+implementation 'io.coderf.arklab.ui:ui:3.10.2'
+implementation 'io.coderf.arklab.media:media:4.2.2'
+implementation 'io.coderf.arklab.gnss:core-gnss:4.1.4'
+implementation 'io.coderf.arklab.speak:speak:1.1.4' // 可选
+```
+
+### 1）WebView JsBridge 插件化（core-base `2.6.0`，破坏性）
+
+WebView 取消扁平 `@JavascriptInterface` 堆叠，统一为 Cordova-lite 协议：`execute(service, action, callbackId, argsJson)` + `ping`，返回对齐 `BaseResponse` 的信封（`code` 为字符串 `"200"` 成功；含 `service` / `action` / `callbackId` / **`keepCallback`**）。完整架构、内置插件（App / Device / Network / Env / User / UI / Scan / Location / Storage）、SPI、Activity 瘦身与 H5 SDK 见 [core-base/WEBVIEW.md](./core-base/WEBVIEW.md)、[assets/webview/SDK.md](./app/src/main/assets/webview/SDK.md)。
+
+| 项 | 说明 |
+|----|------|
+| 开关 | `WebViewConfig.setEnableJsBridge(true)`（默认关）；全局名 `setJsBridgeName(...)`，默认 `ArkWebView` |
+| 三通道 | 单次 `onResult`；流式 `keepCallback: true`（如 `Location.watch` / `clearWatch`）；广播 `onEvent` |
+| 自定义插件 | 子类覆盖 `registerBridgePlugins(hub)` 注册 `BridgePlugin` |
+| 宿主信息 | `Config.setWebViewHostInfoProvider(...)` 提供 User / Env / refreshToken |
+| 增强壳 | 选图 / 拍照 → `MediaWebViewActivity`（core-media）；GNSS → `GnssWebViewActivity`（core-gnss）；`WebViewHelper.show(context, config, XxxWebViewActivity::class.java)` |
+| 保持不变 | `WebViewHelper` + `WebViewConfig` 启动入口；`WebViewActivity` 子类覆盖点 |
+
+**迁移：**
+
+1. **旧扁平 JS API 已移除**：H5 改为 `ArkWebView.execute('User','getToken',…)` 等；成功码判断用字符串 `"200"`。
+2. 异步 API 必须传非空 `callbackId`，H5 需实现 `window.__arkBridge.onResult`；推荐直接用 `assets/webview/sdk/ark-bridge.js` 的 `call` / `watch` / `on`。
+3. 业务增强 WebView（选图 / 定位）从 `core-form` 的 `UiWebViewActivity` 迁到 core-media `MediaWebViewActivity` / core-gnss `GnssWebViewActivity`。
+4. 联调样例见 WEBVIEW.md §3 / §7 与 Demo（`WebViewBasicDemoActivity` / `WebViewHybridDemoActivity` / `WebViewGnssDemoActivity`）。
+
+### 2）`RequestHeaderProvider` 与 `TokenRefresher` 收口（core-network `2.2.0`）
+
+**新增 `RequestHeaderProvider`**：为每次请求动态提供与鉴权无关的业务头（渠道、灰度、地区等）。经 `ApiRetrofit.Builder.setHeaderProvider(...)` 挂载，每次请求回调 `provideHeaders(system)`。
+
+```java
+new ApiRetrofit.Builder(context)
+    .setBaseUrl(url)
+    .setHeader(Collections.singletonMap("X-Static", "v")) // 构建期静态头（不可变，勿放会变的值）
+    .setHeaderProvider(system -> buildBizHeaders(system)) // 半静态 / 运行时可更新
+    .setErrorService(errorService)                        // 鉴权 / 登录态动态头仍走 defaultRequestHeader
+    .builder()
+    .getApiService(ApiService.class);
+```
+
+- 合并优先级（低 → 高，同名 key 后者覆盖）：`setHeader` / `addHeader` → `RequestHeaderProvider` → `ErrorService.defaultRequestHeader`；请求上已有的 `@Header` / `@Headers` 不被覆盖。
+- `setHeader` / `addHeader` 仅放**静态不变**的头；会变化或刷新的头（token 等）请用 `RequestHeaderProvider` / `ErrorService`，**勿混用**。
+
+**破坏性清理：**
+
+| 已删除 | 请改用 |
+|--------|--------|
+| `io.coderf.arklab.common.inter.FlowRetryService` | `TokenRefresher`（`shouldRefresh` / `refresh` / `isAuthFailure`） |
+| `ApiRetrofit.Builder.setFlowRetryService` / `getFlowRetryService` | `setTokenRefresher` / `getTokenRefresher` |
+| `TokenRefresher.shouldRetry` / `refreshToken` / `setMaxRetryCount` / `getMaxRetryCount` / `asFlowRetryService` | 仅实现 `shouldRefresh` / `refresh`（`isAuthFailure` 按需覆盖） |
+
+### 3）历史过度兼容 API 清理（base `2.6.0` / db `2.1.1` / utils `1.2.6` / media `4.2.2`）
+
+仅移除已 `@Deprecated` 的旧入口，升级后按编译报错替换即可：
+
+| 模块 | 已删除 | 请改用 |
+|------|--------|--------|
+| core-base | `ToolbarConfig.setLightMode` / `isLightMode` | `setStatusBarIconsLight(Boolean)` + `applyStatusBar()` |
+| core-base | `BadgeHelper.attach(View, int)` / `update(BadgeDrawable, int)` | `BadgeHelper.attach(View, int, BadgeConfig)` → `BadgeHandle.update(int)` |
+| core-base | `ErrorService.getMainActivity()` | 宿主自行路由到主页 |
+| core-base | `BannerView.DotPosition` | `BannerView.IndicatorPosition` |
+| core-base | `VerificationCodeInputView.setInputFilters(InputFilter)` | `setCustomInputFilter(InputFilter)` |
+| core-base | `ShapeBuilder.Soild(int)` / 旧 `Radius(4 参数)`（参数顺序有误） | `Solid(int)` / `RoundRadius(...)` |
+| core-db | `RoomRequestOptions.noToast()`（2.1.0 已废弃） | `defaults()` / `silent()` |
+| core-media | `ExifUtil.writeExifByFile` / `writeExifByUri` | `tryWriteCaptureMetadata(Context, Uri, CaptureMetadata)` |
+| core-utils | `MD5Util.md5Encode` / `string2MD5` / `convertMD5` / `md5Decode` | `MD5Util.md5(String)` / `md5(byte[])` |
+| core-utils | `RSAUtils.enCode` / `deCode` | `RSAUtils.encrypt` / `decrypt` |
+| core-utils | `RSAUtilsHelper.generateRSAKeyPair()`（默认 1024） | `generateRSAKeyPair(int)`（建议 `RECOMMENDED_KEY_LENGTH` = 2048） |
+| core-utils | `DateUtil.defaultDateTimeFormat` / `defaultDateFormat` / `defaultTimeFormat` / `defaultHourTimeFormat`（`ThreadLocal<SimpleDateFormat>`） | `DEFAULT_DATE_TIME_FORMATTER` / `DEFAULT_DATE_FORMATTER` / `DEFAULT_TIME_FORMATTER` / `DEFAULT_HOUR_TIME_FORMATTER` |
+| core-utils | `IterableUtil.countMap(Iterable)` | `countMap(Iterator)` / `CollUtil.countMap` |
+| core-utils | `ScreenUtil.getStatusHeight(Context)` | `getStatusBarHeight(Context)` |
+
+**行为增补：**
+
+- `core-base`：`ToolbarConfig` 新增运行时 `ColorInt` 色值 API：`setBgColorInt` / `setTextColorInt` / `setBackIconColorInt` / `setStatusBarColorInt` 及 `resolveBgColor` / `resolveTextColor` / `resolveBackIconColor` / `resolveStatusBarColor`（传 `null` 清除并回退资源色）；用于 H5 `UI.setToolbar` 等动态色场景。
+- `core-base`：`MMKVHelper` Secure 增补 `containsKey` / `allKeys`、`containsSecureKey` / `allSecureKeys`、`getSecureBoolean` / `getSecureDouble` / `getSecureLong`；加密库与一次性迁移见 [§0.0c](#00c-本轮-base-250--network--db-210--form-3101--media--gnss--mqtt--ws)。
+- `core-form`：`FormImageAndVideo` 默认 MIME 补齐 `video/*`，并改用 `setImageAndVideoSelectedListener`，修复混合选图 / 录像回调与计数异常。
+- `core-media`：视频压缩失败 Toast 改用可读文案（超时 / 格式不支持等），技术细节仅写日志。
+- `core-gnss`：`GnssWebViewActivity` 改为 `open`（可继承扩展），并 `api` 透传 `core-base`。
 
 ---
 
@@ -103,7 +204,7 @@ fun save(body: Body) = request(allowTransientRetry = false) { api.save(body) }
 
 ### 4）Room 选项收口（core-db `2.1.0`）
 
-`RoomRequestOptions` **删除**无效的 `deliverErrorToUi` / `showErrorToast` 及对应 Builder 方法；`noToast()` 标 `@Deprecated`，等价 `defaults()`。  
+`RoomRequestOptions` **删除**无效的 `deliverErrorToUi` / `showErrorToast` 及对应 Builder 方法；工厂 **`noToast()` 已删除**，请改用 `defaults()` / `silent()`。  
 协程 Room 错误 UI 请继续用 ViewModel `launchRequest(RequestOptions…)`；Rx 栈错误仍由订阅方处理。
 
 ---
@@ -243,26 +344,27 @@ implementation 'io.coderf.arklab.core:db:2.0.0'
 
 ```gradle
 implementation 'io.coderf.arklab.common:common:4.8.1'
-implementation 'io.coderf.arklab.core:base:2.5.0'
-implementation 'io.coderf.arklab.core:network:2.1.0'
-implementation 'io.coderf.arklab.core:db:2.1.0'
+implementation 'io.coderf.arklab.core:base:2.6.0'
+implementation 'io.coderf.arklab.core:network:2.2.0'
+implementation 'io.coderf.arklab.core:db:2.1.1'
 implementation 'io.coderf.arklab.core:ui:1.3.3'
-implementation 'io.coderf.arklab.core:utils:1.2.5'
+implementation 'io.coderf.arklab.core:utils:1.2.6'
 implementation 'io.coderf.arklab.core:log:1.3.0'
 ksp 'io.coderf.arklab.room:room-processor:1.2.0'   // 使用 @RoomObservedEntity 时
 // 按需：
-implementation 'io.coderf.arklab.ui:ui:3.10.1'
-implementation 'io.coderf.arklab.media:media:4.2.1'
+implementation 'io.coderf.arklab.ui:ui:3.10.2'
+implementation 'io.coderf.arklab.media:media:4.2.2'
 implementation 'io.coderf.arklab.mqtt:mqtt:1.6.4'
 implementation 'io.coderf.arklab.ws:ws:1.0.3'
-implementation 'io.coderf.arklab.gnss:core-gnss:4.1.3'
+implementation 'io.coderf.arklab.gnss:core-gnss:4.1.4'
+implementation 'io.coderf.arklab.speak:speak:1.1.4'
 ```
 
 工程依赖 `implementation project(':common')` 时随源码即可。
 
 ### core-form（原 commonui）
 
-Gradle 模块由 `:commonui` 重命名为 `:core-form`；**包名与 Maven 坐标不变**（`io.coderf.arklab.ui:ui:3.10.1`）。勿与 `:core-ui`（`io.coderf.arklab.core:ui`）混淆。
+Gradle 模块由 `:commonui` 重命名为 `:core-form`；**包名与 Maven 坐标不变**（`io.coderf.arklab.ui:ui:3.10.2`）。勿与 `:core-ui`（`io.coderf.arklab.core:ui`）混淆。
 
 ```gradle
 // 旧
@@ -270,12 +372,12 @@ implementation project(':commonui')
 // 新
 implementation project(':core-form')
 // Maven 仍为：
-implementation 'io.coderf.arklab.ui:ui:3.10.1'
+implementation 'io.coderf.arklab.ui:ui:3.10.2'
 ```
 
 ### core-media（原 commonmedia）
 
-Gradle 模块由 `:commonmedia` 重命名为 `:core-media`；**包名与 Maven 坐标不变**（`io.coderf.arklab.media:media:4.2.1`）。
+Gradle 模块由 `:commonmedia` 重命名为 `:core-media`；**包名与 Maven 坐标不变**（`io.coderf.arklab.media:media:4.2.2`）。
 
 ```gradle
 // 旧
@@ -283,7 +385,7 @@ implementation project(':commonmedia')
 // 新
 implementation project(':core-media')
 // Maven 仍为：
-implementation 'io.coderf.arklab.media:media:4.2.1'
+implementation 'io.coderf.arklab.media:media:4.2.2'
 ```
 
 ### core-gnss `4.0.0` 包名与模块重命名（原 googlegps）
@@ -296,7 +398,7 @@ implementation project(':googlegps')
 implementation 'io.coderf.arklab.googlegps:googlegps:3.4.0'
 // 新
 implementation project(':core-gnss')
-implementation 'io.coderf.arklab.gnss:core-gnss:4.1.3'
+implementation 'io.coderf.arklab.gnss:core-gnss:4.1.4'
 ```
 
 ```text
@@ -308,20 +410,20 @@ import io.coderf.arklab.googlegps.*  →  import io.coderf.arklab.gnss.*
 | 模块 | 坐标 |
 |------|------|
 | common | `io.coderf.arklab.common:common:4.8.1` |
-| core-base | `io.coderf.arklab.core:base:2.5.0` |
-| core-network | `io.coderf.arklab.core:network:2.1.0` |
-| core-db | `io.coderf.arklab.core:db:2.1.0` |
+| core-base | `io.coderf.arklab.core:base:2.6.0` |
+| core-network | `io.coderf.arklab.core:network:2.2.0` |
+| core-db | `io.coderf.arklab.core:db:2.1.1` |
 | core-ui | `io.coderf.arklab.core:ui:1.3.3` |
-| core-utils | `io.coderf.arklab.core:utils:1.2.5` |
+| core-utils | `io.coderf.arklab.core:utils:1.2.6` |
 | core-log | `io.coderf.arklab.core:log:1.3.0` |
 | core-autosize | `io.coderf.arklab.core:autosize:1.1.0` |
 | room-processor | `io.coderf.arklab.room:room-processor:1.2.0` |
 | core-mqtt | `io.coderf.arklab.mqtt:mqtt:1.6.4` |
 | core-ws | `io.coderf.arklab.ws:ws:1.0.3` |
-| core-form | `io.coderf.arklab.ui:ui:3.10.1`（原模块名 `commonui`；包名 / Maven 坐标不变） |
-| core-media | `io.coderf.arklab.media:media:4.2.1`（原模块名 `commonmedia`；包名 / Maven 坐标不变） |
-| core-speak | `io.coderf.arklab.speak:speak:1.1.3`（可选） |
-| core-gnss | `io.coderf.arklab.gnss:core-gnss:4.1.3`（原 `googlegps`，包名 `io.coderf.arklab.gnss`，无旧坐标兼容） |
+| core-form | `io.coderf.arklab.ui:ui:3.10.2`（原模块名 `commonui`；包名 / Maven 坐标不变） |
+| core-media | `io.coderf.arklab.media:media:4.2.2`（原模块名 `commonmedia`；包名 / Maven 坐标不变） |
+| core-speak | `io.coderf.arklab.speak:speak:1.1.4`（可选） |
+| core-gnss | `io.coderf.arklab.gnss:core-gnss:4.1.4`（原 `googlegps`，包名 `io.coderf.arklab.gnss`，无旧坐标兼容） |
 | annotation | `io.coderf.arklab.annotation:annotation:3.3.2` |
 
 ---
@@ -627,15 +729,21 @@ processor 配套仍为 **`room-processor:1.2.0`**（Bridge suspend RawQuery）�
 
 | 模块 | 剔除前一档 | 剔除当轮落点 | 当前主干（请以此为准） |
 |------|------------|--------------|------------------------|
-| common（facade） | 4.6.0 | 4.6.0 | **4.7.0** |
-| core-base | 1.1.3 | 1.2.0 | **1.7.1** |
-| core-network | 1.1.0 | 1.2.0 | **1.7.1** |
-| core-db | 1.1.0 | 1.2.0（其后 1.5.0 协程栈） | **1.6.2** |
-| core-ui | 1.1.0 | 1.2.0 | **1.3.1** |
-| core-utils | 1.1.0 | 1.1.1 | **1.1.1** |
-| core-form（原 commonui） | 3.6.2 | 3.7.0 | **3.7.4** |
-| core-media（原 commonmedia） | 3.4.1 | 3.5.0 | **3.7.0** |
+| common（facade） | 4.6.0 | 4.6.0 | **4.8.1** |
+| core-base | 1.1.3 | 1.2.0 | **2.6.0** |
+| core-network | 1.1.0 | 1.2.0 | **2.2.0** |
+| core-db | 1.1.0 | 1.2.0（其后 1.5.0 协程栈） | **2.1.1** |
+| core-ui | 1.1.0 | 1.2.0 | **1.3.3** |
+| core-utils | 1.1.0 | 1.1.1 | **1.2.6** |
+| core-log | 1.0.0 | 1.1.0 | **1.3.0** |
 | room-processor | — | 1.2.0（配套 db 1.5.0+） | **1.2.0** |
+| core-form（原 commonui） | 3.6.2 | 3.7.0 | **3.10.2** |
+| core-media（原 commonmedia） | 3.4.1 | 3.5.0 | **4.2.2** |
+| core-mqtt | 1.5.1 | 1.6.0 | **1.6.4** |
+| core-ws | — | 1.0.0 | **1.0.3** |
+| core-gnss（原 googlegps） | 3.1.7 | 3.2.0（后升至 4.0.0 改名） | **4.1.4** |
+| core-speak | — | 1.0.0 | **1.1.4** |
+| annotation | 3.2.0 | 3.3.0 | **3.3.2** |
 
 依赖坐标请直接复制文首「当前推荐 Maven 钉版本」。
 
@@ -788,18 +896,19 @@ Repository ──RequestUi──? NetworkRequestUiHost ──LiveData──? Net
 
 | 模块 | AppCompat 线 | 4.6.0 落点（其后继续演进，**当前见文首**） |
 |------|----------------|------------------------------------------------|
-| common | 4.5.1 | **4.6.0** → 现 **4.7.0** |
-| core-base | 1.0.9 | **1.1.0**（控件补丁曾至 1.1.3；BaseView 剔除 → 1.2.0；现 **1.7.1**） |
-| core-network | 1.0.3 | **1.1.0** → 1.2.0 → 1.6.0 → 现 **1.7.1** |
-| core-db / core-ui / core-utils | 1.0.2 | **1.1.0**（db 现 **1.6.2**；ui 现 **1.3.1**；utils **1.2.0**） |
-| core-log | 1.0.0 | **1.1.0** → 现 **1.2.0** |
+| common | 4.5.1 | **4.6.0** → 现 **4.8.1** |
+| core-base | 1.0.9 | **1.1.0**（控件补丁曾至 1.1.3；BaseView 剔除 → 1.2.0；现 **2.6.0**） |
+| core-network | 1.0.3 | **1.1.0** → 1.2.0 → 1.6.0 → 现 **2.2.0** |
+| core-db / core-ui / core-utils | 1.0.2 | **1.1.0**（db 现 **2.1.1**；ui 现 **1.3.3**；utils 现 **1.2.6**） |
+| core-log | 1.0.0 | **1.1.0** → 现 **1.3.0** |
 | room-processor | 1.0.1 | **1.1.0** → 现 **1.2.0** |
-| core-mqtt | 1.5.1 | **1.6.0** → 现 **1.6.2** |
-| core-ws | — | **1.0.0** → 现 **1.0.1** |
-| core-form（原 commonui） | 3.5.1 | **3.6.0** → 3.7.0 → 现 **3.7.6** |
-| core-media（原 commonmedia） | 3.3.2 | **3.4.0** → 3.5.0 → 现 **3.7.0** |
-| core-gnss（原 googlegps） | 3.1.7 | **3.2.0** → 3.3.x → 3.4.0 → 现 **4.0.0**（模块 / 包名与坐标重命名） |
-| annotation | 3.2.0 | **3.3.0** → 现 **3.3.1** |
+| core-mqtt | 1.5.1 | **1.6.0** → 现 **1.6.4** |
+| core-ws | — | **1.0.0** → 现 **1.0.3** |
+| core-form（原 commonui） | 3.5.1 | **3.6.0** → 3.7.0 → 现 **3.10.2** |
+| core-media（原 commonmedia） | 3.3.2 | **3.4.0** → 3.5.0 → 现 **4.2.2** |
+| core-gnss（原 googlegps） | 3.1.7 | **3.2.0** → 3.3.x → 3.4.0 → 4.0.0（模块 / 包名与坐标重命名）→ 现 **4.1.4** |
+| core-speak | — | **1.0.0** → 现 **1.1.4** |
+| annotation | 3.2.0 | **3.3.0** → 现 **3.3.2** |
 
 Maven 示例（仅升主题时的历史坐标；**当前请以文首为准**）：
 

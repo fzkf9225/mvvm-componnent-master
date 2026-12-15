@@ -74,7 +74,7 @@ class MediaActivity :
     private lateinit var mediaAddAdapter: MediaAddAdapter
 
     @Inject
-    @field:ActivityMediaHelper
+    @ActivityMediaHelper
     lateinit var mediaHelper: MediaHelper
 
     private val audioList = mutableListOf<String>()

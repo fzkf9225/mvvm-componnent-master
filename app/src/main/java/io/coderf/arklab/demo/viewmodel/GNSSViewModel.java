@@ -14,9 +14,9 @@ import io.coderf.arklab.common.base.BaseViewModel;
  * @version 1.1
  * @since 1.0
  */
-public class GoogleGpsViewModel extends BaseViewModel {
+public class GNSSViewModel extends BaseViewModel {
 
-    public GoogleGpsViewModel(@NonNull Application application) {
+    public GNSSViewModel(@NonNull Application application) {
         super(application);
     }
 }

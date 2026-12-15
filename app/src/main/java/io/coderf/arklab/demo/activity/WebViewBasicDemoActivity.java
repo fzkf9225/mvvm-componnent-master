@@ -12,7 +12,7 @@ import io.coderf.arklab.demo.helper.WebViewDemoFileHelper;
 /**
  * WebView <b>基础版</b>演示：仅依赖 common 模块的 {@link WebViewActivity}。
  * <p>
- * 与 {@link WebViewHybridDemoActivity}（core-form 增强版）对比：
+ * 与 {@link WebViewHybridDemoActivity}（媒体）/ {@link WebViewGnssDemoActivity}（GNSS）对比：
  * </p>
  * <ul>
  *     <li>文件选择：系统选择器 + 拍照（{@link io.coderf.arklab.common.utils.common.NativeWebChromeClient}）</li>

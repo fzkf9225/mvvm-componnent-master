@@ -7,19 +7,19 @@ import dagger.hilt.android.AndroidEntryPoint;
 import io.coderf.arklab.common.enums.WebViewUrlTypeEnum;
 import io.coderf.arklab.common.webview.WebViewConfig;
 import io.coderf.arklab.demo.helper.WebViewDemoFileHelper;
-import io.coderf.arklab.ui.activity.UiWebViewActivity;
+import io.coderf.arklab.media.webview.MediaWebViewActivity;
 
 /**
- * WebView <b>增强版</b>演示：core-form {@link UiWebViewActivity}（MediaHelper 相册选图 + 原生定位）。
- * <p>对比基础版见 {@link WebViewBasicDemoActivity}。</p>
+ * WebView <b>媒体增强</b>演示：core-media {@link MediaWebViewActivity}（MediaHelper 相册选图）。
+ * <p>对比基础版见 {@link WebViewBasicDemoActivity}；GNSS 定位增强见 {@link WebViewGnssDemoActivity}。</p>
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
- * @updated 2026/12/4 15:25
+ * @updated 2026/12/14 11:50
  */
 @AndroidEntryPoint
-public class WebViewHybridDemoActivity extends UiWebViewActivity {
+public class WebViewHybridDemoActivity extends MediaWebViewActivity {
 
     public static final String DEMO_DOMAIN = "io.coderf.arklab.demo";
 
@@ -36,7 +36,7 @@ public class WebViewHybridDemoActivity extends UiWebViewActivity {
             config.setLoadUrl("webview/index.html");
         }
         if (TextUtils.isEmpty(config.getTitle())) {
-            config.setTitle("WebView 增强能力");
+            config.setTitle("WebView 媒体增强");
         }
         if (TextUtils.isEmpty(config.getDomain())) {
             config.setDomain(DEMO_DOMAIN);

@@ -21,7 +21,7 @@ import io.coderf.arklab.demo.activity.EmptyLayoutDemoActivity;
 import io.coderf.arklab.demo.activity.UiStateDemoActivity;
 import io.coderf.arklab.demo.activity.DownloadActivity;
 import io.coderf.arklab.demo.activity.FormDetailActivity;
-import io.coderf.arklab.demo.activity.GoogleGPSActivity;
+import io.coderf.arklab.demo.activity.GNSSActivity;
 import io.coderf.arklab.demo.activity.HiltActivity;
 import io.coderf.arklab.demo.activity.Material3KitActivity;
 import io.coderf.arklab.demo.activity.MaterialCardViewActivity;
@@ -40,6 +40,7 @@ import io.coderf.arklab.demo.activity.VerifyActivity;
 import io.coderf.arklab.demo.activity.VideoPlayerEmbedDemoActivity;
 import io.coderf.arklab.demo.activity.ViewPagerSampleActivity;
 import io.coderf.arklab.demo.activity.WebViewBasicDemoActivity;
+import io.coderf.arklab.demo.activity.WebViewGnssDemoActivity;
 import io.coderf.arklab.demo.activity.WebViewHybridDemoActivity;
 import io.coderf.arklab.demo.activity.WebViewNetworkDemoActivity;
 import io.coderf.arklab.demo.activity.WightActivity;
@@ -84,12 +85,13 @@ public enum UseCaseEnum {
     ANNOTATION(VerifyActivity.class, "自定义注解测试", "表单注解校验：顶部可切换对齐方式、校验分组（Default/Create/Editor）与遇错即停/收集全部", null),
     FORM_UI(FormDetailActivity.class, "表单样式展示", "封装的表单预览样式，顶部可切换标签对齐（left/top）与正文对齐", null),
     SCAN_QR_CODE(ScanQrCodeActivity.class, "二维码能力", "扫码/生成单双码/大图长按识码（多码画框点选）/相册·路径·Base64·URL", null),
-    GOOGLE_GPS(GoogleGPSActivity.class, "谷歌GPS", "基于Github上的gpslogger工具的gps定位辅助类", null),
+    GOOGLE_GPS(GNSSActivity.class, "谷歌GPS", "基于Github上的gpslogger工具的gps定位辅助类", null),
     HILT(HiltActivity.class, "Hilt依赖注入", "官方的Hilt依赖注入demo演示", null),
     LOGIN_INTERCEPTION(TargetActivity.class, "登录拦截测试", "测试@NeedLogin注解自动拦截登录功能是否有效", createTargetBundle()),
     WEB_VIEW(WebViewNetworkDemoActivity.class, "WebView 网络示例", "加载 https 页面，MaterialToolbar 菜单复制/浏览器打开/刷新，错误静态页", null),
     WEB_VIEW_BASIC(WebViewBasicDemoActivity.class, "WebView 基础能力", "common：ArkWebView.execute(service,action) + 内置插件，assets+沙盒", null),
-    WEB_VIEW_HYBRID(WebViewHybridDemoActivity.class, "WebView 增强能力", "core-form：MediaHelper 选图 + 同套 execute Bridge 对比基础版", null),
+    WEB_VIEW_HYBRID(WebViewHybridDemoActivity.class, "WebView 媒体增强", "core-media：MediaWebViewActivity / MediaHelper 选图，对比基础版", null),
+    WEB_VIEW_GNSS(WebViewGnssDemoActivity.class, "WebView GNSS 增强", "core-gnss：GnssWebViewActivity，Location Bridge → GpsStarter", null),
     CUSTOM_CAMERA(CustomCameraActivity.class, "自定义相机", "通过自定义相机实现拍照录像功能", null),
     SPEAK(SpeakDemoActivity.class, "语音 Speak", "core-speak：仿微信输入法按住说话、文件契约、Room 持久化与回放", null),
     MQTT(MqttDemoActivity.class, "MQTT 组件", "mqttcomponent：Java 接入 MqttConnection / Presence 心跳示例", null),

@@ -59,11 +59,15 @@ dependencies {
     implementation libs.androidx.core.ktx
     implementation libs.okhttp
 
-    // case 基建依赖框架能力（经 common facade 或直接 core）
-    api project(':common')
+    api project(':core-media')
+    api project(':core-network')
 
     implementation libs.google.hilt.android
     ksp libs.google.hilt.android.compiler
+
+    implementation libs.gson
+    implementation libs.okhttp
+    implementation libs.retrofit
 
     testImplementation libs.junit
 }

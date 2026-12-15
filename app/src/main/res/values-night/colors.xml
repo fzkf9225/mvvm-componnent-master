@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 演示页骨架屏暗色：与 surface 分层接近，避免亮色骨架刺眼 -->
+    <color name="demo_skeleton_base">#FF2B2930</color>
+    <color name="demo_skeleton_highlight">#FF3A3840</color>
+</resources>

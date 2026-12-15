@@ -2,104 +2,515 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
     <title>WebView Bridge Demo</title>
     <style>
-        body { font-family: sans-serif; padding: 16px; }
-        button { margin: 8px 0; padding: 10px 16px; width: 100%; font-size: 15px; }
-        pre { background: #f5f5f5; padding: 8px; white-space: pre-wrap; word-break: break-all; }
-        .hint { color: #666; font-size: 14px; }
+        :root {
+            --bg: #f3f5f7;
+            --surface: #ffffff;
+            --text: #1a1d21;
+            --muted: #5c6670;
+            --line: #e2e6ea;
+            --accent: #0b6e4f;
+            --accent-press: #095c42;
+            --warn: #8a5a00;
+            --radius: 10px;
+            --pad: 16px;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.45;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .page {
+            max-width: 560px;
+            margin: 0 auto;
+            padding: var(--pad);
+            padding-bottom: 32px;
+        }
+        header {
+            margin-bottom: 16px;
+        }
+        header h1 {
+            margin: 0 0 6px;
+            font-size: 22px;
+            font-weight: 650;
+            letter-spacing: -0.02em;
+        }
+        .hint {
+            margin: 0;
+            color: var(--muted);
+            font-size: 13px;
+        }
+        .hint code {
+            font-size: 12px;
+            background: #e8ecef;
+            padding: 1px 5px;
+            border-radius: 4px;
+        }
+        section {
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            padding: 14px;
+            margin-bottom: 12px;
+        }
+        section h2 {
+            margin: 0 0 10px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        @media (max-width: 380px) {
+            .grid { grid-template-columns: 1fr; }
+        }
+        button {
+            appearance: none;
+            border: 1px solid var(--line);
+            background: #f8fafb;
+            color: var(--text);
+            border-radius: 8px;
+            padding: 11px 12px;
+            font-size: 14px;
+            font-weight: 500;
+            width: 100%;
+            text-align: left;
+        }
+        button:active {
+            background: #eef2f4;
+        }
+        button.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+            text-align: center;
+        }
+        button.primary:active {
+            background: var(--accent-press);
+        }
+        button.ghost {
+            background: transparent;
+        }
+        .note {
+            margin: 0 0 10px;
+            font-size: 12px;
+            color: var(--muted);
+        }
+        .file-list label {
+            display: block;
+            margin: 8px 0;
+            font-size: 13px;
+            color: var(--text);
+        }
+        .file-list input[type=file] {
+            display: block;
+            width: 100%;
+            margin-top: 4px;
+            font-size: 13px;
+        }
+        .log-card {
+            background: #1c2127;
+            color: #d7dde3;
+            border-radius: var(--radius);
+            padding: 12px;
+            min-height: 140px;
+            max-height: 280px;
+            overflow: auto;
+            border: 1px solid #2a3138;
+        }
+        .log-card pre {
+            margin: 0;
+            font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .status {
+            display: inline-block;
+            margin-top: 8px;
+            font-size: 12px;
+            color: var(--warn);
+        }
     </style>
 </head>
 <body>
-<h1>Bridge execute 演示</h1>
-<p class="hint">统一入口 <code>ArkWebView.execute(service, action, callbackId, argsJson)</code>，
-成功码 <code>code === '200'</code>。</p>
+<div class="page">
+    <header>
+        <h1>混合能力 Demo</h1>
+        <p class="hint">ArkBridge：<code>call</code> / <code>watch</code> / <code>on</code>（成功
+            <code>code === '200'</code>）。另含系统 Dialog、文件选择、浏览器定位等壳能力。</p>
+        <p class="status" id="bridgeStatus">检测 Bridge…</p>
+    </header>
 
-<h2>同步信息</h2>
-<button type="button" onclick="doExec('App','getInfo')">App.getInfo</button>
-<button type="button" onclick="doExec('Device','getInfo')">Device.getInfo</button>
-<button type="button" onclick="doExec('Device','getSafeArea')">Device.getSafeArea</button>
-<button type="button" onclick="doExec('Network','getInfo')">Network.getInfo</button>
-<button type="button" onclick="doExec('Env','getInfo')">Env.getInfo</button>
-<button type="button" onclick="doExec('User','getInfo')">User.getInfo</button>
-<button type="button" onclick="doExec('User','isLogin')">User.isLogin</button>
-<button type="button" onclick="doExec('User','getToken')">User.getToken</button>
+    <section>
+        <h2>同步 · call</h2>
+        <div class="grid">
+            <button type="button" data-call="App.getInfo">App.getInfo</button>
+            <button type="button" data-call="Device.getInfo">Device.getInfo</button>
+            <button type="button" data-call="Device.getSafeArea">Device.getSafeArea</button>
+            <button type="button" data-call="Network.getInfo">Network.getInfo</button>
+            <button type="button" data-call="Env.getInfo">Env.getInfo</button>
+            <button type="button" data-call="User.getInfo">User.getInfo</button>
+            <button type="button" data-call="User.isLogin">User.isLogin</button>
+            <button type="button" data-call="User.getToken">User.getToken</button>
+        </div>
+    </section>
 
-<h2>UI / 系统</h2>
-<button type="button" onclick="doExec('UI','toast', '', {message:'来自 H5 toast'})">UI.toast</button>
-<button type="button" onclick="doExec('UI','setTitle', '', {title:'H5 标题 '+Date.now()})">UI.setTitle</button>
-<button type="button" onclick="doExec('UI','copyText', '', {text:'Bridge copy demo'})">UI.copyText</button>
-<button type="button" onclick="doExec('Device','vibrate', '', {durationMs:40})">Device.vibrate</button>
-<button type="button" onclick="doExec('UI','share', '', {text:'分享文案', title:'Hybrid'})">UI.share</button>
-<button type="button" onclick="doExec('UI','openAppSettings')">UI.openAppSettings</button>
-<button type="button" onclick="doExec('UI','openExternal', '', {url:'https://www.example.com'})">UI.openExternal</button>
+    <section>
+        <h2>UI / 系统</h2>
+        <div class="grid">
+            <button type="button" id="btnToast">UI.toast</button>
+            <button type="button" id="btnTitle">UI.setTitle</button>
+            <button type="button" id="btnCopy">UI.copyText</button>
+            <button type="button" id="btnVibrate">Device.vibrate</button>
+            <button type="button" id="btnShare">UI.share</button>
+            <button type="button" id="btnSettings">UI.openAppSettings</button>
+            <button type="button" id="btnExternal">UI.openExternal</button>
+            <button type="button" id="btnClose">UI.close</button>
+        </div>
+    </section>
 
-<h2>异步</h2>
-<button type="button" onclick="doAsync('Scan','start')">Scan.start</button>
-<button type="button" onclick="doAsync('Location','getOnce')">Location.getOnce</button>
-<button type="button" onclick="doAsync('User','requestLogin', {reason:'demo_token_expired'})">User.requestLogin</button>
-<button type="button" onclick="doExec('User','goLogin', '', {reason:'demo_token_expired'})">User.goLogin</button>
-<button type="button" onclick="doExec('UI','close')">UI.close</button>
+    <section>
+        <h2>Toolbar · setToolbar</h2>
+        <p class="note">可改标题样式 / 显隐返回 / hex 颜色等；<strong>不能</strong>改返回图标 drawable。</p>
+        <div class="grid">
+            <button type="button" class="primary" id="btnTbStyle">样式+颜色</button>
+            <button type="button" id="btnTbHideBack">隐藏返回</button>
+            <button type="button" id="btnTbShowBack">显示返回</button>
+            <button type="button" id="btnTbGravity">标题靠左</button>
+            <button type="button" id="btnTbReset">恢复示意</button>
+        </div>
+    </section>
 
-<h2>结果</h2>
-<pre id="log">等待操作…</pre>
+    <section>
+        <h2>单次异步 · call</h2>
+        <p class="note">Promise 一次 resolve；对应 Native keepCallback=false。</p>
+        <div class="grid">
+            <button type="button" class="primary" id="btnScan">Scan.start</button>
+            <button type="button" class="primary" id="btnLocOnce">Location.getOnce</button>
+            <button type="button" id="btnLogin">User.requestLogin</button>
+            <button type="button" id="btnGoLogin">User.goLogin</button>
+        </div>
+    </section>
 
+    <section>
+        <h2>持续 · watch（keepCallback）</h2>
+        <p class="note">同一 callbackId 多次 onResult；停止请 clearWatch。勿用 Promise call 接流。</p>
+        <div class="grid">
+            <button type="button" id="btnWatchStart">Location.watch</button>
+            <button type="button" id="btnWatchStop">Location.clearWatch</button>
+        </div>
+    </section>
+
+    <section>
+        <h2>广播 · onEvent</h2>
+        <p class="note">无发起方推送（如 authExpired）。已监听；由 Native <code>notifyEvent</code> 触发。</p>
+        <button type="button" class="ghost" id="btnEventHint">说明：与 watch 通道不同</button>
+    </section>
+
+    <section>
+        <h2>存储 · Storage（MMKV）</h2>
+        <p class="note">key 自动加 <code>h5.</code> 前缀；<code>secure:true</code> 走加密库。不做整库 clearAll。</p>
+        <div class="grid">
+            <button type="button" id="btnKvSet">set 明文</button>
+            <button type="button" id="btnKvGet">get 明文</button>
+            <button type="button" id="btnKvContains">contains</button>
+            <button type="button" id="btnKvRemove">remove</button>
+            <button type="button" id="btnKvSetSecure">set secure</button>
+            <button type="button" id="btnKvGetSecure">get secure</button>
+            <button type="button" id="btnKvClear">clear 明文 h5.*</button>
+            <button type="button" id="btnKvClearSecure">clear secure h5.*</button>
+        </div>
+    </section>
+
+    <section>
+        <h2>系统 Dialog（非 Bridge）</h2>
+        <p class="note">走 WebChromeClient / CordovaDialogsHelper，与 execute 无关。</p>
+        <div class="grid">
+            <button type="button" id="btnAlert">alert</button>
+            <button type="button" id="btnConfirm">confirm</button>
+            <button type="button" id="btnPrompt">prompt</button>
+        </div>
+    </section>
+
+    <section>
+        <h2>文件选择（非 Bridge）</h2>
+        <p class="note">
+            HTML <code>&lt;input type=file&gt;</code> → 原生 <code>onShowFileChooser</code>。
+            基础版：系统选择器 + 拍照；媒体增强（MediaWebViewActivity）：MediaHelper 相册。
+        </p>
+        <div class="file-list">
+            <label>图片：<input type="file" accept="image/*" data-file-pick="1"/></label>
+            <label>视频：<input type="file" accept="video/*" data-file-pick="1"/></label>
+            <label>图片或视频：<input type="file" accept="image/*,video/*" data-file-pick="1"/></label>
+            <label>任意文件：<input type="file" accept="*/*" data-file-pick="1"/></label>
+            <label>拍照 capture：<input type="file" accept="image/*" capture="environment" data-file-pick="1"/></label>
+            <label>录像 capture：<input type="file" accept="video/*" capture="environment" data-file-pick="1"/></label>
+        </div>
+    </section>
+
+    <section>
+        <h2>浏览器 Geolocation（非 Bridge）</h2>
+        <p class="note">assets 经 https 虚拟域名加载后可用；亦可对比上方 <code>Location.getOnce</code>。</p>
+        <button type="button" class="primary" id="btnBrowserGeo">navigator.geolocation</button>
+    </section>
+
+    <section>
+        <h2>结果</h2>
+        <div class="log-card"><pre id="log">等待操作…</pre></div>
+    </section>
+</div>
+
+<script src="sdk/ark-bridge.js"></script>
 <script>
-    var logEl = document.getElementById('log');
-    function log(msg) {
-        logEl.textContent = typeof msg === 'string' ? msg : JSON.stringify(msg, null, 2);
-    }
+    (function () {
+        var logEl = document.getElementById('log');
+        var statusEl = document.getElementById('bridgeStatus');
+        var locationWatch = null;
 
-    function requireBridge() {
-        if (typeof ArkWebView === 'undefined') {
-            log('ArkWebView 未注入，请确认 enableJsBridge=true');
-            return false;
+        function log(msg) {
+            logEl.textContent = typeof msg === 'string' ? msg : JSON.stringify(msg, null, 2);
         }
-        return true;
-    }
 
-    function parseResponse(raw) {
-        if (typeof raw === 'object' && raw !== null) return raw;
-        try { return JSON.parse(raw); } catch (e) { return { code: '30099', message: String(raw) }; }
-    }
+        function showErr(err) {
+            log({ error: true, response: err });
+        }
 
-    function isOk(res) {
-        return res && String(res.code) === '200';
-    }
+        ArkBridge.ready(2000).then(function () {
+            statusEl.textContent = 'Bridge 已就绪 · ' + (ArkBridge.isAvailable() ? 'ArkWebView' : '?');
+            statusEl.style.color = '#0b6e4f';
+        }).catch(function () {
+            statusEl.textContent = 'Bridge 未注入（请确认 enableJsBridge=true）';
+            statusEl.style.color = '#a33';
+        });
 
-    /** 同步 execute */
-    function doExec(service, action, callbackId, args) {
-        if (!requireBridge()) return;
-        var cb = callbackId == null ? '' : callbackId;
-        var argsJson = args == null ? '{}' : (typeof args === 'string' ? args : JSON.stringify(args));
-        var raw = ArkWebView.execute(service, action, cb, argsJson);
-        var res = parseResponse(raw);
-        log(res);
-        return res;
-    }
+        ArkBridge.on('authExpired', function (data) {
+            log({ type: 'onEvent', event: 'authExpired', data: data });
+        });
 
-    /** 异步：结果走 __arkBridge.onResult */
-    function doAsync(service, action, args) {
-        if (!requireBridge()) return;
-        var id = service + '-' + Date.now();
-        log({ pending: true, callbackId: id, service: service, action: action });
-        return doExec(service, action, id, args || {});
-    }
-
-    window.__arkBridge = {
-        onResult: function (callbackId, response) {
-            log({
-                type: 'onResult',
-                callbackId: callbackId,
-                ok: isOk(response),
-                response: response
+        document.querySelectorAll('[data-call]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var parts = btn.getAttribute('data-call').split('.');
+                ArkBridge.call(parts[0], parts[1], {}).then(log).catch(showErr);
             });
-        },
-        onEvent: function (event, data) {
-            log({ type: 'onEvent', event: event, data: data });
-        }
-    };
+        });
+
+        document.getElementById('btnToast').onclick = function () {
+            ArkBridge.ui.toast({ message: '来自 H5 toast' }).then(log).catch(showErr);
+        };
+        document.getElementById('btnTitle').onclick = function () {
+            ArkBridge.ui.setTitle({ title: 'H5 标题 ' + Date.now() }).then(log).catch(showErr);
+        };
+        document.getElementById('btnTbStyle').onclick = function () {
+            // 语义色 token：与 ToolbarPreview Demo 一致走 ToolbarConfig + Applier（菜单 more 同步着色）
+            ArkBridge.ui.setToolbar({
+                title: '品牌色 Toolbar',
+                titleTextSizeSp: 18,
+                titleBold: true,
+                titleGravity: 'center',
+                bgColor: 'theme',
+                textColor: 'onPrimary',
+                backIconColor: 'onPrimary',
+                statusBarColor: 'theme',
+                statusBarIconsLight: true,
+                elevationDp: 2
+            }).then(log).catch(showErr);
+        };
+        document.getElementById('btnTbHideBack').onclick = function () {
+            ArkBridge.ui.setToolbar({ showBackButton: false }).then(log).catch(showErr);
+        };
+        document.getElementById('btnTbShowBack').onclick = function () {
+            ArkBridge.ui.setToolbar({ showBackButton: true }).then(log).catch(showErr);
+        };
+        document.getElementById('btnTbGravity').onclick = function () {
+            ArkBridge.ui.setToolbar({
+                title: '靠左标题',
+                titleGravity: 'start',
+                titleBold: false,
+                titleTextSizeSp: 17
+            }).then(log).catch(showErr);
+        };
+        document.getElementById('btnTbReset').onclick = function () {
+            ArkBridge.ui.setToolbar({
+                title: 'ArkBridge Demo',
+                titleGravity: 'center',
+                titleBold: false,
+                titleTextSizeSp: 17,
+                showBackButton: true,
+                bgColor: 'surface',
+                textColor: 'onSurface',
+                statusBarColor: 'surface',
+                statusBarIconsLight: false,
+                elevationDp: 0
+            }).then(log).catch(showErr);
+        };
+        document.getElementById('btnCopy').onclick = function () {
+            ArkBridge.ui.copyText({ text: 'Bridge copy demo' }).then(log).catch(showErr);
+        };
+        document.getElementById('btnVibrate').onclick = function () {
+            ArkBridge.device.vibrate({ durationMs: 40 }).then(log).catch(showErr);
+        };
+        document.getElementById('btnShare').onclick = function () {
+            ArkBridge.ui.share({ text: '分享文案', title: 'Hybrid' }).then(log).catch(showErr);
+        };
+        document.getElementById('btnSettings').onclick = function () {
+            ArkBridge.ui.openAppSettings().then(log).catch(showErr);
+        };
+        document.getElementById('btnExternal').onclick = function () {
+            ArkBridge.ui.openExternal({ url: 'https://www.example.com' }).then(log).catch(showErr);
+        };
+        document.getElementById('btnClose').onclick = function () {
+            ArkBridge.ui.close().then(log).catch(showErr);
+        };
+
+        document.getElementById('btnScan').onclick = function () {
+            log({ pending: true, action: 'Scan.start' });
+            ArkBridge.scan.start({}).then(log).catch(showErr);
+        };
+        document.getElementById('btnLocOnce').onclick = function () {
+            log({ pending: true, action: 'Location.getOnce' });
+            ArkBridge.location.getOnce({}).then(log).catch(showErr);
+        };
+        document.getElementById('btnLogin').onclick = function () {
+            ArkBridge.user.requestLogin({ reason: 'demo_token_expired' }).then(log).catch(showErr);
+        };
+        document.getElementById('btnGoLogin').onclick = function () {
+            ArkBridge.user.goLogin({ reason: 'demo_token_expired' }).then(log).catch(showErr);
+        };
+
+        document.getElementById('btnWatchStart').onclick = function () {
+            if (locationWatch) {
+                locationWatch.cancel();
+                locationWatch = null;
+            }
+            log({ watching: true, tip: '等待点位…' });
+            locationWatch = ArkBridge.location.watch({ minTimeMs: 1000 }, function (res) {
+                log({ type: 'watch', keepCallback: !!res.keepCallback, response: res });
+            });
+        };
+        document.getElementById('btnWatchStop').onclick = function () {
+            if (locationWatch) {
+                var id = locationWatch.callbackId;
+                locationWatch.cancel();
+                locationWatch = null;
+                ArkBridge.location.clearWatch(id).then(log).catch(showErr);
+            } else {
+                ArkBridge.location.clearWatch('').then(log).catch(showErr);
+            }
+        };
+
+        document.getElementById('btnEventHint').onclick = function () {
+            log({
+                channel: 'onEvent',
+                vs: 'watch 用 keepCallback；authExpired 等系统广播用 on()',
+                listening: ['authExpired']
+            });
+        };
+
+        var DEMO_KV_KEY = 'demo.flag';
+        document.getElementById('btnKvSet').onclick = function () {
+            ArkBridge.storage.set({
+                key: DEMO_KV_KEY,
+                value: 'hello-' + Date.now(),
+                type: 'string'
+            }).then(log).catch(showErr);
+        };
+        document.getElementById('btnKvGet').onclick = function () {
+            ArkBridge.storage.get({
+                key: DEMO_KV_KEY,
+                type: 'string',
+                defaultValue: null
+            }).then(log).catch(showErr);
+        };
+        document.getElementById('btnKvContains').onclick = function () {
+            ArkBridge.storage.contains({ key: DEMO_KV_KEY }).then(log).catch(showErr);
+        };
+        document.getElementById('btnKvRemove').onclick = function () {
+            ArkBridge.storage.remove({ key: DEMO_KV_KEY }).then(log).catch(showErr);
+        };
+        document.getElementById('btnKvSetSecure').onclick = function () {
+            ArkBridge.storage.set({
+                key: 'demo.secret',
+                value: 'sec-' + Date.now(),
+                type: 'string',
+                secure: true
+            }).then(log).catch(showErr);
+        };
+        document.getElementById('btnKvGetSecure').onclick = function () {
+            ArkBridge.storage.get({
+                key: 'demo.secret',
+                type: 'string',
+                secure: true
+            }).then(log).catch(showErr);
+        };
+        document.getElementById('btnKvClear').onclick = function () {
+            ArkBridge.storage.clear({ secure: false }).then(log).catch(showErr);
+        };
+        document.getElementById('btnKvClearSecure').onclick = function () {
+            ArkBridge.storage.clear({ secure: true }).then(log).catch(showErr);
+        };
+
+        document.getElementById('btnAlert').onclick = function () {
+            window.alert('这是 alert 示例');
+            log({ dialog: 'alert', shown: true });
+        };
+        document.getElementById('btnConfirm').onclick = function () {
+            var ok = window.confirm('确认继续？');
+            log({ dialog: 'confirm', result: ok });
+        };
+        document.getElementById('btnPrompt').onclick = function () {
+            var name = window.prompt('请输入昵称', '访客');
+            log({ dialog: 'prompt', value: name });
+        };
+
+        document.querySelectorAll('[data-file-pick]').forEach(function (input) {
+            input.addEventListener('change', function (event) {
+                var files = event.target.files;
+                if (!files || files.length === 0) {
+                    log('未选择文件');
+                    return;
+                }
+                var names = [];
+                for (var i = 0; i < files.length; i++) {
+                    names.push(files[i].name + ' (' + files[i].type + ', ' + files[i].size + ' bytes)');
+                }
+                log({ type: 'file', accept: event.target.accept || '*', files: names });
+            });
+        });
+
+        document.getElementById('btnBrowserGeo').onclick = function () {
+            if (!navigator.geolocation) {
+                log('当前环境不支持 geolocation');
+                return;
+            }
+            log({ pending: true, action: 'navigator.geolocation' });
+            navigator.geolocation.getCurrentPosition(
+                function (pos) {
+                    log({
+                        type: 'browserGeo',
+                        lat: pos.coords.latitude,
+                        lng: pos.coords.longitude,
+                        accuracy: pos.coords.accuracy
+                    });
+                },
+                function (err) {
+                    log('geolocation 失败：' + err.message + '（需授予定位权限）');
+                },
+                { enableHighAccuracy: true, timeout: 15000 }
+            );
+        };
+    })();
 </script>
 </body>
 </html>

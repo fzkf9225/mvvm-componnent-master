@@ -5,4 +5,8 @@
     <!-- 演示页：表单控件绿色主题配置 -->
     <color name="demo_green_track">#6608A04B</color>
     <color name="demo_green_empty_star">#4D08A04B</color>
+
+    <!-- 演示页：骨架屏（有 values-night 覆盖） -->
+    <color name="demo_skeleton_base">#FFE4E8ED</color>
+    <color name="demo_skeleton_highlight">#FFF5F7FA</color>
 </resources>

@@ -204,7 +204,7 @@ toolbar.setNavigationOnClickListener { ... }
 | 默认背景色 | `R.color.white` | `R.color.cardSurface` |
 | 状态栏图标 | 跟 `isLightMode` 走 | `ThemeUtils.setupStatusBarAuto(activity, color)` 按亮度 |
 
-品牌色 Toolbar 只要 `setBgColor(R.color.themeColor)`，状态栏图标会自动变成浅色；不必再手动 `setLightMode`。
+品牌色 Toolbar 只要 `setBgColor(R.color.themeColor)`，状态栏图标会自动变成浅色；强制覆盖请用 `setStatusBarIconsLight`。
 
 ### 4.4 `TitleBar`：从 ConstraintLayout 变成 MaterialToolbar
 
@@ -479,7 +479,7 @@ android:theme="@style/ThemeOverlay.Material3.Dark.ActionBar"
 <item name="android:windowLightStatusBar">@bool/window_light_status_bar</item>
 ```
 
-`values/bools.xml` 亮色为 `true`，`values-night/bools.xml` 为 `false`。页面级改状态栏继续用 `ToolbarConfig.applyStatusBar()`（按背景亮度自动选图标；`setLightMode` 已废弃无效）。需要强制浅/深图标时用 `setStatusBarIconsLight(Boolean)`。不要自己 `window.setStatusBarColor(Color.WHITE)`。
+`values/bools.xml` 亮色为 `true`，`values-night/bools.xml` 为 `false`。页面级改状态栏继续用 `ToolbarConfig.applyStatusBar()`（按背景亮度自动选图标）。需要强制浅/深图标时用 `setStatusBarIconsLight(Boolean)`。不要自己 `window.setStatusBarColor(Color.WHITE)`。
 
 ### 6.2 TabLayout / BottomNavigationView
 

@@ -96,12 +96,6 @@ public class ErrorServiceImpl implements ErrorService {
     }
 
     @Override
-    @Deprecated
-    public Class<?> getMainActivity() {
-        return MainActivity.class;
-    }
-
-    @Override
     public void toMain(Context context, Bundle bundle) {
         Intent intent = new Intent(context, MainActivity.class);
         if (bundle != null) {

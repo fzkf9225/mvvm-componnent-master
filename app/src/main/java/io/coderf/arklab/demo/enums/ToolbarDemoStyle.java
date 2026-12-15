@@ -20,12 +20,11 @@ public enum ToolbarDemoStyle {
             "对齐 BaseActivity.createdToolbarConfig：setBgColor(cardSurface)、setTextColor(cardOnSurface)、"
                     + "setBackIconRes(icon_fh)、setShowBackButton(true)、setTitleGravityCenter、"
                     + "setTitleTextSizeSp(17)、setTitleMaxLines(1)。"
-                    + "setLightMode 已废弃，调用后不改变状态栏图标；图标深浅由 applyStatusBar 按背景亮度计算。"
+                    + "状态栏图标深浅由 applyStatusBar 按背景亮度计算；强制覆盖请用 setStatusBarIconsLight。"
     ) {
         @Override
         public void apply(@NonNull ToolbarPreviewActivity host, @NonNull ToolbarConfig config) {
-            config.setLightMode(false)
-                    .setTextColor(C.cardOnSurface)
+            config.setTextColor(C.cardOnSurface)
                     .setBackIconRes(D.icon_fh)
                     .setBgColor(C.cardSurface)
                     .setShowBackButton(true)

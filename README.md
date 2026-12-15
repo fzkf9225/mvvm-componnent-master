@@ -174,8 +174,8 @@ implementation project(':userapi')   // 需要用户契约时
 3. 如果本地存储数据的话可以使用`MMKVHelper`代替`SharedPreferences`，数据库的话，可以继承`BaseRoomDao`。**Rx 栈**用 `RoomRepositoryImpl`；**协程栈**用 `io.coderf.arklab.core.db.RoomDataRepository`（对齐网络层 `BaseNetworkRepository`，Room 原生 `*Suspend`，返回 `Flow<RequestResult>`，两套并行不桥接）。附件模版见 `AttachmentDao` / `AttachmentDatabase` / `AttachmentRepositoryImpl`：业务持有 `mobileId`，服务端用 `fileId`，不再用 `mainId`/`fieldName` 反查。DAO 加 `@RoomObservedEntity` 后 KSP 生成 `XxxDaoRawQueryBridge`。Maven：`core-base:2.4.0` + `core-db:2.0.5` + `room-processor:1.2.0`（附件模型演进见 [UPGRADE.md §0.4.2](UPGRADE.md#042-附件模型简化base-171--db-162) / [§0.4.3](UPGRADE.md#043-附件小图优先缩略图base-172--ui-377)；Room 用法见 [core-db/README.md](core-db/README.md)）
 4. 所有的`Retrofit`的网络请求代理接口都需要集成`BaseApiService`
 5. 网络请求分页`PagingSource`继承`PagingSource`，协程`flow`方式继承`FlowPagingSource`（均在 `core-network`）；数据库存储分页继承`RxRoomPagingSource`（`core-db`，查询参数用 `RoomPagingQuery`）
-6. `RetryService`：封装了网络请求拦截重试机制，可以在`Repository`中设置或者`ApiRetrofit`中配置，`ApiRetrofit`配置为默认的，`Repository`中为当前类覆盖默认的配置
-7. `FlowRetryService`：协程方式的网络请求重试，可以在`Repository`中设置或者`ApiRetrofit`中配置，`ApiRetrofit`配置为默认的，`Repository`中为当前类覆盖默认的配置
+6. `RetryService`：Rx 栈网络请求拦截重试，可在`Repository`或`ApiRetrofit`中配置
+7. `TokenRefresher`：协程栈鉴权刷新（`shouldRefresh` / `refresh`），在需要鉴权的`ApiRetrofit.Builder`上`setTokenRefresher`
 8. `RoomRepositoryImpl`：数据库的一些常用方法
 9. `PagingRepositoryImpl`：`paging3`分页的`Repository`层封装
 10. 协程分页：`NetworkPagingRepository` + `NetworkFlowPagingViewModel`（`core` 包）

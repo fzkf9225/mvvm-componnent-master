@@ -9,9 +9,9 @@ import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
 import io.coderf.arklab.core.utils.DateUtil
 import io.coderf.arklab.demo.api.GpsDemoSettingHelper
 import io.coderf.arklab.demo.bean.UseCase
-import io.coderf.arklab.demo.databinding.ActivityGoogleGpsBinding
+import io.coderf.arklab.demo.databinding.ActivityGnssBinding
 import io.coderf.arklab.demo.impl.GpsCallbackImpl
-import io.coderf.arklab.demo.viewmodel.GoogleGpsViewModel
+import io.coderf.arklab.demo.viewmodel.GNSSViewModel
 import io.coderf.arklab.gnss.api.GpsStarter
 import kotlinx.coroutines.Job
 
@@ -24,7 +24,7 @@ import kotlinx.coroutines.Job
  * @created 2026/12/1 10:50
  */
 @AndroidEntryPoint
-class GoogleGPSActivity : BaseVbActivity<GoogleGpsViewModel, ActivityGoogleGpsBinding>() {
+class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
 
     private var useCase: UseCase? = null
     private lateinit var gpsStarter: GpsStarter

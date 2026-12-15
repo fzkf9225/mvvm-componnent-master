@@ -156,10 +156,10 @@ Demo 参考：`SampleCoreNetworkRepository`、`LoginViewModel`、`DemoFlowPaging
 | `userapi` | 用户模块对外契约（`UserService` / `UserInfo` / Router） | `implementation project(':userapi')` |
 | `user` | 用户业务 UI / 逻辑 | 依赖 `common` + `base` + `userapi`，**禁止**直接依赖 mqtt / media |
 | `mqttcomponent` | MQTT 实现（`MqttClient` 等） | 仅 app 依赖；Gateway 适配写在 app |
-| `core-media` | 拍照/选图/压缩（`MediaHelper` 等） | 仅 app 依赖；Gateway 适配写在 app |
+| `core-media` | 拍照/选图/压缩（`MediaHelper` 等）；`MediaWebViewActivity` 选图增强壳 | 仅 app 依赖；Gateway 适配写在 app |
 | `core-speak` | 仿微信输入法语音：`SpeakHelper.attach(View)` / `SpeakButton` 便捷壳 / `VoiceFileStore` / Room | 按需；本期无 Gateway/ASR；详见 [core-speak/README.md](./core-speak/README.md) |
 | `core-form` | 表单等通用 UI 组件 | 按需；`FormHost.validateAll` / `formStyle` 见 core-form README |
-| `core-gnss` | 定位能力 | 按需；见下方边界 |
+| `core-gnss` | 定位能力；`GnssWebViewActivity`（Location Bridge → GpsStarter） | 按需；见下方边界 |
 
 #### core-speak 能力边界
 
@@ -176,6 +176,7 @@ Demo 参考：`SampleCoreNetworkRepository`、`LoginViewModel`、`DemoFlowPaging
 | 能力 | 建议 |
 |------|------|
 | FusedLocation + 权限 + GPS 开关检测 | **默认核心**，多数宿主只需这些 |
+| `GnssWebViewActivity` / `WebViewGnssLocationEngine` | 可选；H5 仍用既有 Location Bridge，无单独 GNSS 插件 |
 | Session 轨迹缓冲 / GPX·CSV | 可选；`GpsSettingConfig.maxLocationHistorySize` 默认 **1000**（`0`=不限制） |
 | 实时位置上报 | **不在本库**；宿主自行接 `core-ws` / MQTT / HTTP（原 Netty `socket` 包已删除） |
 | 进程级 `getInstance()` 单例 | 注意跨会话串扰；停止定位时调用 Session `clear` |
@@ -185,6 +186,7 @@ Demo 参考：`SampleCoreNetworkRepository`、`LoginViewModel`、`DemoFlowPaging
 | 能力 | 建议 |
 |------|------|
 | `MediaHelper` 选图/拍照/压缩 + app 侧 `MediaGateway` | **保留**（组件化主路径）；`previewImages` 适配 `PreviewPhotoDialog` |
+| `MediaWebViewActivity` / `MediaWebChromeClient` | 可选 WebView 选图增强壳（自 core-form `UiWebView*` 迁入） |
 | 压缩 4.0：Media3 Transformer + ImageDecoder/WebP | 已落地；业务经 `MediaGateway`，勿直接依赖 `core-media` |
 | `MediaBuilder` 默认 `PICK` | 与 Hilt / Form 一致；MIME 过滤用 `DEFAULT`；半屏相册用 `SHEET` + `setAlbumSheetConfig` |
 | 平行 `UIController` / `DebugUtil` / `LogUtil` | 计划删除，收敛到 core |

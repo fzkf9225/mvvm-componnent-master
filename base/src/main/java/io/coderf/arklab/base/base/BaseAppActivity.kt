@@ -32,7 +32,6 @@ abstract class BaseAppActivity<VM : BaseViewModel?, VDB : ViewDataBinding?> :
             .setBackIconRes(R.drawable.base_icon_fh)
             .setHeight(DensityUtil.dp2px(this, 31f))
             .setStatusBarColor(CommonR.color.cardSurface)
-            .setLightMode(false)
             .applyStatusBar()
     }
 }

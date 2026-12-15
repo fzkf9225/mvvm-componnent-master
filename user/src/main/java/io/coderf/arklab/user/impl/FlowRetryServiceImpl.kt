@@ -14,26 +14,22 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * 协程 Token 刷新：仅实现新版 [TokenRefresher]。
- *
- * 旧 [io.coderf.arklab.common.inter.FlowRetryService] 的兼容方法由 [TokenRefresher]
- * 默认实现委托（shouldRetry → shouldRefresh、refreshToken → refresh），框架在
- * `ApiRetrofit.Builder.setTokenRefresher` 时自动适配旧 Flow 栈，业务侧无需双接口实现。
+ * Token 刷新实现：[TokenRefresher]。
  *
  * Single-Flight：[CompletableDeferred] 多路 await，等价 RxJava `share()`，
  * 避免并发 401 时重复消费 refresh_token。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
- * @updated 2026/10/13
+ * @updated 2026/12/15
  */
 @Singleton
 class FlowRetryServiceImpl @Inject constructor(
     private val userApiService: UserApiService
 ) : TokenRefresher {
     /** 最大重试次数 */
-    private var maxRetries = ConstantsHelper.RETRY_WHEN_MAX_COUNT
+    private val maxRetries = ConstantsHelper.RETRY_WHEN_MAX_COUNT
     /** 当前重试次数 */
     private val retryCount = AtomicInteger(0)
     /** 刷新Token锁 */
@@ -136,12 +132,4 @@ class FlowRetryServiceImpl @Inject constructor(
     private fun resetRetryState() {
         retryCount.set(0)
     }
-
-    /** 兼容旧 Flow 栈外部次数判定：与内部 [shouldRefresh] 计数共用同一上限 */
-    override fun setMaxRetryCount(maxRetryCount: Int) {
-        this.maxRetries = maxRetryCount
-    }
-
-    /** 兼容旧 Flow 栈外部次数判定：返回与内部 [shouldRefresh] 计数一致的重试上限 */
-    override fun getMaxRetryCount(): Int = maxRetries
 }
