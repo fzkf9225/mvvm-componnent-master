@@ -45,6 +45,8 @@
     <public name="media_compress_success" type="string"/>
     <public name="media_video_load_error" type="string"/>
     <public name="media_video_compress_error" type="string"/>
+    <public name="media_video_compress_format_unsupported" type="string"/>
+    <public name="media_video_compress_timeout" type="string"/>
     <public name="media_max_media_selected" type="string"/>
     <public name="media_max_image_selected" type="string"/>
     <public name="media_max_video_selected" type="string"/>

@@ -302,15 +302,46 @@ class CompressScheduler(
             onComplete = { item ->
                 if (mediaHelper.isReleased()) return@compress
                 if (item.errorMessage != null && !item.skipped) {
-                    failToast(
-                        item.errorMessage.takeIf { !TextUtils.isEmpty(it) }
-                            ?: mediaHelper.mediaBuilder.getContext().getString(R.string.media_video_compress_error),
+                    // 技术细节仅打日志，Toast 用可读文案（不回退原片）
+                    LogUtil.logger(
+                        MediaHelper.TAG,
+                        "视频压缩失败 index=$index uri=$uri detail=${item.errorMessage}",
                     )
+                    failToast(resolveVideoCompressUserMessage(item.errorMessage))
                     return@compress
                 }
                 sendMessage(obtainMessage(index + 1, item.outputUri))
             },
         )
+    }
+
+    /**
+     * 将 Transformer / Muxer 等技术错误映射为用户可读提示。
+     * 原始 [errorMessage] 只用于日志，不直接展示。
+     */
+    private fun resolveVideoCompressUserMessage(errorMessage: String?): String {
+        val ctx = mediaHelper.mediaBuilder.getContext()
+        val raw = errorMessage?.trim().orEmpty()
+        if (raw.isEmpty()) {
+            return ctx.getString(R.string.media_video_compress_error)
+        }
+        val lower = raw.lowercase()
+        // 超时
+        if (lower.contains("timeout")) {
+            return ctx.getString(R.string.media_video_compress_timeout)
+        }
+        // 封装/编码/音轨不兼容（Muxer error、codec、unsupported audio 等）
+        if (lower.contains("muxer")
+            || lower.contains("codec")
+            || lower.contains("encoder")
+            || lower.contains("decoder")
+            || lower.contains("unsupported")
+            || lower.contains("audio")
+            || lower.contains("format")
+        ) {
+            return ctx.getString(R.string.media_video_compress_format_unsupported)
+        }
+        return ctx.getString(R.string.media_video_compress_error)
     }
 
     /** 全部成功：Toast + 关 Loading + 通过 [MediaHelper.postCompressResult] 回传 */

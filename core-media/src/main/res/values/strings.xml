@@ -32,7 +32,9 @@
     <string name="media_processing_video">Processing video…</string>
     <string name="media_compress_success">Compression successful!</string>
     <string name="media_video_load_error">Video loading error</string>
-    <string name="media_video_compress_error">Video compression error</string>
+    <string name="media_video_compress_error">Video compression failed. Please try another video.</string>
+    <string name="media_video_compress_format_unsupported">This video format cannot be compressed (common with dashcam or non-standard audio). Please try another video.</string>
+    <string name="media_video_compress_timeout">Video compression timed out. Please use a shorter video or try again later.</string>
 
     <!-- Selection limits -->
     <string name="media_max_media_selected">You can select up to %1$d attachments</string>

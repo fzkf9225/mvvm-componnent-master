@@ -80,13 +80,13 @@ dependencies {
     implementation libs.constraintlayout
 
     implementation libs.google.hilt.android
-    annotationProcessor libs.google.hilt.android.compiler
+    // 仅用 KSP，避免与 annotationProcessor 对 @AndroidEntryPoint 重复生成
     ksp libs.google.hilt.android.compiler
 
     implementation libs.androidx.exifinterface
     api project(':core-log')
-    implementation project(':core-utils')
-    implementation project(':core-base')
+    // MediaWebViewActivity 继承 WebViewActivity，对外暴露 base 类型 → api 透传
+    api project(':core-base')
 }
 
 
@@ -100,7 +100,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.media'
                 artifactId = 'media'
-                version = '4.2.1'
+                version = '4.2.2'
             }
         }
         repositories {

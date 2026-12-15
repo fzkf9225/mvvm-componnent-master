@@ -42,6 +42,10 @@
             android:exported="false"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Material3.DayNight.NoActionBar" />
+        <!-- 媒体增强 WebView（相册选图 / 拍摄） -->
+        <activity
+            android:name=".webview.MediaWebViewActivity"
+            android:exported="false" />
     </application>
 
 </manifest>

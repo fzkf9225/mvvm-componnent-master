@@ -4,8 +4,8 @@
 
 | 项 | 值                                    |
 |----|--------------------------------------|
-| 当前版本 | **4.2.1**                            |
-| Maven | `io.coderf.arklab.media:media:4.2.1` |
+| 当前版本 | **4.2.2**                            |
+| Maven | `io.coderf.arklab.media:media:4.2.2` |
 | namespace | `io.coderf.arklab.media`             |
 | Gradle 模块 | `:core-media`（原 `:commonmedia`）      |
 
@@ -27,7 +27,8 @@
 | 场景 | 用法 |
 |------|------|
 | 业务 module（如 `:user`） | 只注入 `:base` 的 `MediaGateway`；由 app 的 `MediaHelperGateway` 适配 |
-| 框架 UI（`core-form` Form* / WebView 选文件） | 可直连 `MediaHelper` / `MediaBuilder`（Form 已自动设 Result key 前缀；可用 `app:chooseType`） |
+| 框架 UI（`core-form` Form*） | 可直连 `MediaHelper` / `MediaBuilder`（Form 已自动设 Result key 前缀；可用 `app:chooseType`） |
+| WebView 选图增强 | `MediaWebViewActivity` + `MediaWebChromeClient`；`WebViewHelper.show(…, MediaWebViewActivity.class)` |
 | Demo / 组装层 | 可直连 `MediaHelper` 验证全能力 |
 | 自定义相机预览控件 | 用 `core-base` 的 `CameraHelper` / `CameraView`，**不是** `MediaHelper.camera()`（后者调系统相机） |
 | 大图预览 | `core-base` 的 `PreviewPhotoDialog`；Gateway.`previewImages` 已适配到该 Dialog |
@@ -157,6 +158,12 @@ mediaGateway.previewImages(uris, startIndex = 0)
 ---
 
 ## 版本变更
+
+### 4.2.2 — 2026-12-15
+
+- 新增`JsBridge`增强版封装
+- 去除一些历史兼容过度的过时代码
+- 优化极端视频格式压缩错误的情况的提示问题（暂未处理这些极端格式的问题）
 
 ### 4.2.1 — 2026-12-10
 

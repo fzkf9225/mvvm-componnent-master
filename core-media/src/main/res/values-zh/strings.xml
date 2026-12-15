@@ -32,7 +32,9 @@
     <string name="media_processing_video">正在处理视频…</string>
     <string name="media_compress_success">压缩成功！</string>
     <string name="media_video_load_error">视频加载出现错误</string>
-    <string name="media_video_compress_error">视频压缩异常</string>
+    <string name="media_video_compress_error">视频压缩失败，请换一段视频后重试</string>
+    <string name="media_video_compress_format_unsupported">该视频格式暂不支持压缩（常见于行车记录仪等非标准音轨），请换一段视频</string>
+    <string name="media_video_compress_timeout">视频压缩超时，请选择较短视频或稍后重试</string>
 
     <!-- Selection limits -->
     <string name="media_max_media_selected">最多只可选%1$d个附件</string>
