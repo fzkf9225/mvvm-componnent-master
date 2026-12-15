@@ -2,10 +2,11 @@
 
 可选定位能力库：GNSS / NMEA 及 GPX/CSV 等轨迹记录辅助。实时位置上报请由宿主接入 `core-ws` / HTTP 等通道，本库不再内置 Socket 上传。
 
-当前版本：**4.1.3**  
-Maven：`io.coderf.arklab.gnss:core-gnss:4.1.3`  
+当前版本：**4.1.4**  
+Maven：`io.coderf.arklab.gnss:core-gnss:4.1.4`  
 namespace：`io.coderf.arklab.gnss`
 
+**4.1.4**：拓展`JsBridge`的拓展 
 **4.1.3**：小修（权限 / 清单等）。  
 **4.1.0**：宿主推荐入口收敛为 `GpsStarter`；抽取可测 `LocationPipeline`；叶节点 Kotlin 化；显式 `api` 传递 `lifecycle` / `coroutines`。  
 **4.0.2**：fallback 前台通知与业务渠道复用；坐标系转换等增强。  
@@ -20,6 +21,7 @@ namespace：`io.coderf.arklab.gnss`
 
 - GPS / 定位服务与监听回调
 - 网络定位 / 日志记录相关封装（按需使用）
+- 可选 WebView 增强：`GnssWebViewActivity`（Location Bridge → `GpsStarter`；H5 仍用 `Location.getOnce`/`watch`）
 
 ---
 
