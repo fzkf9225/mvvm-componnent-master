@@ -18,20 +18,16 @@
  *   <li>{@link io.coderf.arklab.common.utils.download.util} — 安装 APK、通知栏等工具</li>
  * </ul>
  * <p>
- * <b>推荐用法（协程 + 可选 RequestUi）</b>
+ * <b>推荐用法（协程：UI 在 launchRequest，下载只做数据面）</b>
  * <pre>{@code
- * launchRequest(RequestOptions(showLoading = false, deliverErrorToUi = false), onSuccess = { file -> ... }) {
- *     flow {
- *         emit(RequestResult.Success(
- *             DownloadClient.getInstance().downloadAwait(
- *                 DownloadConfig.Builder(activity, url).build(),
- *                 DownloadOptions.defaults(),
- *                 networkRequestUiHost // 失败自动 Toast；取消不报错
- *             )
- *         ))
- *     }
+ * launchRequest(RequestOptions.noLoading()) {
+ *     val file = DownloadClient.getInstance()
+ *         .downloadResult(DownloadConfig.Builder(activity, url).build())
+ *         .awaitSuccess();
  * }
- * // 需要进度条 / 自定义失败时再 collect DownloadEvent
+ * // 需要全屏可取消 Loading：
+ * // launchRequest(RequestOptions.cancellable().copy(loadingMessage = "正在下载…")) { ... }
+ * // 需要进度条时再 collect DownloadEvent，或自行 refreshLoading
  * }</pre>
  * <p>
  * <b>存量用法（Rx）</b>
@@ -45,6 +41,6 @@
  * @version 1.2.0
  * @since 1.0
  * @created 2024/11/7
- * @updated 2026/11/12
+ * @updated 2026/12/16
  */
 package io.coderf.arklab.common.utils.download;

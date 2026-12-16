@@ -7,15 +7,12 @@ import io.coderf.arklab.common.utils.download.core.DownloadEngine
 import io.coderf.arklab.common.utils.download.core.DownloadState
 import io.coderf.arklab.common.utils.download.core.DownloadTask
 import io.coderf.arklab.common.utils.download.listener.DownloadListener
+import io.coderf.arklab.core.bean.RequestResult
 import io.coderf.arklab.core.request.AppError
-import io.coderf.arklab.core.request.LoadingTicket
-import io.coderf.arklab.core.request.NoOpRequestUi
-import io.coderf.arklab.core.request.RequestUi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -25,11 +22,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -37,23 +32,28 @@ import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
  * 协程文件下载客户端（单例，真内核）。
- * <p>
+ *
  * 调度 / 权限 / 写盘均不经过 RxJava；与存量 [DownloadManager] 平行共存。
- * 可选接入 [RequestUi]（按次传入，勿绑单例），对齐网络栈错误 / Loading 交付。
+ * **只做下载数据面**，不管理 Loading / 错误 Toast：ViewModel 场景请用
+ * [io.coderf.arklab.common.base.BaseViewModel.launchRequest] + [downloadResult] /
+ * [downloadBatchResult] 的 [io.coderf.arklab.core.request.RequestSession.awaitSuccess]
+ * （对齐 network / db 协程栈）。无 ViewModel 的旁路（如 [UpdateManager]）自行 catch。
  *
  * ```
- * launchRequest(RequestOptions(showLoading = false, deliverErrorToUi = false), onSuccess = { file -> ... }) {
- *   flow {
- *     emit(RequestResult.Success(
- *       DownloadClient.getInstance().downloadAwait(config, requestUi = networkRequestUiHost)
- *     ))
- *   }
+ * // 默认：无全屏转圈（通知栏进度），失败仍进 Host
+ * launchRequest(RequestOptions.noLoading()) {
+ *     val file = DownloadClient.getInstance().downloadResult(config).awaitSuccess()
+ * }
+ * // 需要可取消遮罩：
+ * launchRequest(RequestOptions.cancellable().copy(loadingMessage = "正在下载…")) {
+ *     val file = DownloadClient.getInstance().downloadResult(config).awaitSuccess()
  * }
  * ```
  *
  * @author fz
- * @version 1.0
+ * @version 2.0
  * @since 1.2.0
+ * @updated 2026/12/16
  */
 class DownloadClient private constructor() {
 
@@ -137,71 +137,38 @@ class DownloadClient private constructor() {
         }
     }
 
-    // ========== 推荐 API ==========
+    // ========== 推荐 API（数据面；UI 由 launchRequest 管） ==========
 
     /**
      * 单文件下载：进度与结果以 [DownloadEvent] 流式输出。
-     *
-     * @param requestUi 可选；传入 ViewModel 的 [io.coderf.arklab.common.base.BaseViewModel.getNetworkRequestUiHost]
-     *                  后，失败可自动 [RequestUi.showError]，Loading 按 [DownloadOptions] 控制
+     * 不含 Loading / Host 错误交付；需要进 [launchRequest] 时优先 [downloadResult]。
      */
-    @JvmOverloads
-    fun download(
-        config: DownloadConfig,
-        options: DownloadOptions = DownloadOptions.defaults(),
-        requestUi: RequestUi? = null
-    ): Flow<DownloadEvent> {
-        // config / context / url 业务必填：Java 传 null 时明确失败，不做静默空下载。
+    fun download(config: DownloadConfig): Flow<DownloadEvent> {
         requireNotNull(config.context) { "DownloadConfig.context must not be null" }
-        val ui = requestUi ?: NoOpRequestUi
-        @Suppress("SENSELESS_COMPARISON")
-        val opts = options
-        return flow {
-            var ticket = LoadingTicket.NONE
-            var opened = false
-            try {
-                if (opts.showLoading) {
-                    ticket = ui.openLoading(
-                        opts.loadingMessage,
-                        opts.enableDynamicEllipsis,
-                        opts.loadingCancelPolicy
-                    )
-                    opened = true
-                }
-                downloadInternal(config).collect { event ->
-                    when (event) {
-                        is DownloadEvent.Progress -> {
-                            if (opened && opts.refreshLoadingOnProgress) {
-                                ui.refreshLoading(ticket, "${opts.loadingMessage} ${event.percent}%")
-                            }
-                        }
-                        is DownloadEvent.Failed -> deliverErrorToUi(ui, opts, event.error)
-                        else -> Unit
-                    }
-                    emit(event)
-                }
-            } finally {
-                if (opened) {
-                    withContext(NonCancellable) {
-                        ui.closeLoading(ticket)
-                    }
-                }
-            }
+        return downloadInternal(config)
+    }
+
+    /**
+     * 单文件下载为 [RequestResult]，供 [io.coderf.arklab.core.request.RequestSession.awaitSuccess] /
+     * `collectSuccess` 使用（失败进 Host 由 Session 按 [io.coderf.arklab.core.bean.RequestOptions] 处理）。
+     * 主动取消抛 [CancellationException]，不发 [RequestResult.Error]。
+     */
+    fun downloadResult(config: DownloadConfig): Flow<RequestResult<File>> = flow {
+        try {
+            emit(RequestResult.Success(downloadAwait(config)))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emit(RequestResult.Error(AppError.from(e)))
         }
     }
 
     /**
      * 单文件下载，仅返回最终 [File]。
-     * 传入 [requestUi] 后失败自动进 RequestUi；业务侧通常只需处理成功返回值。
-     * 主动取消抛 [CancellationException]（不进错误 UI）。
+     * 失败抛异常；主动取消抛 [CancellationException]。无 ViewModel 旁路可直接调用并自行 catch。
      */
-    @JvmOverloads
-    suspend fun downloadAwait(
-        config: DownloadConfig,
-        options: DownloadOptions = DownloadOptions.defaults(),
-        requestUi: RequestUi? = null
-    ): File {
-        when (val event = download(config, options, requestUi).first {
+    suspend fun downloadAwait(config: DownloadConfig): File {
+        when (val event = download(config).first {
             it is DownloadEvent.Success || it is DownloadEvent.Failed || it is DownloadEvent.Canceled
         }) {
             is DownloadEvent.Success -> return event.file
@@ -213,63 +180,43 @@ class DownloadClient private constructor() {
 
     /**
      * 批量下载：全部成功返回文件列表；任一失败则抛出该异常。
-     * [requestUi] 作用在整批：Loading 一次，失败 Toast 一次；单文件内部静默以免重复弹窗。
      */
-    @JvmOverloads
-    suspend fun downloadBatchAwait(
-        config: BatchDownloadConfig,
-        options: DownloadOptions = DownloadOptions.defaults(),
-        requestUi: RequestUi? = null
-    ): List<File> {
-        val ui = requestUi ?: NoOpRequestUi
-        var ticket = LoadingTicket.NONE
-        var opened = false
-        if (options.showLoading) {
-            ticket = ui.openLoading(
-                options.loadingMessage,
-                options.enableDynamicEllipsis,
-                options.loadingCancelPolicy
-            )
-            opened = true
-        }
-        try {
-            return coroutineScope {
-                val urls = config.urlList.distinct().filter { !it.isNullOrBlank() }
-                val semaphore = Semaphore(config.maxConcurrency.coerceAtLeast(1))
-                urls.map { url ->
-                    async {
-                        semaphore.withPermit {
-                            // 单文件不再交付 UI，避免 N 次 Toast
-                            downloadAwait(
-                                DownloadConfig.Builder(config.context, url)
-                                    .setSaveBasePath(config.saveBasePath)
-                                    .setVerifyRepeatDownload(config.isVerifyRepeatDownload)
-                                    .setHeaders(config.headers)
-                                    .setShowToast(config.isShowToast)
-                                    .setTimeoutsSec(
-                                        config.connectTimeoutSec,
-                                        config.readTimeoutSec,
-                                        config.writeTimeoutSec
-                                    )
-                                    .build(),
-                                DownloadOptions.silent(),
-                                null
-                            )
-                        }
+    suspend fun downloadBatchAwait(config: BatchDownloadConfig): List<File> {
+        return coroutineScope {
+            val urls = config.urlList.distinct().filter { !it.isNullOrBlank() }
+            val semaphore = Semaphore(config.maxConcurrency.coerceAtLeast(1))
+            urls.map { url ->
+                async {
+                    semaphore.withPermit {
+                        downloadAwait(
+                            DownloadConfig.Builder(config.context, url)
+                                .setSaveBasePath(config.saveBasePath)
+                                .setVerifyRepeatDownload(config.isVerifyRepeatDownload)
+                                .setHeaders(config.headers)
+                                .setShowToast(config.isShowToast)
+                                .setTimeoutsSec(
+                                    config.connectTimeoutSec,
+                                    config.readTimeoutSec,
+                                    config.writeTimeoutSec
+                                )
+                                .build()
+                        )
                     }
-                }.awaitAll()
-            }
+                }
+            }.awaitAll()
+        }
+    }
+
+    /**
+     * 批量下载为 [RequestResult]，供 Session [awaitSuccess] 等使用。
+     */
+    fun downloadBatchResult(config: BatchDownloadConfig): Flow<RequestResult<List<File>>> = flow {
+        try {
+            emit(RequestResult.Success(downloadBatchAwait(config)))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            deliverErrorToUi(ui, options, e)
-            throw e
-        } finally {
-            if (opened) {
-                withContext(NonCancellable) {
-                    ui.closeLoading(ticket)
-                }
-            }
+            emit(RequestResult.Error(AppError.from(e)))
         }
     }
 
@@ -277,38 +224,21 @@ class DownloadClient private constructor() {
      * 批量下载事件流：每个文件完成后发 [DownloadEvent.Success]，全部结束关闭；
      * 任一失败发 [DownloadEvent.Failed] 并关闭。
      */
-    @JvmOverloads
-    fun downloadBatch(
-        config: BatchDownloadConfig,
-        options: DownloadOptions = DownloadOptions.defaults(),
-        requestUi: RequestUi? = null
-    ): Flow<DownloadEvent> {
-        val ui = requestUi ?: NoOpRequestUi
-        return callbackFlow {
-            val job = launch {
-                try {
-                    val files = downloadBatchAwait(config, options, requestUi)
-                    files.forEach { trySend(DownloadEvent.Success(it)) }
-                    close()
-                } catch (e: CancellationException) {
-                    trySend(DownloadEvent.Canceled)
-                    close()
-                } catch (e: Exception) {
-                    // downloadBatchAwait 已 deliverErrorToUi；此处只转发事件
-                    trySend(DownloadEvent.Failed(e))
-                    close(e)
-                }
-            }
-            awaitClose { job.cancel() }
-        }.onEach { event ->
-            // 若走 silent 单文件路径，batchAwait 已处理 Failed；此处仅 Progress 刷新（batch 无 Progress）
-            if (event is DownloadEvent.Progress &&
-                options.showLoading &&
-                options.refreshLoadingOnProgress
-            ) {
-                ui.refreshLoading("${options.loadingMessage} ${event.percent}%")
+    fun downloadBatch(config: BatchDownloadConfig): Flow<DownloadEvent> = callbackFlow {
+        val job = launch {
+            try {
+                val files = downloadBatchAwait(config)
+                files.forEach { trySend(DownloadEvent.Success(it)) }
+                close()
+            } catch (e: CancellationException) {
+                trySend(DownloadEvent.Canceled)
+                close()
+            } catch (e: Exception) {
+                trySend(DownloadEvent.Failed(e))
+                close(e)
             }
         }
+        awaitClose { job.cancel() }
     }
 
     // ========== 内部实现 ==========
@@ -533,22 +463,6 @@ class DownloadClient private constructor() {
                 original?.onCancel()
             }
         }
-    }
-
-    private fun deliverErrorToUi(ui: RequestUi, options: DownloadOptions, error: Throwable) {
-        if (!options.deliverErrorToUi) return
-        val appError = AppError.from(error)
-        if (appError is AppError.Cancelled) return
-        ui.showError(applyToastPolicy(appError, options))
-    }
-
-    private fun applyToastPolicy(error: AppError, options: DownloadOptions): AppError {
-        val messageForUi = when {
-            !options.showErrorToast -> ""
-            !options.errorToastMessage.isNullOrBlank() -> options.errorToastMessage
-            else -> error.message
-        }
-        return error.withMessage(messageForUi.orEmpty())
     }
 
     companion object {

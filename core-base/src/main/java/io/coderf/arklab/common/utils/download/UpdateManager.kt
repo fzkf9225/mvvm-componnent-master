@@ -1,13 +1,11 @@
 package io.coderf.arklab.common.utils.download
 
 import android.app.Activity
-import android.text.TextUtils
 import android.widget.Toast
 import io.coderf.arklab.common.base.BaseException
 import io.coderf.arklab.common.utils.download.core.DownloadConfig
 import io.coderf.arklab.common.utils.download.core.UpdateConfig
 import io.coderf.arklab.common.utils.download.listener.ApkUpdateListener
-import io.coderf.arklab.common.utils.download.listener.DownloadListener
 import io.coderf.arklab.common.utils.download.util.DownloadNotificationUtil
 import io.coderf.arklab.common.utils.download.util.DownloadUtil
 import io.coderf.arklab.common.widget.dialog.UpdateMessageDialog
@@ -21,289 +19,50 @@ import java.util.Random
 import kotlin.concurrent.Volatile
 
 /**
- * APK 版本更新管理器（单例）。
+ * APK 版本更新管理器（单例，无 ViewModel 旁路）。
  *
- * - **静默更新**：[update] — 直接下载并调起安装，不弹说明框
- * - **对话框更新**：[checkUpdateInfo] — 展示更新说明，用户确认后下载
+ * - **静默更新**：[update] — 直接下载并调起安装
+ * - **对话框更新**：[checkUpdateInfo] — 展示说明后由用户确认下载
  *
- * 实际下载委托 [DownloadClient]（协程真内核）；防重复查询合并 Client 与存量 [DownloadManager]。
+ * 下载委托 [DownloadClient.downloadAwait]；失败用 Toast / 通知栏自行交付，
+ * 不走 [io.coderf.arklab.common.base.BaseViewModel.launchRequest]。
  *
  * @author fz
- * @version 1.0
+ * @version 2.0
  * @since 1.0
- * @updated 2026/11/12
+ * @updated 2026/12/16
  */
 class UpdateManager private constructor() {
 
     private val supervisorJob = SupervisorJob()
     private val scope = CoroutineScope(supervisorJob + Dispatchers.Main.immediate)
 
-    /**
-     * 正在下载的 URL 列表（合并协程 Client + 存量 Rx Manager，供更新对话框防重复）。
-     */
-    fun getDownloadingUrls(): List<String> {
-        val urls = LinkedHashSet<String>()
-        urls.addAll(DownloadClient.getInstance().getDownloadingUrls())
-        urls.addAll(DownloadManager.getInstance().downloadingUrls)
-        return ArrayList(urls)
-    }
-
-    // ========== 推荐 API ==========
+    /** 当前协程栈正在下载的 URL 列表（供对话框防重复）。 */
+    fun getDownloadingUrls(): List<String> =
+        ArrayList(DownloadClient.getInstance().getDownloadingUrls())
 
     /**
-     * 静默下载并安装 APK（不弹更新说明框）。
+     * 静默下载并安装 APK。
      *
-     * @return 可 [Job.cancel] 的任务，用于页面销毁时取消下载
+     * @return 可 [Job.cancel] 的任务
      */
     fun update(config: DownloadConfig): Job {
-        requireNotNull(config) { "DownloadConfig must not be null" }
         requireNotNull(config.context) { "DownloadConfig.context must not be null" }
         return executeUpdate(resolveUpdateDownloadConfig(config))
     }
 
     /** 显示框架内置更新说明对话框。 */
     fun checkUpdateInfo(config: UpdateConfig) {
-        requireNotNull(config) { "UpdateConfig must not be null" }
         requireNotNull(config.context) { "UpdateConfig.context must not be null" }
-        showUpdateDialog(
-            context = config.context,
-            apkUrl = config.fileUrl,
-            saveFileName = config.saveFileName,
-            updateMsg = config.updateMessage,
-            currentVersionName = config.currentVersionName,
-            cancelEnable = config.isCancelEnable,
-            verifyRepeatDownload = config.isVerifyRepeatDownload,
-            headers = config.headers,
-            downloadListener = config.downloadListener,
-            showToast = config.isShowToast
-        )
+        require(!config.fileUrl.isNullOrBlank()) { "UpdateConfig.fileUrl must not be blank" }
+        UpdateMessageDialog(config.context)
+            .setOnUpdateListener(ApkUpdateListener(config))
+            .setCanCancel(config.isCancelEnable)
+            .setUpdateMsgString(config.updateMessage)
+            .setVersionName(config.currentVersionName)
+            .builder()
+            .show()
     }
-
-    // ========== 便捷方法（向后兼容） ==========
-
-    @JvmOverloads
-    fun update(
-        context: Activity,
-        apkUrl: String,
-        saveFileName: String? = null,
-        verifyRepeatDownload: Boolean = true,
-        headers: Map<String, String>? = null,
-        downloadListener: DownloadListener? = null
-    ): Job {
-        requireNotNull(context) { "update context(Activity) must not be null" }
-        require(!apkUrl.isNullOrBlank()) { "update apkUrl must not be null or blank" }
-        return executeUpdate(
-            DownloadConfig.Builder(context, apkUrl)
-                .setSaveFileName(
-                    if (TextUtils.isEmpty(saveFileName)) {
-                        UpdateConfig.DEFAULT_APK_FILE_NAME
-                    } else {
-                        saveFileName
-                    }
-                )
-                .setVerifyRepeatDownload(verifyRepeatDownload)
-                .setHeaders(headers)
-                .setDownloadListener(downloadListener)
-                .setShowToast(true)
-                .build()
-        )
-    }
-
-    fun update(context: Activity, apkUrl: String, headers: Map<String, String>?): Job =
-        update(context, apkUrl, null, true, headers, null)
-
-    fun update(context: Activity, apkUrl: String, downloadListener: DownloadListener?): Job =
-        update(context, apkUrl, null, true, null, downloadListener)
-
-    fun update(context: Activity, apkUrl: String, verifyRepeatDownload: Boolean): Job =
-        update(context, apkUrl, null, verifyRepeatDownload, null, null)
-
-    fun update(
-        context: Activity,
-        apkUrl: String,
-        verifyRepeatDownload: Boolean,
-        headers: Map<String, String>?
-    ): Job = update(context, apkUrl, null, verifyRepeatDownload, headers, null)
-
-    fun update(
-        context: Activity,
-        apkUrl: String,
-        verifyRepeatDownload: Boolean,
-        downloadListener: DownloadListener?
-    ): Job = update(context, apkUrl, null, verifyRepeatDownload, null, downloadListener)
-
-    fun checkUpdateInfo(
-        config: DownloadConfig,
-        updateMsg: String?,
-        currentVersionName: String?,
-        cancelEnable: Boolean
-    ) {
-        checkUpdateInfo(
-            context = config.context,
-            apkUrl = config.fileUrl,
-            saveFileName = config.saveFileName,
-            updateMsg = updateMsg,
-            currentVersionName = currentVersionName,
-            cancelEnable = cancelEnable,
-            verifyRepeatDownload = config.isVerifyRepeatDownload,
-            headers = config.headers,
-            downloadListener = config.downloadListener
-        )
-    }
-
-    fun checkUpdateInfo(
-        config: DownloadConfig,
-        updateMsg: String?,
-        currentVersionName: String?
-    ) {
-        checkUpdateInfo(config, updateMsg, currentVersionName, false)
-    }
-
-    fun checkUpdateInfo(
-        context: Activity,
-        apkUrl: String,
-        saveFileName: String?,
-        updateMsg: String?,
-        currentVersionName: String?,
-        verifyRepeatDownload: Boolean
-    ) {
-        checkUpdateInfo(
-            context, apkUrl, saveFileName, updateMsg, currentVersionName,
-            false, verifyRepeatDownload, null, null
-        )
-    }
-
-    fun checkUpdateInfo(
-        context: Activity,
-        apkUrl: String,
-        updateMsg: String?,
-        currentVersionName: String?,
-        verifyRepeatDownload: Boolean,
-        downloadListener: DownloadListener?
-    ) {
-        checkUpdateInfo(
-            context, apkUrl, null, updateMsg, currentVersionName,
-            false, verifyRepeatDownload, null, downloadListener
-        )
-    }
-
-    fun checkUpdateInfo(
-        context: Activity,
-        apkUrl: String,
-        updateMsg: String?,
-        currentVersionName: String?,
-        verifyRepeatDownload: Boolean,
-        headers: Map<String, String>?
-    ) {
-        checkUpdateInfo(
-            context, apkUrl, null, updateMsg, currentVersionName,
-            false, verifyRepeatDownload, headers, null
-        )
-    }
-
-    fun checkUpdateInfo(
-        context: Activity,
-        apkUrl: String,
-        saveFileName: String?,
-        updateMsg: String?,
-        currentVersionName: String?
-    ) {
-        checkUpdateInfo(
-            context, apkUrl, saveFileName, updateMsg, currentVersionName,
-            false, true, null, null
-        )
-    }
-
-    fun checkUpdateInfo(
-        context: Activity,
-        apkUrl: String,
-        updateMsg: String?,
-        currentVersionName: String?,
-        headers: Map<String, String>?
-    ) {
-        checkUpdateInfo(
-            context, apkUrl, null, updateMsg, currentVersionName,
-            false, true, headers, null
-        )
-    }
-
-    fun checkUpdateInfo(
-        context: Activity,
-        apkUrl: String,
-        updateMsg: String?,
-        currentVersionName: String?,
-        downloadListener: DownloadListener?
-    ) {
-        checkUpdateInfo(
-            context, apkUrl, null, updateMsg, currentVersionName,
-            false, true, null, downloadListener
-        )
-    }
-
-    fun checkUpdateInfo(
-        context: Activity,
-        apkUrl: String,
-        saveFileName: String?,
-        updateMsg: String?,
-        currentVersionName: String?,
-        cancelEnable: Boolean,
-        verifyRepeatDownload: Boolean
-    ) {
-        checkUpdateInfo(
-            context, apkUrl, saveFileName, updateMsg, currentVersionName,
-            cancelEnable, verifyRepeatDownload, null, null
-        )
-    }
-
-    fun checkUpdateInfo(
-        context: Activity,
-        apkUrl: String,
-        updateMsg: String?,
-        currentVersionName: String?,
-        cancelEnable: Boolean,
-        verifyRepeatDownload: Boolean,
-        headers: Map<String, String>?
-    ) {
-        checkUpdateInfo(
-            context, apkUrl, null, updateMsg, currentVersionName,
-            cancelEnable, verifyRepeatDownload, headers, null
-        )
-    }
-
-    fun checkUpdateInfo(
-        context: Activity,
-        apkUrl: String,
-        updateMsg: String?,
-        currentVersionName: String?,
-        cancelEnable: Boolean,
-        verifyRepeatDownload: Boolean,
-        downloadListener: DownloadListener?
-    ) {
-        checkUpdateInfo(
-            context, apkUrl, null, updateMsg, currentVersionName,
-            cancelEnable, verifyRepeatDownload, null, downloadListener
-        )
-    }
-
-    /** 显示更新对话框（完整参数版，兼容旧代码）。 */
-    fun checkUpdateInfo(
-        context: Activity,
-        apkUrl: String,
-        saveFileName: String?,
-        updateMsg: String?,
-        currentVersionName: String?,
-        cancelEnable: Boolean,
-        verifyRepeatDownload: Boolean,
-        headers: Map<String, String>?,
-        downloadListener: DownloadListener?
-    ) {
-        showUpdateDialog(
-            context, apkUrl, saveFileName, updateMsg, currentVersionName,
-            cancelEnable, verifyRepeatDownload, headers, downloadListener, true
-        )
-    }
-
-    // ========== 内部实现 ==========
 
     private fun executeUpdate(config: DownloadConfig): Job {
         val context = config.context
@@ -320,7 +79,7 @@ class UpdateManager private constructor() {
     }
 
     private fun resolveUpdateDownloadConfig(config: DownloadConfig): DownloadConfig {
-        if (!TextUtils.isEmpty(config.saveFileName)) {
+        if (!config.saveFileName.isNullOrBlank()) {
             return config
         }
         return DownloadConfig.Builder(config.context, config.fileUrl)
@@ -336,39 +95,6 @@ class UpdateManager private constructor() {
                 config.writeTimeoutSec
             )
             .build()
-    }
-
-    private fun showUpdateDialog(
-        context: Activity,
-        apkUrl: String,
-        saveFileName: String?,
-        updateMsg: String?,
-        currentVersionName: String?,
-        cancelEnable: Boolean,
-        verifyRepeatDownload: Boolean,
-        headers: Map<String, String>?,
-        downloadListener: DownloadListener?,
-        showToast: Boolean
-    ) {
-        requireNotNull(context) { "showUpdateDialog context must not be null" }
-        require(!apkUrl.isNullOrBlank()) { "showUpdateDialog apkUrl must not be null or blank" }
-        val resolvedName = if (TextUtils.isEmpty(saveFileName)) {
-            UpdateConfig.DEFAULT_APK_FILE_NAME
-        } else {
-            saveFileName
-        }
-        UpdateMessageDialog(context)
-            .setOnUpdateListener(
-                ApkUpdateListener(
-                    context, apkUrl, resolvedName,
-                    getDownloadingUrls(), verifyRepeatDownload, headers, downloadListener, showToast
-                )
-            )
-            .setCanCancel(cancelEnable)
-            .setUpdateMsgString(updateMsg)
-            .setVersionName(currentVersionName)
-            .builder()
-            .show()
     }
 
     private fun handleUpdateFailure(context: Activity, throwable: Throwable) {

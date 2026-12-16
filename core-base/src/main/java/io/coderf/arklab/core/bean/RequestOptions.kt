@@ -3,19 +3,56 @@ package io.coderf.arklab.core.bean
 import io.coderf.arklab.core.request.LoadingCancelPolicy
 
 /**
- * ViewModel 请求 UI 选项。
+ * RequestUi 驱动的 UI / 错误交付选项。
  *
  * 仅供 [io.coderf.arklab.common.base.BaseViewModel.launchRequest] /
  * `collectSuccess` / `collectRequest` / `awaitSuccess` / `awaitRequest` 使用。
+ * [io.coderf.arklab.common.utils.download.DownloadClient] **不**消费本类：下载数据面用
+ * [DownloadConfig][io.coderf.arklab.common.utils.download.core.DownloadConfig]，
+ * Loading / 错误交由外层 `launchRequest(本类)` + `downloadResult().awaitSuccess()`。
  *
  * 仓库数据面（鉴权重试 / 退避 / 超时）请在
  * [io.coderf.arklab.core.network.BaseNetworkRepository.request] 上直接传参，
  * **不要**再塞进本类。
  *
+ * 下载场景默认建议 [noLoading]（进度看通知栏）；需要全屏转圈时用
+ * [cancellable] / [cancellableExit]，再 [copy] 改 `loadingMessage`。
+ *
+ * ## 场景工厂（推荐简单场景直接用）
+ *
+ * | 场景 | 推荐 | Loading | 错误进 Host | Toast | 取消策略 |
+ * |------|------|---------|-------------|-------|----------|
+ * | 普通进页 / 按钮，不可取消 | [defaults] | 有 | 是 | 是 | None |
+ * | 可取消，取消后留在当前页 | [cancellable] | 有 | 是 | 是 | CancelRequest |
+ * | 可取消，取消后离开当前页 | [cancellableExit] | 有 | 是 | 是 | CancelRequestAndExit |
+ * | 不要转圈，失败仍提示 | [noLoading] | 无 | 是 | 是 | None |
+ * | 不要转圈，失败也不走 Host | [silent] | 无 | **否** | — | None |
+ * | 要 Loading，但不弹 Toast | [noToast] | 有 | 是 | **否** | None |
+ *
+ * **[noLoading] 与 [silent] 易混**：前者只关 Loading，错误仍 Toast / Host；后者连错误 UI 一并关闭
+ * （适合本地草稿、自管 onError、或明确挂静默通道的场景）。不要把「不要转圈」写成 [silent]。
+ *
+ * ## 组合（工厂是起点，不是互斥终点）
+ *
+ * 各工厂返回的是完整快照，不能「两个工厂相加」。需要交叉时用 [copy] 或 [builder]：
+ *
+ * ```
+ * // 可取消 + 不弹 Toast
+ * RequestOptions.cancellable().copy(showErrorToast = false)
+ * // 无 Loading，但自定义错误文案
+ * RequestOptions.noLoading().copy(errorToastMessage = "加载失败")
+ * // 更复杂：builder 从头拼
+ * RequestOptions.builder()
+ *     .showLoading(true)
+ *     .loadingCancelPolicy(LoadingCancelPolicy.CancelRequest)
+ *     .showErrorToast(false)
+ *     .build()
+ * ```
+ *
  * @author fz
- * @version 2.1
+ * @version 2.4
  * @since 1.0
- * @updated 2026/12/9
+ * @updated 2026/12/16
  */
 data class RequestOptions(
     /**
@@ -90,17 +127,36 @@ data class RequestOptions(
         @JvmStatic
         fun defaults() = RequestOptions()
 
-        /** 静默请求：不展示 loading，也不把错误交给 RequestUi（无 Toast / onErrorCode）。 */
+        /**
+         * 不展示 Loading；错误仍交给 Host（含 Toast）。
+         * 适用于附属请求、后台刷新、驾驶舱拉数等「不要转圈但失败要提示」的场景。
+         *
+         * 与 [silent] 不同：silent 会关闭 [deliverErrorToUi]，失败不进 Host。
+         */
+        @JvmStatic
+        fun noLoading() = RequestOptions(showLoading = false)
+
+        /**
+         * 静默请求：不展示 loading，也不把错误交给 RequestUi（无 Toast / onErrorCode）。
+         * 适用于本地草稿、自管 onError、或明确挂静默通道的场景。
+         *
+         * 「只要不要转圈、失败仍要提示」请用 [noLoading]，不要用本方法。
+         */
         @JvmStatic
         fun silent() = RequestOptions(showLoading = false, deliverErrorToUi = false)
 
-        /** 保留 loading / 错误回调，但不弹 Toast（对齐旧版 setShowToast(false)）。 */
+        /**
+         * 保留 loading / 错误回调，但不弹 Toast（对齐旧版 setShowToast(false)）。
+         * 取消策略仍为 [LoadingCancelPolicy.None]；若需可取消请
+         * `cancellable().copy(showErrorToast = false)`。
+         */
         @JvmStatic
         fun noToast() = RequestOptions(showErrorToast = false)
 
         /**
          * 可取消 Loading：取消请求后留在当前页。
          * 适用于按钮触发的查询 / 刷新。
+         * 若同时不需要 Toast：`cancellable().copy(showErrorToast = false)`。
          */
         @JvmStatic
         fun cancellable() = RequestOptions(
@@ -116,37 +172,9 @@ data class RequestOptions(
             loadingCancelPolicy = LoadingCancelPolicy.CancelRequestAndExit
         )
 
-        /** 自定义选项入口；简单场景优先用工厂方法。 */
+        /** 自定义选项入口；简单场景优先用工厂方法，交叉场景可用工厂 + [copy] 或本 builder。 */
         @JvmStatic
         fun builder() = Builder()
     }
 }
 
-/**
- * 重试策略（仅用于瞬时网络失败的通用退避；业务 BaseException 不会走本策略）。
- * 配置入口： [io.coderf.arklab.core.network.BaseNetworkRepository] 。
- */
-data class RetryPolicy(
-    /** 最大重试次数（不含首次请求）；0 表示不重试。 */
-    val maxRetries: Long = 2,
-    /** 首次重试前的等待时间（毫秒）。 */
-    val initialDelayMs: Long = 500,
-    /** 单次退避上限（毫秒），避免指数增长过大。 */
-    val maxDelayMs: Long = 5_000,
-    /** 指数退避倍率：下次 delay ≈ min(上次 delay × factor, maxDelayMs)。 */
-    val factor: Double = 2.0
-) {
-    companion object {
-        /** 读请求瞬时失败退避（默认）。 */
-        @JvmField
-        val Default = RetryPolicy()
-
-        /** 不重试：写操作（POST/PUT/PATCH/DELETE）或失败即停场景。 */
-        @JvmField
-        val None = RetryPolicy(maxRetries = 0)
-
-        /** 写请求别名，等同 [None]。 */
-        @JvmField
-        val Write = None
-    }
-}

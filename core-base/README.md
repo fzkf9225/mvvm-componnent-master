@@ -16,6 +16,7 @@ namespace：`io.coderf.arklab.common`
 - 新增`JsBridge`架构，`JsBridge 插件化` 说明见 **[WEBVIEW.md](./WEBVIEW.md)**
 - `MMKV`新增加密算法，和加密存储`API`，同时提供一键迁移能力
 - 移除一些过时过度的兼容写法，更新后项目上需要轻微适配
+- 优化下载框架，移除`DownloadOptions`配置参数类，移除旧版过度版本的兼容写法，框架更新后续兼容
 
 ## 2.5.0
 
@@ -217,7 +218,7 @@ implementation 'io.coderf.arklab.core:base:2.2.0'
 | 请求入口 | `launchRequest`：推荐 Flow 重载（强制 Host）；多步用 Session + `awaitSuccess` / `collectSuccess`（**2.4.0** 起 await 失败短路） |
 | 可见性 | `trackUiRequest` → `protected` |
 | Loading 取消 | 仅系统返回 / 手势返回；点外侧不取消 |
-| Options | `RequestOptions` UI 字段仅对 `launchRequest` / `collect*` / `await*` 生效 |
+| Options | `RequestOptions` UI 字段仅对 `launchRequest` / `collect*` / `await*` 生效；下载 Client 不消费 |
 
 ---
 
@@ -229,22 +230,18 @@ implementation 'io.coderf.arklab.core:base:2.2.0'
 
 | 能力 | 说明 |
 |------|------|
-| `DownloadClient` | 新推荐入口：`download` / `downloadAwait` / `downloadBatch*`，调度 / 权限 / 写盘不经 RxJava |
+| `DownloadClient` | 新推荐入口：数据面 `download` / `downloadResult` / `downloadAwait` / `downloadBatch*`，调度 / 权限 / 写盘不经 RxJava |
 | `DownloadEngine` + `DownloadWriter` + `DownloadCoroutineApi` | suspend 拉流 + 协程写盘、断点续传、通知栏进度 |
 | `DownloadHttpClients` / `DownloadFileNames` | OkHttp·Retrofit 构建与文件名解析，**Rx / 协程双栈共用** |
-| `DownloadOptions` + 可选 `RequestUi` | 按次注入（勿绑单例）；失败可自动 `showError`；默认无全屏 Loading（通知栏即可） |
+| Loading / 错误 UI | 与 network / db 相同：外层 `launchRequest(RequestOptions)`；Client **不管**遮罩 |
 | `UpdateManager`（Kotlin） | 静默 / 对话框更新委托 `DownloadClient`；`update()` 返回 `Job`（原 `Disposable`） |
 | `DownloadManager`（Rx） | **冻结保留**，存量 `.subscribe` 可继续用；新代码请走 Client |
 
 推荐写法（业务通常只处理成功）：
 
 ```kotlin
-launchUiRequest {
-    val file = DownloadClient.getInstance().downloadAwait(
-        config,
-        DownloadOptions.defaults(),
-        networkRequestUiHost // 失败自动 Toast；取消不报错
-    )
+launchRequest(RequestOptions.noLoading()) {
+    val file = DownloadClient.getInstance().downloadResult(config).awaitSuccess()
 }
 ```
 
