@@ -1032,16 +1032,20 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
     }
 
     /**
-     * 同页多个 Form 媒体控件 + 页面级 MediaHelper 并存时，为 Activity Result registry
-     * 生成稳定唯一前缀，避免 key 冲突。
+     * 为 Activity Result registry / Upload ViewModel 生成进程内唯一前缀。
+     * <p>
+     * 不能只依赖 {@link #getId()}：多个 Dialog / 独立 inflate 的布局常复用同一 {@code R.id}
+     *（如都叫 {@code form_image}），绑到同一 LifecycleOwner 时会 key 冲突，
+     * 选图结果被后注册的 Form 实例吞掉。故在 id 之外再拼 {@link System#identityHashCode(Object)}。
      */
     @NonNull
     protected String resolveMediaResultKeyPrefix(@NonNull String typeTag) {
+        int instance = System.identityHashCode(this);
         int id = getId();
         if (id != NO_ID) {
-            return typeTag + "_" + id;
+            return typeTag + "_" + id + "_" + instance;
         }
-        return typeTag + "_" + System.identityHashCode(this);
+        return typeTag + "_" + instance;
     }
 
 }

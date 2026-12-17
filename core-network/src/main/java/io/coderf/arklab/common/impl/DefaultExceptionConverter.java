@@ -64,7 +64,12 @@ public class DefaultExceptionConverter implements ExceptionConverter {
         } else if (e instanceof JsonParseException || e instanceof JSONException || e instanceof ParseException) {
             return BaseException.asParseError(e);
         } else if (e != null) {
-            return new BaseException(e.getMessage(), e, BaseException.ErrorType.OTHER.getCode());
+            // NPE 等 message 常为 null，避免 UI 只显示笼统的「检测到未知错误」
+            String msg = e.getMessage();
+            if (TextUtils.isEmpty(msg)) {
+                msg = e.getClass().getSimpleName();
+            }
+            return new BaseException(msg, e, BaseException.ErrorType.OTHER.getCode());
         } else {
             return new BaseException(BaseException.ErrorType.OTHER);
         }

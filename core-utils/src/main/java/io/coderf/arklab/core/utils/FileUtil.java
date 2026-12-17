@@ -43,7 +43,7 @@ import io.coderf.arklab.core.utils.encode.MD5Util;
 
 /**
  * 文件工具类，提供文件读写、复制、删除、大小格式化等能力。
- * <p>上传相关请使用 core-base 的 {@code FileUploadUtil}。
+ * <p>上传相关请使用 {@code FileApiService.multipartUploader()}（绑定 ApiRetrofit）。
  *
  * @author fz
  * @version 1.0

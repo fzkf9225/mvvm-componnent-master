@@ -51,7 +51,7 @@ class FlowRetryServiceImpl @Inject constructor(
                 }
             }
             else -> {
-                LogUtil.logger(ApiRetrofit.TAG, "不满足鉴权重试条件！")
+                // 非鉴权失败：不刷 token。不再打「不满足鉴权重试条件」——易被误认为解析失败或要跳登录。
                 false
             }
         }

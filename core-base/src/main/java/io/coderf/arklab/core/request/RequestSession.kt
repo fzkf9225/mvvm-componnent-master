@@ -18,10 +18,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * 后续步骤不执行）。[collectSuccess] 失败不抛，后续语句仍会执行——多步依赖结果时勿用。
  * 只需单步副作用、不要返回值时仍可用 [collectSuccess]。
  *
+ * [RequestResult.Progress]：经可选 [onProgress] 交给 ViewModel；默认空实现（与原先「忽略」兼容）。
+ *
  * @author fz
- * @version 1.2
+ * @version 1.4
  * @since 1.2.0
- * @updated 2026/12/10
+ * @updated 2026/12/17
  */
 class RequestSession(
     scope: CoroutineScope,
@@ -35,19 +37,26 @@ class RequestSession(
      */
     suspend fun <T> Flow<RequestResult<T>>.collectSuccess(
         deliverErrorToUi: Boolean = options.deliverErrorToUi,
+        onProgress: suspend (RequestResult.Progress) -> Unit = {},
         onSuccess: suspend (T) -> Unit
     ) {
-        collectRequest(deliverErrorToUi = deliverErrorToUi, onSuccess = onSuccess)
+        collectRequest(
+            deliverErrorToUi = deliverErrorToUi,
+            onProgress = onProgress,
+            onSuccess = onSuccess
+        )
     }
 
     /**
-     * 成功走 [onSuccess]；Error 先按策略交 Host，再可选 [onError]。
+     * 成功走 [onSuccess]；Error 先按策略交 Host，再可选 [onError]；
+     * [RequestResult.Progress] 走 [onProgress]（默认忽略）。
      * 失败**不抛异常**；需要整链短路请用 [awaitRequest] / [awaitSuccess]。
      */
     suspend fun <T> Flow<RequestResult<T>>.collectRequest(
         deliverErrorToUi: Boolean = options.deliverErrorToUi,
-        onSuccess: suspend (T) -> Unit = {},
-        onError: suspend (AppError) -> Unit = {}
+        onProgress: suspend (RequestResult.Progress) -> Unit = {},
+        onError: suspend (AppError) -> Unit = {},
+        onSuccess: suspend (T) -> Unit = {}
     ) {
         collect { result ->
             when (result) {
@@ -60,36 +69,42 @@ class RequestSession(
                     }
                     onError(result.error)
                 }
+                is RequestResult.Progress -> onProgress(result)
             }
         }
     }
 
     /**
      * 成功返回数据；Error 经 Host 处理后抛出 [AppErrorThrowable]，中断当前 [RequestSession] 后续步骤。
-     * Token 刷新 / 重试仍在仓库 `request()` 内，与 [collectSuccess] 相同。
+     * 上传等可传 [onProgress] 刷 Loading / 进度条，仍保持链式 `val x = flow.awaitSuccess(…)`。
      *
      * ```
      * launchRequest(RequestOptions.cancellable()) {
-     *     val data = repository.load().awaitSuccess()
-     *     repository.save(data).awaitSuccess()
+     *     val vo = repository.upload(config).awaitSuccess { p ->
+     *         networkRequestUiHost.refreshLoading("上传 ${p.percent}%")
+     *     }
+     *     repository.bind(vo.id).awaitSuccess()
      * }
      * ```
      */
     suspend fun <T> Flow<RequestResult<T>>.awaitSuccess(
-        deliverErrorToUi: Boolean = options.deliverErrorToUi
-    ): T = awaitRequest(deliverErrorToUi = deliverErrorToUi)
+        deliverErrorToUi: Boolean = options.deliverErrorToUi,
+        onProgress: suspend (RequestResult.Progress) -> Unit = {}
+    ): T = awaitRequest(deliverErrorToUi = deliverErrorToUi, onProgress = onProgress)
 
     /**
      * 同 [awaitSuccess]，失败时先可选 [onError]，再抛 [AppErrorThrowable] 短路后续步骤。
      */
     suspend fun <T> Flow<RequestResult<T>>.awaitRequest(
         deliverErrorToUi: Boolean = options.deliverErrorToUi,
+        onProgress: suspend (RequestResult.Progress) -> Unit = {},
         onError: suspend (AppError) -> Unit = {}
     ): T {
         var succeeded = false
         var data: T? = null
         collectRequest(
             deliverErrorToUi = deliverErrorToUi,
+            onProgress = onProgress,
             onSuccess = {
                 data = it
                 succeeded = true
@@ -106,6 +121,7 @@ class RequestSession(
 
     /**
      * 写入 [state]；Loading 文案用当前 [options]，遮罩仍由外层 launchRequest 控制。
+     * Progress 默认忽略（需要进度条请用 [collectRequest]）。
      */
     suspend fun <T> Flow<RequestResult<T>>.collectToState(
         state: MutableStateFlow<UiState<T>>,

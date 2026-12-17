@@ -59,6 +59,9 @@ dependencies {
     implementation libs.google.hilt.android
     ksp libs.google.hilt.android.compiler
     implementation libs.logger
+    // OSS 直传（UploadClient / OssUploader）
+    implementation libs.amazonaws.aws.android.sdk.s3
+    implementation libs.amazonaws.aws.android.sdk.mobile.client
     testImplementation libs.junit
 }
 
@@ -72,7 +75,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.core'
                 artifactId = 'network'
-                version = '2.2.0'
+                version = '2.4.0'
             }
         }
         repositories {

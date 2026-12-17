@@ -20,6 +20,7 @@ import io.coderf.arklab.demo.activity.DialogActivity;
 import io.coderf.arklab.demo.activity.EmptyLayoutDemoActivity;
 import io.coderf.arklab.demo.activity.UiStateDemoActivity;
 import io.coderf.arklab.demo.activity.DownloadActivity;
+import io.coderf.arklab.demo.activity.UploadActivity;
 import io.coderf.arklab.demo.activity.FormDetailActivity;
 import io.coderf.arklab.demo.activity.GNSSActivity;
 import io.coderf.arklab.demo.activity.HiltActivity;
@@ -71,6 +72,7 @@ public enum UseCaseEnum {
     PREVIEW_INFO(PreviewInfoPhotoActivity.class, "信息大图预览", "带名称/时间/定位与仿微信相册的大图预览，原 PreviewPhotoDialog 不变", null),
     MEDIA(MediaActivity.class, "媒体访问", "自定义媒体dialog可以实现选择图片、视频等", null),
     DOWNLOAD(DownloadActivity.class, "文件下载", "自定义断点续传下载功能", null),
+    UPLOAD(UploadActivity.class, "文件上传", "FileApiService 上传：Minio 单文件/进度/批量（RequestResult.Progress）", null),
     COMPRESS(MediaCompressActivity.class, "文件压缩", "展示文件压缩能力", null),
     CHECK_BOX(CheckBoxActivity.class, "单选复选框Adapter", "封装支持单选复选的选择框", null),
     SMART_PAGING(DemoSmartPagingActivity.class, "SmartPaging列表示例", "Smart库+Jetpack Paging3综合列表封装", null),

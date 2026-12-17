@@ -1,10 +1,64 @@
 # core-network
 
-网络层：Retrofit / OkHttp、Repository 基类，以及推荐使用的请求 API（`RequestOptions` / `RequestResult` / `RequestUi` 等）。
+网络层：Retrofit / OkHttp、Repository 基类、**文件上传（BaseApiService → Uploader）**、`RequestProcessor`，以及 `RequestOptions` / `RequestResult` / `RequestUi`。
 
-当前版本：**2.2.0**  
-Maven：`io.coderf.arklab.core:network:2.2.0`  
-namespace：`io.coderf.arklab.core.network`
+当前版本：**2.4.0**  
+Maven：`io.coderf.arklab.core:network:2.4.0`  
+namespace：`io.coderf.arklab.core.network`  
+建议同升 **core-base ≥ 2.7.0**（`RequestResult.Progress`）。
+
+---
+## 2.4.0
+
+### RequestProcessor
+
+`ApiRetrofit.Builder.addRequestProcessor`：内置头之后、`addInterceptor` 之前。开箱：`TraceIdRequestProcessor`、`CommonParamsRequestProcessor`、`SignRequestProcessor`、`ProgressRequestProcessor`。验签 Demo 用 `MockSignCalculator` + `SignRequestProcessor`（已删除 `MockRequestSignInterceptor`）。
+
+### 上传收编进 ApiRetrofit 协程栈
+
+| 项 | 说明 |
+|----|------|
+| 入口 | 只注入 `FileApiService`；`multipartUploader()` / `ossUploader()`（ApiServiceWrapper） |
+| 解析 | 复用本实例 `Converter`（`setJumpAutoParse` / `setConverterFactory`），无独立 UploadResponseParser |
+| 进度 | `RequestResult.Progress`；ViewModel `collectRequest(onProgress=…)`；Repository 用 `uploadRequest` |
+| OSS | AWS SDK；`setOssOptions`；**不**走 OkHttp 鉴权 / Processor |
+| 下载 | 仍在 **core-base** `DownloadClient` |
+| 破坏 | **删除** `UploadClient` / `UploadEvent` / `UploadResponseParser`；form 改 `MediaUploadConfig.setFileApiService` |
+
+```kotlin
+@Provides fun provideFileApiService(...): FileApiService =
+    ApiRetrofit.Builder(app)
+        .setBaseUrl(fileBaseUrl)
+        .setJumpAutoParse(true)
+        .addRequestProcessor(TraceIdRequestProcessor())
+        .addRequestProcessor(ProgressRequestProcessor())
+        .addRequestProcessor(SignRequestProcessor(MockSignCalculator(appId)))
+        .builder()
+        .getApiService(FileApiService::class.java)
+
+class FileRepo @Inject constructor(private val api: FileApiService) :
+    BaseNetworkRepository(api) {
+    fun upload(config: UploadConfig) = uploadRequest(allowTransientRetry = false) { onProgress ->
+        api.multipartUploader().upload<MinioVo>(config, onProgress)
+    }
+}
+
+// ViewModel
+launchRequest(RequestOptions.cancellable().copy(loadingMessage = "正在上传")) {
+    repo.upload(config).collectRequest(
+        onProgress = { p -> networkRequestUiHost.refreshLoading("正在上传 ${p.percent}%") }
+    ) { vo -> /* success */ }
+}
+```
+
+```gradle
+implementation 'io.coderf.arklab.core:network:2.4.0'
+```
+
+---
+## 2.3.0
+
+上传曾以独立 `UploadClient` 入口迁入本模块（已被 **2.4.0** 收编为 `BaseApiService` Uploader）。下载仍在 core-base。
 
 ---
 ## 2.2.0
@@ -46,17 +100,17 @@ implementation 'io.coderf.arklab.core:network:2.1.0'
 | 默认头 | 不再因 `appId` / `useDefaultSign` 自动写 `o-appId` / `o-timestamp` / `o-sign` |
 | `DefaultNetworkRepository` | **删除**（请直接继承 `BaseNetworkRepository`） |
 
-### 迁移：业务验签改挂拦截器
+### 迁移：业务验签（2.4.0 起推荐 Processor）
 
 ```java
 new ApiRetrofit.Builder(context)
     .setBaseUrl(url)
-    .addInterceptor(new YourSignInterceptor(appId, appSecret)) // 业务自实现
+    .addRequestProcessor(new SignRequestProcessor(new YourSignCalculator(...)))
     .builder()
     .getApiService(ApiService.class);
 ```
 
-Demo 参考：`:base` 的 `MockRequestSignInterceptor`（占位头，非真签）。
+`addInterceptor` 仍保留为 OkHttp 逃生口。Demo：`MockSignCalculator` + `SignRequestProcessor`。
 
 ### 兼容增补
 
@@ -176,6 +230,7 @@ Loading 可取消（配合 **core-base ≥1.9.0**）：
 
 - `ApiRetrofit`、拦截器、错误与重试扩展点
 - `BaseNetworkRepository` 与统一请求封装
+- **上传** `BaseApiService.multipartUploader()`（见 §2.4.0）
 - 新写法优先 `request(RequestOptions) { … }`，避免再扩 `sendRequest` 重载
 
 ---

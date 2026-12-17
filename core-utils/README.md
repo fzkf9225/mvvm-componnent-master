@@ -7,6 +7,10 @@ Maven：`io.coderf.arklab.core:utils:1.2.6`
 namespace：`io.coderf.arklab.core.utils`
 
 ---
+## 1.2.7
+
+- 代码优化，修改文件上传相关工具
+
 ## 1.2.6
 
 - 移除一些历史过度的兼容写法，不再提供过度的`API`

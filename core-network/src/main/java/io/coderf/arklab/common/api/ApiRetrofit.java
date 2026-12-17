@@ -5,6 +5,8 @@ import android.os.Build;
 import android.text.TextUtils;
 
 import java.io.IOException;
+import java.lang.annotation.Annotation;
+import java.lang.reflect.Type;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -12,6 +14,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 
@@ -20,7 +23,10 @@ import io.coderf.arklab.common.impl.ApiServiceWrapper;
 import io.coderf.arklab.common.inter.ErrorService;
 import io.coderf.arklab.common.inter.RequestHeaderProvider;
 import io.coderf.arklab.common.inter.RetryService;
+import io.coderf.arklab.core.network.RequestProcessor;
 import io.coderf.arklab.core.network.TokenRefresher;
+import io.coderf.arklab.core.network.upload.OssUploader;
+import io.coderf.arklab.core.network.upload.Uploader;
 import io.coderf.arklab.common.utils.log.LogUtil;
 import okhttp3.Headers;
 import okhttp3.Interceptor;
@@ -37,14 +43,15 @@ import retrofit2.adapter.rxjava3.RxJava3CallAdapterFactory;
 /**
  * Retrofit+okhttp初始化。
  *
- * <p>验签、复杂业务自定义头请通过 {@link Builder#addInterceptor} 由业务侧挂载，
- * 框架不内置具体签名算法。</p>
+ * <p>验签、TraceId、公共参数等请优先 {@link Builder#addRequestProcessor}；
+ * {@link Builder#addInterceptor} 仅作 OkHttp 底层逃生口。框架不内置签名算法。</p>
  *
- * <p>请求头扩展点：</p>
+ * <p>请求头 / 改写扩展点：</p>
  * <ul>
  *   <li>构建期静态头：{@link Builder#setHeader} / {@link Builder#addHeader}</li>
  *   <li>业务半静态头：{@link Builder#setHeaderProvider}（{@link RequestHeaderProvider}）</li>
  *   <li>鉴权动态头：{@link Builder#setErrorService} → {@link ErrorService#defaultRequestHeader}</li>
+ *   <li>TraceId / 公共参数 / 验签：{@link Builder#addRequestProcessor}</li>
  * </ul>
  *
  * @update 2026/4/21 10:18
@@ -57,8 +64,11 @@ import retrofit2.adapter.rxjava3.RxJava3CallAdapterFactory;
 public class ApiRetrofit {
     public static final String TAG = ApiRetrofit.class.getSimpleName();
     private static volatile ApiRetrofit apiRetrofit;
+    private static final Annotation[] EMPTY_ANNOTATIONS = new Annotation[0];
 
     private final Builder builder;
+    /** 实例级扩展 Uploader（multipart/oss 由 Wrapper 直接创建）。 */
+    private final ConcurrentHashMap<String, Uploader> uploaderRegistry = new ConcurrentHashMap<>();
 
     private ApiRetrofit(Builder builder) {
         this.builder = builder;
@@ -66,6 +76,55 @@ public class ApiRetrofit {
 
     public Builder getBuilder() {
         return builder;
+    }
+
+    /**
+     * 注册扩展 Uploader（业务自定义通道）；内置 multipart/oss 无需注册。
+     */
+    public void registerUploader(String key, Uploader uploader) {
+        if (key == null || key.isEmpty() || uploader == null) {
+            throw new IllegalArgumentException("registerUploader key/uploader must not be null");
+        }
+        uploaderRegistry.put(key, uploader);
+    }
+
+    /** @return 已注册扩展 Uploader；未注册返回 null */
+    public Uploader getUploader(String key) {
+        if (key == null) {
+            return null;
+        }
+        return uploaderRegistry.get(key);
+    }
+
+    /** OSS 直传默认凭证（Builder#setOssOptions）。 */
+    public OssUploader.OssOptions getOssOptions() {
+        return builder.getOssOptions();
+    }
+
+    /**
+     * 用本实例 {@link Converter.Factory} 将响应体转为 {@code type}（与 Retrofit API 同策略）。
+     *
+     * @throws IOException 转换失败
+     * @throws IllegalStateException 无 Converter / 结果为 null
+     */
+    @SuppressWarnings("unchecked")
+    public <T> T convertResponseBody(ResponseBody body, Type type) throws IOException {
+        Converter.Factory factory = builder.getConverterFactory();
+        Retrofit retrofit = builder.getRetrofit();
+        if (factory == null || retrofit == null) {
+            throw new IllegalStateException("ApiRetrofit Converter/Retrofit 尚未构建");
+        }
+        Converter<ResponseBody, T> converter =
+                (Converter<ResponseBody, T>) factory.responseBodyConverter(
+                        type, EMPTY_ANNOTATIONS, retrofit);
+        if (converter == null) {
+            throw new IllegalStateException("No response converter for " + type);
+        }
+        T data = converter.convert(body);
+        if (data == null) {
+            throw new IllegalStateException("Converter returned null for " + type);
+        }
+        return data;
     }
 
     /** 调试日志默认 peek 响应体上限（1MB） */
@@ -167,6 +226,25 @@ public class ApiRetrofit {
     }
 
     /**
+     * 与 Retrofit 共用的 OkHttpClient（含 ErrorService / HeaderProvider / 业务拦截器）。
+     * 上传栈应基于本客户端 {@code newBuilder()} 派生超时，勿另起裸客户端。
+     */
+    public OkHttpClient getOkHttpClient() {
+        OkHttpClient c = getBuilder().getClient();
+        if (c == null) {
+            throw new IllegalStateException("ApiRetrofit OkHttpClient 尚未构建");
+        }
+        return c;
+    }
+
+    /**
+     * Builder 上的 baseUrl（通常带或不带尾斜杠，由调用方规范化）。
+     */
+    public String getBaseUrl() {
+        return getBuilder().getBaseUrl();
+    }
+
+    /**
      * 建造者模式，创建网络请求对象
      */
     public static class Builder {
@@ -220,6 +298,10 @@ public class ApiRetrofit {
          */
         private Converter.Factory converterFactory = null;
         /**
+         * 应用层请求改写（内置头之后、{@link #interceptorList} 之前）
+         */
+        private final List<RequestProcessor> requestProcessorList = new ArrayList<>();
+        /**
          * 应用层拦截器（{@link OkHttpClient.Builder#addInterceptor}）
          */
         private final List<Interceptor> interceptorList = new ArrayList<>();
@@ -268,10 +350,24 @@ public class ApiRetrofit {
          * 默认 false：避免多 baseUrl / 刷新器静默共用首个客户端。需要单例请显式 setSingleInstance(true)。
          */
         private boolean singleInstance = false;
+        /**
+         * OSS 直传默认凭证（可选）
+         */
+        private OssUploader.OssOptions ossOptions = null;
 
         public Builder setSuccessCode(String successCode) {
             this.successCode = successCode;
             return this;
+        }
+
+        /** 设置本客户端 OSS 直传默认凭证。 */
+        public Builder setOssOptions(OssUploader.OssOptions ossOptions) {
+            this.ossOptions = ossOptions;
+            return this;
+        }
+
+        public OssUploader.OssOptions getOssOptions() {
+            return ossOptions;
         }
 
         public Builder setErrorService(ErrorService errorService) {
@@ -407,6 +503,17 @@ public class ApiRetrofit {
             return this;
         }
 
+        /**
+         * 添加请求改写钩子（可多次；按添加顺序执行）。
+         * <p>插入位置：内置头合并之后、{@link #addInterceptor} 列表之前。
+         */
+        public Builder addRequestProcessor(RequestProcessor processor) {
+            if (processor != null) {
+                requestProcessorList.add(processor);
+            }
+            return this;
+        }
+
         public Builder addInterceptor(Interceptor interceptor) {
             if (interceptor != null) {
                 interceptorList.add(interceptor);
@@ -483,6 +590,8 @@ public class ApiRetrofit {
             final ErrorService errorServiceRef = errorService;
             final RequestHeaderProvider headerProviderRef = headerProvider;
             final String systemRef = system;
+            final List<RequestProcessor> processorsSnapshot =
+                    Collections.unmodifiableList(new ArrayList<>(requestProcessorList));
 
             if (client == null) {
                 final long peekLogBytes = logBodyMaxBytes;
@@ -541,8 +650,18 @@ public class ApiRetrofit {
                                 printLog(request, response, peekLogBytes);
                             }
                             return response;
-                        })
-                        .connectTimeout(connectTimeout, TimeUnit.SECONDS)
+                        });
+                // BuiltinHeader → RequestProcessorChain → addInterceptor 列表
+                if (!processorsSnapshot.isEmpty()) {
+                    build.addInterceptor(chain -> {
+                        Request request = chain.request();
+                        for (RequestProcessor processor : processorsSnapshot) {
+                            request = processor.process(request);
+                        }
+                        return chain.proceed(request);
+                    });
+                }
+                build.connectTimeout(connectTimeout, TimeUnit.SECONDS)
                         .readTimeout(readTimeout, TimeUnit.SECONDS)
                         .writeTimeout(writeTimeout, TimeUnit.SECONDS);
                 if (!interceptorList.isEmpty()) {
@@ -611,6 +730,10 @@ public class ApiRetrofit {
 
         public Converter.Factory getConverterFactory() {
             return converterFactory;
+        }
+
+        public List<RequestProcessor> getRequestProcessorList() {
+            return requestProcessorList;
         }
 
         public List<Interceptor> getInterceptorList() {

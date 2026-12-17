@@ -3,6 +3,9 @@ package io.coderf.arklab.common.base;
 import android.text.TextUtils;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import com.google.gson.TypeAdapter;
 import com.google.gson.reflect.TypeToken;
 
@@ -54,8 +57,10 @@ public class BaseResponseBodyConverter<T> implements Converter<ResponseBody, T> 
     @Override
     public T convert(ResponseBody value) throws IOException {
         String jsonString = value.string();
-        // 跳过默认解析：直接按接口声明的类型解析整段 JSON，不拆 code/msg/data
+        // 跳过默认解析：直接按接口声明的类型解析整段 JSON，不拆成功信封；
+        // 但仍识别 HTTP 200 + 业务失败体（如 {"code":403,"msg":"权限不足"}），避免当成成功空对象。
         if (jumpAutoParse) {
+            rejectBusinessErrorIfPresent(jsonString);
             return adapter.fromJson(jsonString);
         }
         // 构建 BaseModelEntity<T> 的完整类型
@@ -143,6 +148,63 @@ public class BaseResponseBodyConverter<T> implements Converter<ResponseBody, T> 
             Type raw = ((ParameterizedType) type).getRawType();
             if (raw instanceof Class<?>) {
                 return (Class<?>) raw;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * jumpAutoParse 下仍拦截业务失败信封（上传与普通 API 共用本 Converter）。
+     */
+    private void rejectBusinessErrorIfPresent(String jsonString) throws BaseException {
+        JsonObject root;
+        try {
+            root = gson.fromJson(jsonString, JsonObject.class);
+        } catch (Exception ignored) {
+            return;
+        }
+        if (root == null || !root.has("code") || root.get("code").isJsonNull()) {
+            return;
+        }
+        String code = jsonPrimitiveAsString(root.get("code"));
+        if (TextUtils.isEmpty(code)) {
+            return;
+        }
+        boolean ok;
+        if (TextUtils.isEmpty(successCode)) {
+            ok = ResponseCode.isOK(code);
+        } else {
+            ok = successCode.equalsIgnoreCase(code);
+        }
+        if (ok) {
+            return;
+        }
+        String message = firstNonEmpty(
+                jsonPrimitiveAsString(root.get("msg")),
+                jsonPrimitiveAsString(root.get("message")),
+                jsonPrimitiveAsString(root.get("error_description"))
+        );
+        throw new BaseException(
+                TextUtils.isEmpty(message) ? "business error" : message,
+                code
+        );
+    }
+
+    private static String jsonPrimitiveAsString(JsonElement element) {
+        if (element == null || element.isJsonNull() || !element.isJsonPrimitive()) {
+            return null;
+        }
+        JsonPrimitive primitive = element.getAsJsonPrimitive();
+        return primitive.getAsString();
+    }
+
+    private static String firstNonEmpty(String... values) {
+        if (values == null) {
+            return null;
+        }
+        for (String value : values) {
+            if (!TextUtils.isEmpty(value)) {
+                return value;
             }
         }
         return null;

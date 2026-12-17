@@ -11,12 +11,15 @@ import io.coderf.arklab.core.request.AppErrorThrowable
 import io.coderf.arklab.core.request.RequestErrorMapper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -153,6 +156,62 @@ open class BaseNetworkRepository(
                 emit(RequestResult.Error(toAppError(throwable)))
             }
             .flowOn(Dispatchers.IO)
+    }
+
+    /**
+     * 上传等带进度的请求：与 [request] 同鉴权 / 瞬时重试，并额外发射 [RequestResult.Progress]。
+     *
+     * [block] 的参数为进度回调（字节）；Repository 只负责转发，UI 由 ViewModel `onProgress` 处理。
+     *
+     * ```
+     * fun upload(config: UploadConfig) = uploadRequest(allowTransientRetry = false) { onProgress ->
+     *     boundApi.multipartUploader().upload<MinioVo>(config, onProgress)
+     * }
+     * ```
+     */
+    protected fun <T> uploadRequest(
+        enableAuthRetry: Boolean = true,
+        retryPolicy: RetryPolicy? = null,
+        timeoutMs: Long? = null,
+        allowTransientRetry: Boolean = false,
+        block: suspend (onProgress: (bytesWritten: Long, contentLength: Long) -> Unit) -> T
+    ): Flow<RequestResult<T>> = channelFlow {
+        // UNLIMITED：OkHttp 写线程 trySend 进度时不丢；再由本协程转发给下游
+        val progressChannel = Channel<RequestResult.Progress>(Channel.UNLIMITED)
+        val progressJob = launch {
+            for (p in progressChannel) {
+                send(p)
+            }
+        }
+        val onProgress: (Long, Long) -> Unit = { written, total ->
+            val percent = if (total > 0L) {
+                ((written * 100) / total).toInt().coerceIn(0, 100)
+            } else {
+                0
+            }
+            progressChannel.trySend(
+                RequestResult.Progress(
+                    percent = percent,
+                    bytesWritten = written,
+                    contentLength = total
+                )
+            )
+        }
+        try {
+            request(
+                enableAuthRetry = enableAuthRetry,
+                retryPolicy = retryPolicy,
+                timeoutMs = timeoutMs,
+                allowTransientRetry = allowTransientRetry
+            ) {
+                block(onProgress)
+            }.collect { result ->
+                send(result)
+            }
+        } finally {
+            progressChannel.close()
+            progressJob.join()
+        }
     }
 
     /**

@@ -444,34 +444,31 @@ import io.coderf.arklab.googlegps.*  →  import io.coderf.arklab.gnss.*
 | 入口 | `DownloadManager` / `UpdateManager`（Java + Rx） | `DownloadClient` + `UpdateManager`（内部协程） |
 | 返回 | `Observable` / `Single` / `Disposable` | `Flow<DownloadEvent>` / `suspend` / `Job` |
 | 写盘 | `DownloadObservable` | `DownloadWriter`（同一套断点 / 文件名规则） |
-| 错误 UI | 业务自行 `subscribe` onError | 可选按次传入 `RequestUi`（如 `networkRequestUiHost`） |
+| 错误 UI | 业务自行 `subscribe` onError | ViewModel：`launchRequest` + `downloadResult().awaitSuccess()`；旁路自行 catch |
 | APK 更新 | `UpdateManager.update` → Rx | 同 API 名，返回 **`Job`**（原 `Disposable`） |
 
 ### 业务侧接入（推荐）
 
 ```kotlin
-launchUiRequest {
-    val file = DownloadClient.getInstance().downloadAwait(
-        DownloadConfig.Builder(activity, url).build(),
-        DownloadOptions.defaults(),          // 默认无全屏 Loading；失败可交 RequestUi
-        networkRequestUiHost                 // 失败自动 Toast；取消不报错
-    )
-    // 通常只需处理成功；进度看通知栏，或自行 collect Progress
+// UI 在 launchRequest；Client 只下文件（对齐 network / db）
+launchRequest(RequestOptions.noLoading()) {
+    val file = DownloadClient.getInstance()
+        .downloadResult(DownloadConfig.Builder(activity, url).build())
+        .awaitSuccess()
+    // 通常只需处理成功；进度看通知栏，或自行 collect DownloadEvent
 }
 ```
 
 ```kotlin
 // 需要全屏 Loading（可取消）时
-DownloadClient.getInstance().downloadAwait(
-    config,
-    DownloadOptions.withLoading("正在下载…"),
-    networkRequestUiHost
-)
+launchRequest(RequestOptions.cancellable().copy(loadingMessage = "正在下载…")) {
+    val file = DownloadClient.getInstance().downloadResult(config).awaitSuccess()
+}
 ```
 
 ```kotlin
-// 完全静默（后台任务）
-DownloadClient.getInstance().downloadAwait(config, DownloadOptions.silent())
+// 完全静默（后台 / 无 Host）：直接 await，自行 catch
+DownloadClient.getInstance().downloadAwait(config)
 ```
 
 ```kotlin
@@ -483,11 +480,12 @@ val job = UpdateManager.getInstance().update(config)
 ### 兼容与注意
 
 1. **不必立刻改**现有 `DownloadManager.download(...).subscribe(...)`；功能与断点行为保持。
-2. **`UpdateManager.update(...)` 返回类型**：`Disposable` → `Job`。仓库内无强制使用返回值的调用点；若业务保存了 Disposable，改为 `Job` 并 `cancel()`。
-3. **防重复**：`UpdateManager.getDownloadingUrls()` 合并 Client + 存量 Manager，过渡期两端同一 URL 都能拦住。
-4. **RequestUi 按次传入**，不要 `DownloadClient.setRequestUi` 绑单例，避免页面 Host 串台。
-5. **取消语义不变**：主动取消 ≠ 失败；保留 `.download` 临时文件便于续传。
+2. **`UpdateManager`**：仅保留 `update(DownloadConfig)` / `checkUpdateInfo(UpdateConfig)` / `getDownloadingUrls()`；参数重载已删除，请改用 Config Builder。返回 `Job`（原 Rx `Disposable`）。
+3. **防重复**：`getDownloadingUrls()` / 进行中判断只看协程 `DownloadClient`（不再合并 Rx `DownloadManager`）。
+4. **Loading / 错误只走 `launchRequest(RequestOptions)`**；`DownloadClient` 不再接收 `RequestOptions` / `RequestUi`，勿在 Client 上开遮罩。APK 更新旁路自行 Toast / 通知。
+5. **取消语义不变**：主动取消 ≠ 失败；保留 `.download` 临时文件便于续传。可取消遮罩时用 `RequestOptions.cancellable()`，Job 由 `launchRequest` 登记。
 6. 需要进度条 / 自定义失败文案时再 `collect DownloadEvent` 或设 `DownloadListener`；默认「只处理成功」即可。
+7. **`DownloadOptions` 已删除**；ViewModel 路径用 `downloadResult(...).awaitSuccess()` + 外层 `RequestOptions`（下载默认 `noLoading()`；要转圈用 `cancellable().copy(loadingMessage = …)`）。
 
 详见 [core-base/README.md](./core-base/README.md) `1.10.0`、`download` 包 `package-info`。
 

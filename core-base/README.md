@@ -10,6 +10,10 @@ namespace：`io.coderf.arklab.common`
 > 业务工程升级见 [UPGRADE.md](../UPGRADE.md)（**§0.0c：MMKV Secure / Host 错误 Channel**；**§0.0：2.2.0 ViewBinding 双轨**）、[MIGRATION-2.0.0.md](../MIGRATION-2.0.0.md)；Loading 可取消见 [QuickStart.md](../QuickStart.md)。
 
 ---
+## 2.7.0
+
+- 迁移文件上传功能到`core-network`，移除旧版的一些工具
+
 
 ## 2.6.0
 

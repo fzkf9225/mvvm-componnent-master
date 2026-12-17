@@ -7,11 +7,12 @@ import dagger.Provides;
 import dagger.hilt.InstallIn;
 import dagger.hilt.components.SingletonComponent;
 import io.coderf.arklab.base.api.AppPropertiesConfig;
-import io.coderf.arklab.base.network.MockRequestSignInterceptor;
+import io.coderf.arklab.base.network.MockSignCalculator;
 import io.coderf.arklab.common.api.ApiRetrofit;
 import io.coderf.arklab.common.inter.ErrorService;
 import io.coderf.arklab.common.utils.log.LogUtil;
-import io.coderf.arklab.core.network.TokenRefresher;
+import io.coderf.arklab.core.network.processor.SignRequestProcessor;
+import io.coderf.arklab.core.network.processor.TraceIdRequestProcessor;
 import io.coderf.arklab.user.api.UserApiService;
 
 /**
@@ -52,7 +53,8 @@ public class UserModule {
                 .setSingleInstance(false)
                 .setBaseUrl(baseUrl)
                 .setProtocolVersion(config.getProtocolVersion())
-                .addInterceptor(new MockRequestSignInterceptor(config.getAppId()))
+                .addRequestProcessor(new TraceIdRequestProcessor())
+                .addRequestProcessor(new SignRequestProcessor(new MockSignCalculator(config.getAppId())))
                 .setErrorService(errorService)
                 .setTimeOut(15)
                 .builder()

@@ -170,6 +170,9 @@
             android:name=".activity.DownloadActivity"
             android:exported="false" />
         <activity
+            android:name=".activity.UploadActivity"
+            android:exported="false" />
+        <activity
             android:name=".activity.MediaActivity"
             android:exported="false" />
         <activity

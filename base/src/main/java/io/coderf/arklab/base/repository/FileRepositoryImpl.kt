@@ -5,54 +5,73 @@ import android.net.Uri
 import com.google.gson.Gson
 import io.coderf.arklab.base.api.FileApiService
 import io.coderf.arklab.base.bean.FileInfoBean
-import io.coderf.arklab.common.listener.FileUploadProgressListener
-import io.coderf.arklab.common.utils.common.FileUploadUtil
+import io.coderf.arklab.core.bean.RequestResult
 import io.coderf.arklab.core.network.BaseNetworkRepository
+import io.coderf.arklab.core.network.upload.UploadConfig
+import io.coderf.arklab.core.network.upload.upload
 import io.coderf.arklab.media.utils.ExifUtil
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody.Companion.toRequestBody
+import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
 /**
- * 文件仓库（Flow / [BaseNetworkRepository]）
+ * 文件仓库：只注入 [FileApiService]，上传经 `multipartUploader()` + [uploadRequest]。
  *
  * @author fz
- * @version 1.0
+ * @version 3.0
  * @since 1.0
  * @created 2024/11/4 13:47
+ * @updated 2026/12/17
  */
-class FileRepositoryImpl @Inject constructor(val apiService: FileApiService) : BaseNetworkRepository(boundApiService = apiService) {
-    suspend fun performUploadSingleFile(
-        context: Context,
-        uri: Uri,
-        uploadListener: FileUploadProgressListener? = null
-    ): FileInfoBean {
-        val exifData: ExifUtil.ExifData? = ExifUtil.getExifData(context, uri)
-        return apiService.performUploadFile(
-            FileUploadUtil.createTempFilePart(context, uri, uploadListener),
-            exifData?.let { Gson().toJson(it)?.toRequestBody("text/plain".toMediaType()) }
-        )
-    }
+class FileRepositoryImpl @Inject constructor(
+    private val apiService: FileApiService,
+) : BaseNetworkRepository(boundApiService = apiService) {
+
+    private val gson = Gson()
 
     /**
-     * 多文件顺序上传，行为对齐旧 Rx concatMap。
+     * 单文件上传 Flow（含 [RequestResult.Progress]）；UI 由 ViewModel 消费。
      */
+    fun uploadSingleFile(
+        context: Context,
+        uri: Uri
+    ): Flow<RequestResult<FileInfoBean>> {
+        val config = buildConfig(context, uri)
+        return uploadRequest(allowTransientRetry = false) { onProgress ->
+            apiService.multipartUploader().upload(config, onProgress)
+        }
+    }
+
+    suspend fun performUploadSingleFile(
+        context: Context,
+        uri: Uri
+    ): FileInfoBean {
+        val config = buildConfig(context, uri)
+        return apiService.multipartUploader().upload(config)
+    }
+
     suspend fun performUploadMultiFile(
         context: Context,
-        uriList: List<Uri>?,
-        onProgress: ((String) -> Unit)? = null): List<FileInfoBean> {
+        uriList: List<Uri>?
+    ): List<FileInfoBean> {
         if (uriList.isNullOrEmpty()) {
             return emptyList()
         }
-        val result = ArrayList<FileInfoBean>(uriList.size)
-        uriList.forEachIndexed { index, uri ->
-            val position = index + 1
-            onProgress?.invoke("上传中（$position/${uriList.size}）")
-            val bean = performUploadSingleFile(context, uri) { _, _, _, percent ->
-                onProgress?.invoke("上传中（$position/${uriList.size}）：${percent}%")
-            }
-            result.add(bean)
-        }
-        return result
+        return uriList.map { uri -> performUploadSingleFile(context, uri) }
+    }
+
+    private fun buildConfig(context: Context, uri: Uri): UploadConfig {
+        val exifData: ExifUtil.ExifData? = ExifUtil.getExifData(context, uri)
+        val extra = LinkedHashMap<String, String>()
+        extra["generateThumbnail"] = "true"
+        exifData?.let { extra["metadata"] = gson.toJson(it) }
+        return UploadConfig.Builder(context, UPLOAD_PATH)
+            .setUri(uri)
+            .setPartName("file")
+            .setExtraFields(extra)
+            .build()
+    }
+
+    companion object {
+        private const val UPLOAD_PATH = "file-server/file/upload-object"
     }
 }

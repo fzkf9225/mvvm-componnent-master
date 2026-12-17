@@ -17,6 +17,7 @@ import io.coderf.arklab.common.base.BaseViewModel
 import io.coderf.arklab.common.enums.WebViewUrlTypeEnum
 import io.coderf.arklab.common.utils.common.CacheUtil
 import io.coderf.arklab.common.utils.download.UpdateManager
+import io.coderf.arklab.common.utils.download.core.UpdateConfig
 import io.coderf.arklab.common.webview.WebViewConfig
 import io.coderf.arklab.common.webview.WebViewHelper
 import io.coderf.arklab.common.widget.customview.IconLabelValueView
@@ -64,11 +65,14 @@ class SettingViewModel(
                         return@postDelayed
                     }
                     UpdateManager.getInstance().checkUpdateInfo(
-                        context,
-                        "http://softfile.3g.qq.com:8080/msoft/179/24659/43549/qq_hd_mini_1.4.apk",
-                        "leakcanary-android-release.apk",
-                        "1、修复已知bug",
-                        "1.0.1"
+                        UpdateConfig.Builder(
+                            context,
+                            "http://softfile.3g.qq.com:8080/msoft/179/24659/43549/qq_hd_mini_1.4.apk"
+                        )
+                            .setSaveFileName("leakcanary-android-release.apk")
+                            .setUpdateMessage("1、修复已知bug")
+                            .setCurrentVersionName("1.0.1")
+                            .build()
                     )
                     networkRequestUiHost.closeLoading(ticket)
                 }, 2000)
