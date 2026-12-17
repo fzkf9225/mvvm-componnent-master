@@ -48,15 +48,18 @@ class UploadActivity : BaseVbActivity<UploadViewModel, ActivityUploadBinding>() 
                 showToast(msg)
             }
         }
+
         mViewModel.progress.observe(this) { p ->
-            val percent = p ?: 0
+            val percent = p?.percent ?: 0
             binding.progressUpload.progress = percent
             binding.tvProgress.text = "$percent%"
+            binding.tvProgressLabel.text = "上传进度（${p.index + 1}/${p.total}）"
         }
 
         binding.btnPickFiles.setOnClickListener {
             pickFiles.launch(arrayOf("*/*"))
         }
+
         binding.btnClearFiles.setOnClickListener {
             selectedUris.clear()
             refreshFileListUi()

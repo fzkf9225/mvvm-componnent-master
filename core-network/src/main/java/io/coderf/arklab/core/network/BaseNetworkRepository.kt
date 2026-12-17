@@ -161,11 +161,12 @@ open class BaseNetworkRepository(
     /**
      * 上传等带进度的请求：与 [request] 同鉴权 / 瞬时重试，并额外发射 [RequestResult.Progress]。
      *
-     * [block] 的参数为进度回调（字节）；Repository 只负责转发，UI 由 ViewModel `onProgress` 处理。
+     * [block] 的参数为进度回调（字节 + 批量下标/总数）；Repository 只负责透传，
+     * 单文件传 `index = 0, total = 1`，批量由调用方按批次语义传入；UI 由 ViewModel `onProgress` 处理。
      *
      * ```
      * fun upload(config: UploadConfig) = uploadRequest(allowTransientRetry = false) { onProgress ->
-     *     boundApi.multipartUploader().upload<MinioVo>(config, onProgress)
+     *     boundApi.multipartUploader().upload<MinioVo>(config) { w, t -> onProgress(w, t, 0, 1) }
      * }
      * ```
      */
@@ -174,7 +175,14 @@ open class BaseNetworkRepository(
         retryPolicy: RetryPolicy? = null,
         timeoutMs: Long? = null,
         allowTransientRetry: Boolean = false,
-        block: suspend (onProgress: (bytesWritten: Long, contentLength: Long) -> Unit) -> T
+        block: suspend (
+            onProgress: (
+                bytesWritten: Long,
+                contentLength: Long,
+                index: Int,
+                total: Int
+            ) -> Unit
+        ) -> T
     ): Flow<RequestResult<T>> = channelFlow {
         // UNLIMITED：OkHttp 写线程 trySend 进度时不丢；再由本协程转发给下游
         val progressChannel = Channel<RequestResult.Progress>(Channel.UNLIMITED)
@@ -183,7 +191,7 @@ open class BaseNetworkRepository(
                 send(p)
             }
         }
-        val onProgress: (Long, Long) -> Unit = { written, total ->
+        val onProgress: (Long, Long, Int, Int) -> Unit = { written, total, index, count ->
             val percent = if (total > 0L) {
                 ((written * 100) / total).toInt().coerceIn(0, 100)
             } else {
@@ -193,7 +201,9 @@ open class BaseNetworkRepository(
                 RequestResult.Progress(
                     percent = percent,
                     bytesWritten = written,
-                    contentLength = total
+                    contentLength = total,
+                    index = index,
+                    total = count
                 )
             )
         }

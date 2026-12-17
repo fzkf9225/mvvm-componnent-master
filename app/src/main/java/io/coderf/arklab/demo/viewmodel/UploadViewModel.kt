@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.coderf.arklab.common.base.BaseViewModel
 import io.coderf.arklab.common.utils.log.LogUtil
 import io.coderf.arklab.core.bean.RequestOptions
+import io.coderf.arklab.core.bean.RequestResult
 import io.coderf.arklab.core.network.upload.UploadConfig
 import io.coderf.arklab.demo.repository.DemoUploadRepository
 import javax.inject.Inject
@@ -31,8 +32,8 @@ class UploadViewModel @Inject constructor(
     private val _toast = MutableLiveData<String>()
     val toast: LiveData<String> = _toast
 
-    private val _progress = MutableLiveData<Int>()
-    val progress: LiveData<Int> = _progress
+    private val _progress = MutableLiveData<RequestResult.Progress>()
+    val progress: LiveData<RequestResult.Progress> = _progress
 
     var uploadPathOverride: String? = null
 
@@ -44,10 +45,9 @@ class UploadViewModel @Inject constructor(
         launchRequest(
             RequestOptions.cancellable().copy(loadingMessage = loadingMsg, showLoading = false)
         ) {
-            _progress.postValue(0)
             iRepository.uploadMinio(config).collectRequest(
                 onProgress = { p ->
-                    _progress.postValue(p.percent)
+                    _progress.postValue(p)
 //                    networkRequestUiHost.refreshLoading("$loadingMsg ${p.percent}%")
                 }
             ) { vo ->
@@ -58,7 +58,22 @@ class UploadViewModel @Inject constructor(
     }
 
     fun uploadBatchParallel(uris: List<Uri>) {
-        uploadBatchSequential(uris)
+        val configs = uris.map { buildMultipart(uri = it) }
+        val loadingMsg = "并行上传"
+        launchRequest(
+            RequestOptions.cancellable().copy(loadingMessage = loadingMsg, showLoading = false)
+        ) {
+            iRepository.uploadBatchParallel(configs).collectRequest(
+                onProgress = { p ->
+                    _progress.postValue(p)
+                }
+            ) { list ->
+                LogUtil.logger(TAG, "uploadBatchParallel success size=${list.size}")
+                _toast.postValue(
+                    "并行上传完成 ${list.size} 个\n" + list.joinToString("\n") { it.toString() }
+                )
+            }
+        }
     }
 
     fun uploadBatchSequential(uris: List<Uri>) {
@@ -67,10 +82,9 @@ class UploadViewModel @Inject constructor(
         launchRequest(
             RequestOptions.cancellable().copy(loadingMessage = loadingMsg, showLoading = false)
         ) {
-            _progress.postValue(0)
             iRepository.uploadBatchSequential(configs).collectRequest(
                 onProgress = { p ->
-                    _progress.postValue(p.percent)
+                    _progress.postValue(p)
 //                    networkRequestUiHost.refreshLoading("$loadingMsg ${p.percent}%")
                 }
             ) { list ->
@@ -93,9 +107,8 @@ class UploadViewModel @Inject constructor(
         launchRequest(
             RequestOptions.cancellable().copy(loadingMessage = loadingMsg, showLoading = false)
         ) {
-            _progress.postValue(0)
             val vo = iRepository.uploadMinio(config).awaitSuccess { p ->
-                _progress.postValue(p.percent)
+                _progress.postValue(p)
 //                networkRequestUiHost.refreshLoading("$loadingMsg ${p.percent}%")
             }
             // 下一步示例：用上传结果继续业务请求（此处仅演示链式，无真实 bind API）

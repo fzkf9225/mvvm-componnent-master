@@ -37,7 +37,9 @@ class FileRepositoryImpl @Inject constructor(
     ): Flow<RequestResult<FileInfoBean>> {
         val config = buildConfig(context, uri)
         return uploadRequest(allowTransientRetry = false) { onProgress ->
-            apiService.multipartUploader().upload(config, onProgress)
+            apiService.multipartUploader().upload(config) { written, contentLength ->
+                onProgress(written, contentLength, 0, 1)
+            }
         }
     }
 
