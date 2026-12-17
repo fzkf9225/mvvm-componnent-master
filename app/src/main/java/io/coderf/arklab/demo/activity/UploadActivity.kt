@@ -53,7 +53,7 @@ class UploadActivity : BaseVbActivity<UploadViewModel, ActivityUploadBinding>() 
             val percent = p?.percent ?: 0
             binding.progressUpload.progress = percent
             binding.tvProgress.text = "$percent%"
-            binding.tvProgressLabel.text = "上传进度（${p.index + 1}/${p.total}）"
+            binding.tvProgressLabel.text = "上传进度（${p.index}/${p.total}）"
         }
 
         binding.btnPickFiles.setOnClickListener {

@@ -2,13 +2,13 @@
 
 网络层：Retrofit / OkHttp、Repository 基类、**文件上传（BaseApiService → Uploader）**、`RequestProcessor`，以及 `RequestOptions` / `RequestResult` / `RequestUi`。
 
-当前版本：**2.4.0**  
-Maven：`io.coderf.arklab.core:network:2.4.0`  
+当前版本：**2.3.0**  
+Maven：`io.coderf.arklab.core:network:2.3.0`  
 namespace：`io.coderf.arklab.core.network`  
 建议同升 **core-base ≥ 2.7.0**（`RequestResult.Progress`）。
 
 ---
-## 2.4.0
+## 2.3.0
 
 ### RequestProcessor
 
@@ -22,8 +22,6 @@ namespace：`io.coderf.arklab.core.network`
 | 解析 | 复用本实例 `Converter`（`setJumpAutoParse` / `setConverterFactory`），无独立 UploadResponseParser |
 | 进度 | `RequestResult.Progress`；ViewModel `collectRequest(onProgress=…)`；Repository 用 `uploadRequest` |
 | OSS | AWS SDK；`setOssOptions`；**不**走 OkHttp 鉴权 / Processor |
-| 下载 | 仍在 **core-base** `DownloadClient` |
-| 破坏 | **删除** `UploadClient` / `UploadEvent` / `UploadResponseParser`；form 改 `MediaUploadConfig.setFileApiService` |
 
 ```kotlin
 @Provides fun provideFileApiService(...): FileApiService =
@@ -52,13 +50,8 @@ launchRequest(RequestOptions.cancellable().copy(loadingMessage = "正在上传")
 ```
 
 ```gradle
-implementation 'io.coderf.arklab.core:network:2.4.0'
+implementation 'io.coderf.arklab.core:network:2.3.0'
 ```
-
----
-## 2.3.0
-
-上传曾以独立 `UploadClient` 入口迁入本模块（已被 **2.4.0** 收编为 `BaseApiService` Uploader）。下载仍在 core-base。
 
 ---
 ## 2.2.0

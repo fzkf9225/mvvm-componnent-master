@@ -22,7 +22,7 @@ sealed class RequestResult<out T> {
      * 传输进度；可多次发射；不结束请求。
      *
      * @param percent 0–100；contentLength 未知时可能长期为 0
-     * @param index 批量当前项下标（从 0）
+     * @param index 批量当前项下标（从 0）；全部完成时框架补发一次 index == total、percent == 100 的终态进度
      * @param total 批量总项数；单文件为 1
      */
     data class Progress(

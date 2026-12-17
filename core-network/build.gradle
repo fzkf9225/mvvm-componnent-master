@@ -75,7 +75,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.core'
                 artifactId = 'network'
-                version = '2.4.0'
+                version = '2.3.0'
             }
         }
         repositories {

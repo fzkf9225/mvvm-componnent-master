@@ -140,6 +140,19 @@ open class OssUploader(
         }
     }
 
+    /**
+     * 批量上传：复用通用调度 [executeUploadMulti]，逐个调用本类 [upload]。
+     * OSS 如需自有批量策略（并发度、分片等）可在此独立扩展。
+     */
+    override suspend fun <T> uploadMulti(
+        configs: List<UploadConfig>,
+        dataType: Type,
+        mode: UploadMode,
+        onProgress: (bytesWritten: Long, contentLength: Long, index: Int, total: Int) -> Unit
+    ): List<T> = executeUploadMulti(configs, mode, onProgress) { config, onProgress ->
+        upload(config, dataType, onProgress)
+    }
+
     private fun resolveOptions(config: UploadConfig): OssOptions {
         val instance = apiRetrofit.ossOptions
         val extra = config.extraFields.orEmpty()

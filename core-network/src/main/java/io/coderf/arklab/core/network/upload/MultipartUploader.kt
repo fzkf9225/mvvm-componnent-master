@@ -143,6 +143,18 @@ class MultipartUploader(
         }
     }
 
+    /**
+     * 批量上传：复用通用调度 [executeUploadMulti]，逐个调用本类 [upload]。
+     */
+    override suspend fun <T> uploadMulti(
+        configs: List<UploadConfig>,
+        dataType: Type,
+        mode: UploadMode,
+        onProgress: (bytesWritten: Long, contentLength: Long, index: Int, total: Int) -> Unit
+    ): List<T> = executeUploadMulti(configs, mode, onProgress) { config, onProgress ->
+        upload(config, dataType, onProgress)
+    }
+
     private fun normalizeSec(sec: Int): Long = if (sec <= 0) 0L else sec.toLong()
 
     private fun resolveUrl(url: String): String {
