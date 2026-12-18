@@ -14,12 +14,17 @@ import androidx.sqlite.db.SupportSQLiteQuery
  * ## 注意
  * - 表名 [tableName] 由子类 [BaseRoomDao.getTableName] 提供，须与 `@Entity(tableName)` 一致；
  * - `orderBy`、Map 的 key 等「标识符」不能参数化，只能白名单校验后拼接；
- * - Map 的 value 若为 [Collection] / 数组，生成 `IN (?,?,?)`，空集合会生成恒假条件 `0 = 1`。
+ * - Map 的 value 若为 [Collection] / 数组，生成 `IN (?,?,?)`，空集合会生成恒假条件 `0 = 1`；
+ * - Map 的 value 为 **null** 时 **跳过该条件**（等同于未 put）；需要 `IS NULL` 请写 Dao `@Query`。
+ *
+ * ## 能力边界
+ * 仅支持「等值 / IN」AND +「多列 LIKE」OR。范围比较、嵌套 OR、联表等请在业务 Dao 使用
+ * `@Query` / `@RawQuery`，或 override [io.coderf.arklab.core.db.RoomPagingRepository.fetchPage]。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @updated 2026/12/16
  */
 internal object RoomSqlHelper {
 
@@ -44,16 +49,20 @@ internal object RoomSqlHelper {
      *
      * - 普通值 → `col = ?`
      * - [Collection] 或数组 → `col IN (?,?,?)`；空集合 → `0 = 1`（恒假，避免非法 `IN ()`）
+     * - value 为 **null** → **跳过该 key**（不生成条件；SQLite 中 `= NULL` 恒不匹配，故不绑定 null）
      *
-     * @param params 列名 -> 值；key 会做标识符校验
+     * @param params 列名 -> 值；key 会做标识符校验；null value 会被忽略
      * @return Pair(Where 子句含前导空格，无则空串；绑定参数数组)
      */
-    fun buildWhereClause(params: Map<String, Any>?): Pair<String, Array<Any>> {
+    fun buildWhereClause(params: Map<String, out Any?>?): Pair<String, Array<Any>> {
         if (params.isNullOrEmpty()) return "" to emptyArray()
+        val effective = params.filterValues { it != null }
+        if (effective.isEmpty()) return "" to emptyArray()
         val args = mutableListOf<Any>()
-        val conditions = params.entries.joinToString(" AND ") { (key, value) ->
+        val conditions = effective.entries.joinToString(" AND ") { (key, value) ->
             requireIdentifier(key)
-            when (val normalized = normalizeCollection(value)) {
+            // value 已非 null（filterValues）
+            when (val normalized = normalizeCollection(value!!)) {
                 is List<*> -> {
                     val nonNull = normalized.filterNotNull()
                     if (nonNull.isEmpty()) {
@@ -97,7 +106,7 @@ internal object RoomSqlHelper {
      *
      * @param keywordsKey 参与 LIKE 的列名集合
      * @param keywords 关键字，内部会包成 `%keyword%`
-     * @return Pair(子句含前导空格与括号；每个列对应一个绑定参数)
+     * @return Pair(子句**不含**前导空格，仅括号表达式；每个列对应一个绑定参数)
      */
     fun buildKeywordClause(
         keywordsKey: Set<String>?,
@@ -108,14 +117,14 @@ internal object RoomSqlHelper {
         val pattern = "%${keywords.orEmpty()}%"
         val placeholders = keywordsKey.joinToString(" OR ") { "$it LIKE ?" }
         val args: Array<Any> = Array(keywordsKey.size) { pattern }
-        return " ($placeholders)" to args
+        return "($placeholders)" to args
     }
 
     /**
      * 将关键字条件并入已有 WHERE。
      *
      * @param baseWhere [buildWhereClause] 返回的片段，可为空
-     * @param keywordClause [buildKeywordClause] 返回的片段，可为空
+     * @param keywordClause [buildKeywordClause] 返回的片段，可为空（不含前导空格）
      * @return 合并后的 WHERE 子句（含 `WHERE` 关键字）
      */
     fun appendKeywordToWhere(
@@ -124,9 +133,9 @@ internal object RoomSqlHelper {
     ): String {
         if (keywordClause.isBlank()) return baseWhere
         return if (baseWhere.isBlank()) {
-            " WHERE$keywordClause"
+            " WHERE $keywordClause"
         } else {
-            "$baseWhere AND$keywordClause"
+            "$baseWhere AND $keywordClause"
         }
     }
 

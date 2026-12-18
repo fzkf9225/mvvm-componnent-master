@@ -2,17 +2,13 @@
 
 本地持久化：Room Database / DAO / Entity，以及 Rx / 协程两套 Repository。
 
-当前版本：**2.1.1**  
-Maven：`io.coderf.arklab.core:db:2.1.1`  
+当前版本：**2.1.0**  
+Maven：`io.coderf.arklab.core:db:2.1.0`  
 namespace：`io.coderf.arklab.core.db`  
 配套 KSP：`io.coderf.arklab.room:room-processor:1.2.0`（见 [room-processor/README.md](../room-processor/README.md)）  
 升级说明：[UPGRADE.md](../UPGRADE.md)；Loading 可取消见 [QuickStart.md](../QuickStart.md)
 
 ---
-## 2.1.1
-
-优化一些小问题
-
 
 ## 2.1.0
 
@@ -22,6 +18,14 @@ namespace：`io.coderf.arklab.core.db`
 |----|------|
 | 删除 | `deliverErrorToUi` / `showErrorToast` 及 Builder 对应方法；工厂 `noToast()` 已删除（请用 `defaults()` / `silent()`） |
 | 错误 UI | 协程请用 ViewModel `launchRequest(RequestOptions…)`；Rx 仍由订阅方处理 |
+
+### 2.1.0 补充（动态查询约定，无 API 破坏）
+
+| 项 | 说明 |
+|----|------|
+| 约定 | 见下文 [动态查询约定](#动态查询约定)：复杂条件走 Dao `@Query` / override `fetchPage` |
+| null | `queryParams` / `buildWhereClause` 中 **null value 跳过该条件**（不再生成 `col = NULL`） |
+| SQL 拼装 | `appendKeywordToWhere` 空格规范化；`buildKeywordClause` 子句不再带前导空格 |
 
 ```gradle
 implementation 'io.coderf.arklab.core:db:2.1.0'
@@ -181,6 +185,43 @@ Loading 可取消（配合 **core-base ≥1.9.0**），与网络 `RequestOptions
 - Room 基础设施与通用 Attachment 等表能力
 - Repository：Rx 栈（`common.repository`）与协程栈（`core.db`）**并行独立**
 - Debug 日志：`RoomLog`
+
+---
+
+## 动态查询约定
+
+通用动态 SQL（`RoomPagingQuery` + `RoomSqlHelper` + `BaseRoomDao.findPageList*`）**只覆盖**本地列表最常见场景，不要把它当成任意 SQL 构建器。
+
+| 能力 | 说明 |
+|------|------|
+| `queryParams` | 多列 **AND**；标量 → `col = ?`；`Collection`/数组 → `IN (...)`；**空集合 → `0 = 1`（恒假）** |
+| `keywords` + `keywordsKey` | 多列 **OR** 的 `LIKE %kw%`，再与 `queryParams` **AND** |
+| `orderBy` | 单列名；方向由 API（ASC/DESC）决定 |
+| null value | **跳过该条件**（等同未 put）；需要 `IS NULL` 请写 Dao `@Query` |
+
+**超出上表时**（范围比较、嵌套 OR、联表、子查询等）：
+
+1. 在业务 Dao 写固定 `@Query` / `@RawQuery`；或
+2. override `RoomPagingRepository.fetchPage`，不要往 `queryParams` 塞无法表达的语义。
+
+```kotlin
+// 复杂条件示例：Dao 固定查询 + 分页仓库 override
+@Query("""
+    SELECT * FROM task
+    WHERE status = :status AND createTime >= :from
+    ORDER BY createTime DESC LIMIT :limit OFFSET :offset
+""")
+suspend fun findByStatusAndTime(...): List<Task>
+
+override suspend fun fetchPage(page: Int, pageSize: Int, query: TaskQuery): List<Task> {
+    return getRoomDao().findByStatusAndTime(
+        status = query.status,
+        from = query.from,
+        limit = pageSize,
+        offset = page * pageSize
+    )
+}
+```
 - 配合 `:room-processor`（KSP）生成 RawQuery Bridge（含 suspend `do*`）
 
 ---

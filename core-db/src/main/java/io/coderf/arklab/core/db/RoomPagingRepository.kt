@@ -19,16 +19,19 @@ import kotlinx.coroutines.flow.map
  * 业务筛选条件通过 [Q] 从 ViewModel 经 PagingSource 快照传入 [fetchPage]，
  * **禁止**在 [fetchPage] 内强转 Fragment/Activity 取参。
  *
- * 默认 [fetchPage] 走 Dao [BaseRoomDao.findPageListSuspend]；自定义 SQL / 联表时 override。
+ * ## 默认与自定义
+ * - 默认 [fetchPage] 走 Dao [BaseRoomDao.findPageListSuspend]（等值/IN + 关键字 LIKE）
+ * - 复杂条件 / 联表：override [fetchPage]，在业务 Dao 使用 `@Query` / `@RawQuery`
  *
  * @param T  列表元素 / 实体
  * @param Q  分页查询参数，继承 [RoomPagingQuery]
  * @param DB Dao 类型
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2026/12/4 13:15
+ * @updated 2026/12/16
  */
 abstract class RoomPagingRepository<T : Any, Q : RoomPagingQuery, DB : BaseRoomDao<T>>(
     roomDao: DB
@@ -37,6 +40,8 @@ abstract class RoomPagingRepository<T : Any, Q : RoomPagingQuery, DB : BaseRoomD
     /**
      * 查询一页数据；默认动态 SQL 分页。自定义查询时 override。
      *
+     * 默认路径会过滤 [RoomPagingQuery.queryParams] 中的 null value（等同于不筛选该列）。
+     *
      * @param page     页码（Room 默认从 0 起，与 [RoomFlowPagingViewModel.startPage] 一致）
      * @param pageSize 页大小
      * @param query    查询条件快照
@@ -44,8 +49,10 @@ abstract class RoomPagingRepository<T : Any, Q : RoomPagingQuery, DB : BaseRoomD
     protected open suspend fun fetchPage(page: Int, pageSize: Int, query: Q): List<T> {
         val offset = page * pageSize
         val sortColumn = query.orderBy?.takeIf { it.isNotBlank() } ?: "id"
-        @Suppress("UNCHECKED_CAST")
-        val queryParams = (query.queryParams ?: emptyMap()) as Map<String, Any>
+        // null value = 不筛选该列；避免 `col = NULL` 恒不匹配
+        val queryParams: Map<String, Any> = query.queryParams
+            .mapNotNull { (k, v) -> v?.let { k to it } }
+            .toMap()
         return getRoomDao().findPageListSuspend(
             queryParams,
             query.keywordsKey,
@@ -65,6 +72,7 @@ abstract class RoomPagingRepository<T : Any, Q : RoomPagingQuery, DB : BaseRoomD
                 when (result) {
                     is RequestResult.Success -> result.data ?: emptyList()
                     is RequestResult.Error -> throw AppErrorThrowable(result.error)
+                    is RequestResult.Progress -> emptyList()
                 }
             }
     }
