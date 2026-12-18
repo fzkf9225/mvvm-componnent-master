@@ -168,7 +168,7 @@ open class BaseNetworkRepository(
      * ```
      * fun uploadBatch(configs: List<UploadConfig>) =
      *     uploadMultiRequest(allowTransientRetry = false) { onProgress ->
-     *         api.multipartUploader().uploadMulti<MinioVo>(configs, onProgress = onProgress)
+     *         fileApi.uploader().uploadMulti<MinioVo>(configs, onProgress = onProgress)
      *     }
      * ```
      */
@@ -236,7 +236,7 @@ open class BaseNetworkRepository(
      *
      * ```
      * fun upload(config: UploadConfig) = uploadRequest(allowTransientRetry = false) { onProgress ->
-     *     api.multipartUploader().upload<MinioVo>(config, onProgress)
+     *     fileApi.uploader().upload<MinioVo>(config, onProgress)
      * }
      * ```
      */

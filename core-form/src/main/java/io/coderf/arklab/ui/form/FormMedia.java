@@ -54,7 +54,7 @@ import io.coderf.arklab.ui.viewmodel.FormMediaUploadViewModel;
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/12/7 自动上传：FormMediaUploadViewModel + NetworkRequestUiBinder
+ * @updated 2026/12/18 仅 autoUpload 时绑定 FormMediaUploadViewModel
  */
 public abstract class FormMedia extends CornerConstraintLayout implements FormValidatable {
     public static final String TAG = "FormUi";
@@ -266,10 +266,20 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
      */
     protected boolean autoUpload = false;
     /**
-     * 自动上传 ViewModel（bindLifecycle 中创建）
+     * 自动上传 ViewModel（仅 {@code autoUpload == true} 时创建）
      */
     @Nullable
     protected FormMediaUploadViewModel uploadViewModel;
+    /**
+     * {@code bindLifecycle} 传入的页面，供之后打开自动上传时补绑 ViewModel。
+     */
+    @Nullable
+    private LifecycleOwner uploadLifecycleOwner;
+    /**
+     * 同页多 Form 的 ViewModel key 前缀，与 {@link #bindUploadViewModel} 的 typeTag 一致。
+     */
+    @Nullable
+    private String uploadTypeTag;
     /**
      * 右上角占位按钮图片
      */
@@ -458,9 +468,13 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
 
     /**
      * 是否开启选完即传。
+     * 若已 {@code bindLifecycle} 且打开自动上传，会补绑上传 ViewModel。
      */
     public void setAutoUpload(boolean autoUpload) {
         this.autoUpload = autoUpload;
+        if (autoUpload) {
+            ensureUploadViewModel();
+        }
     }
 
     public boolean isAutoUpload() {
@@ -480,10 +494,31 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
     }
 
     /**
-     * 创建上传 ViewModel、绑定页面 RequestUi、观察状态。
+     * 记录页面并在 {@code autoUpload == true} 时创建上传 ViewModel、绑定 RequestUi、观察状态。
      * 子类 {@code bindLifecycle} 开头应调用；{@code typeTag} 用于同页多 Form 的 ViewModel key。
+     * {@code autoUpload == false} 时不创建 ViewModel，避免无上传场景的多余开销。
      */
     protected void bindUploadViewModel(@NonNull LifecycleOwner owner, @NonNull String typeTag) {
+        this.uploadLifecycleOwner = owner;
+        this.uploadTypeTag = typeTag;
+        if (!autoUpload) {
+            return;
+        }
+        ensureUploadViewModel();
+    }
+
+    /**
+     * 按已记录的 LifecycleOwner 创建并绑定上传 ViewModel；已创建则直接返回。
+     */
+    private void ensureUploadViewModel() {
+        if (uploadViewModel != null) {
+            return;
+        }
+        LifecycleOwner owner = uploadLifecycleOwner;
+        String typeTag = uploadTypeTag;
+        if (owner == null || typeTag == null) {
+            return;
+        }
         if (!(owner instanceof ViewModelStoreOwner)) {
             throw new IllegalArgumentException(
                     "bindLifecycle LifecycleOwner must be a ViewModelStoreOwner (Activity/Fragment)");
@@ -541,6 +576,7 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
      * 统一附件上传入口（走 FormMediaUploadViewModel）。
      */
     protected void uploadAttachments(@Nullable List<AttachmentBean> attachmentList) {
+        ensureUploadViewModel();
         if (uploadViewModel == null) {
             throw new IllegalStateException("bindLifecycle must be called before upload");
         }

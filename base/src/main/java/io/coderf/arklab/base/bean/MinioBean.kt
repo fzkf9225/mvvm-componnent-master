@@ -1,4 +1,4 @@
-package io.coderf.arklab.demo.bean
+package io.coderf.arklab.base.bean
 
 /**
  * 对齐后端 Minio 上传返回体（直接返回，无 code/msg 信封）。

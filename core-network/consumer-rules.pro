@@ -16,6 +16,15 @@
     <methods>;
 }
 
+# 文件仓库模板：业务侧继承覆写 uploadUrl/buildExtraFields 等扩展点，保留公开继承面
+-keep class io.coderf.arklab.core.network.repository.FileRepositoryImpl {
+    protected <methods>;
+    public <methods>;
+}
+-keep interface io.coderf.arklab.core.network.api.FileApiService {
+    <methods>;
+}
+
 # RepositoryFactory 反射创建宿主 Repository 子类，构造器不可被 R8 裁剪
 -keepclassmembers class * extends io.coderf.arklab.common.base.BaseRepository {
     <init>(...);

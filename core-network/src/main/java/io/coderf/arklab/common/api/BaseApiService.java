@@ -1,7 +1,6 @@
 package io.coderf.arklab.common.api;
 
 
-import io.coderf.arklab.core.network.upload.Uploader;
 import io.reactivex.rxjava3.core.Observable;
 import okhttp3.ResponseBody;
 import retrofit2.http.GET;
@@ -11,13 +10,13 @@ import retrofit2.http.Url;
 
 /**
  * API 基接口：由 {@link ApiRetrofit#getApiService} 经 {@link io.coderf.arklab.common.impl.ApiServiceWrapper}
- * 装饰后提供 {@link #getRetrofit()} 与 Uploader 工厂方法。
+ * 装饰后提供 {@link #getRetrofit()}。
  *
  * @author fz
- * @version 1.1
+ * @version 1.3
  * @since 1.0
  * @created 2019/7/30
- * @updated 2026/12/17
+ * @updated 2026/12/18
  */
 public interface BaseApiService {
 
@@ -37,23 +36,6 @@ public interface BaseApiService {
      * @param retrofit ApiRetrofit 实例
      */
     void setRetrofit(ApiRetrofit retrofit);
-
-    /**
-     * 业务服务器 multipart 上传（共用本 ApiRetrofit 的 OkHttp / Converter）。
-     */
-    Uploader multipartUploader();
-
-    /**
-     * OSS / MinIO 直传（不走 OkHttp 鉴权链）。
-     */
-    Uploader ossUploader();
-
-    /**
-     * 按 key 取已在 {@link ApiRetrofit} 上注册的扩展 Uploader。
-     *
-     * @param key 注册名
-     */
-    Uploader uploader(String key);
 
     /**
      * 大文件官方建议用 @Streaming 来进行注解，不然会出现IO异常，小文件可以忽略不注入

@@ -4,7 +4,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
-import android.text.TextUtils
 import androidx.activity.result.contract.ActivityResultContracts
 import dagger.hilt.android.AndroidEntryPoint
 import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
@@ -13,7 +12,7 @@ import io.coderf.arklab.demo.databinding.ActivityUploadBinding
 import io.coderf.arklab.demo.viewmodel.UploadViewModel
 
 /**
- * 上传 Demo：Hilt 注入仓库（内部仅 [io.coderf.arklab.ui.api.FileApiService]）。
+ * 上传 Demo：Hilt 注入仓库（内部仅 [io.coderf.arklab.core.network.api.FileApiService]）。
  *
  * @author fz
  * @version 1.3

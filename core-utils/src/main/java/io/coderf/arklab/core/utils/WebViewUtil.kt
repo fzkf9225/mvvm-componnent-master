@@ -90,9 +90,7 @@ object WebViewUtil {
             } else {
                 WebSettings.LOAD_DEFAULT
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                safeBrowsingEnabled = true
-            }
+            safeBrowsingEnabled = true
         }
         applyCommonHostHints(webView)
     }
@@ -156,7 +154,7 @@ object WebViewUtil {
     @JvmStatic
     fun appendUserAgent(webView: WebView, suffix: String) {
         requireWebView(webView)
-        if (suffix.isNullOrBlank()) return
+        if (suffix.isBlank()) return
         val settings = webView.settings
         val current = settings.userAgentString.orEmpty()
         val token = suffix.trim()
@@ -183,7 +181,7 @@ object WebViewUtil {
 
     /** WebView 业务必填：无实例无法配置，边界明确失败。 */
     private fun requireWebView(webView: WebView) {
-        requireNotNull(webView) { "WebView must not be null" }
+
     }
 
     @JvmStatic

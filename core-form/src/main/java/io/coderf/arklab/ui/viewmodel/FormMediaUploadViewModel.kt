@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import java.lang.reflect.Type
 
 /**
- * 表单媒体自动上传：经 [MediaUploadConfig.fileApiService.multipartUploader]，
+ * 表单媒体自动上传：经 [MediaUploadConfig.fileApiService.uploader]，
  * 进度以 [RequestResult.Progress] 交给本 ViewModel 更新 UI。
  *
  * @author fz
@@ -74,7 +74,7 @@ class FormMediaUploadViewModel(
                 .build()
             callbackFlow {
                 try {
-                    val data = fileApi.multipartUploader().upload<Map<String, Any?>>(config, MAP_TYPE) { written, total ->
+                    val data = fileApi.uploader().upload<Map<String, Any?>>(config, MAP_TYPE) { written, total ->
                         val percent = if (total > 0L) {
                             ((written * 100) / total).toInt().coerceIn(0, 100)
                         } else {
@@ -103,7 +103,7 @@ class FormMediaUploadViewModel(
                     emitStatus(mobileId, UploadStatusEnum.UPLOADING, p.percent.toString())
                 },
                 onSuccess = { body ->
-                    attachment.setUploadInfo(body)
+                    attachment.uploadInfo = body
                     emitStatus(mobileId, UploadStatusEnum.SUCCESS, "上传成功")
                 },
                 onError = {

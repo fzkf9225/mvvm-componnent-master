@@ -3,6 +3,7 @@ package io.coderf.arklab.core.network.upload
 import android.webkit.MimeTypeMap
 import io.coderf.arklab.common.api.ApiRetrofit
 import io.coderf.arklab.common.base.BaseException
+import io.coderf.arklab.common.impl.DefaultExceptionConverter
 import io.coderf.arklab.common.utils.log.LogUtil
 import io.coderf.arklab.core.network.UploadProgressListener
 import kotlinx.coroutines.CancellationException
@@ -29,9 +30,9 @@ import java.util.concurrent.TimeUnit
  * 包装 body（Builder 须 `addRequestProcessor(ProgressRequestProcessor())`）。
  *
  * @author fz
- * @version 3.0
+ * @version 3.1
  * @since 1.0
- * @updated 2026/12/17
+ * @updated 2026/12/18
  */
 class MultipartUploader(
     private val apiRetrofit: ApiRetrofit
@@ -119,7 +120,7 @@ class MultipartUploader(
                         TAG,
                         "upload http failed taskId=${config.taskId} code=${resp.code} body=$raw"
                     )
-                    throw BaseException(raw.ifBlank { "HTTP ${resp.code}" }, resp.code.toString())
+                    throw DefaultExceptionConverter().convertHttpFailure(resp.code, raw)
                 }
                 try {
                     val replay = raw.toResponseBody(responseBody?.contentType())

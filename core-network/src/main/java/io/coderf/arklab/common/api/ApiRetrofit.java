@@ -14,8 +14,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 import io.coderf.arklab.common.base.BaseConverterFactory;
@@ -25,8 +25,10 @@ import io.coderf.arklab.common.inter.RequestHeaderProvider;
 import io.coderf.arklab.common.inter.RetryService;
 import io.coderf.arklab.core.network.RequestProcessor;
 import io.coderf.arklab.core.network.TokenRefresher;
+import io.coderf.arklab.core.network.upload.MultipartUploader;
 import io.coderf.arklab.core.network.upload.OssUploader;
 import io.coderf.arklab.core.network.upload.Uploader;
+import io.coderf.arklab.core.network.upload.UploaderFactory;
 import io.coderf.arklab.common.utils.log.LogUtil;
 import okhttp3.Headers;
 import okhttp3.Interceptor;
@@ -52,6 +54,7 @@ import retrofit2.adapter.rxjava3.RxJava3CallAdapterFactory;
  *   <li>业务半静态头：{@link Builder#setHeaderProvider}（{@link RequestHeaderProvider}）</li>
  *   <li>鉴权动态头：{@link Builder#setErrorService} → {@link ErrorService#defaultRequestHeader}</li>
  *   <li>TraceId / 公共参数 / 验签：{@link Builder#addRequestProcessor}</li>
+ *   <li>证书固定 / Cookie / Cache 等客户端选项：{@link Builder#configureClient}</li>
  * </ul>
  *
  * @update 2026/4/21 10:18
@@ -59,7 +62,7 @@ import retrofit2.adapter.rxjava3.RxJava3CallAdapterFactory;
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/12/14
+ * @updated 2026/12/18
  */
 public class ApiRetrofit {
     public static final String TAG = ApiRetrofit.class.getSimpleName();
@@ -67,8 +70,8 @@ public class ApiRetrofit {
     private static final Annotation[] EMPTY_ANNOTATIONS = new Annotation[0];
 
     private final Builder builder;
-    /** 实例级扩展 Uploader（multipart/oss 由 Wrapper 直接创建）。 */
-    private final ConcurrentHashMap<String, Uploader> uploaderRegistry = new ConcurrentHashMap<>();
+    /** 本实例绑定的 Uploader；首次 {@link #getUploader()} 时按 Builder 配置创建。 */
+    private volatile Uploader uploader;
 
     private ApiRetrofit(Builder builder) {
         this.builder = builder;
@@ -79,21 +82,37 @@ public class ApiRetrofit {
     }
 
     /**
-     * 注册扩展 Uploader（业务自定义通道）；内置 multipart/oss 无需注册。
+     * 本客户端绑定的上传执行器。
+     * <p>优先 {@link Builder#setUploader(Uploader)} 实例，其次 {@link Builder#setUploader(UploaderFactory)}，
+     * 都未设置时默认 {@link MultipartUploader}。</p>
      */
-    public void registerUploader(String key, Uploader uploader) {
-        if (key == null || key.isEmpty() || uploader == null) {
-            throw new IllegalArgumentException("registerUploader key/uploader must not be null");
+    public Uploader getUploader() {
+        Uploader local = uploader;
+        if (local != null) {
+            return local;
         }
-        uploaderRegistry.put(key, uploader);
+        synchronized (this) {
+            if (uploader == null) {
+                uploader = createBoundUploader();
+            }
+            return uploader;
+        }
     }
 
-    /** @return 已注册扩展 Uploader；未注册返回 null */
-    public Uploader getUploader(String key) {
-        if (key == null) {
-            return null;
+    private Uploader createBoundUploader() {
+        Uploader instance = builder.getUploader();
+        if (instance != null) {
+            return instance;
         }
-        return uploaderRegistry.get(key);
+        UploaderFactory factory = builder.getUploaderFactory();
+        if (factory != null) {
+            Uploader created = factory.create(this);
+            if (created == null) {
+                throw new IllegalStateException("UploaderFactory 返回 null");
+            }
+            return created;
+        }
+        return new MultipartUploader(this);
     }
 
     /** OSS 直传默认凭证（Builder#setOssOptions）。 */
@@ -310,6 +329,10 @@ public class ApiRetrofit {
          */
         private final List<Interceptor> networkInterceptorList = new ArrayList<>();
         /**
+         * 内置链装配完成后的 OkHttp 客户端配置（证书固定、Cookie、Cache 等）
+         */
+        private Consumer<OkHttpClient.Builder> clientConfigurator;
+        /**
          * debug 下 printLog peek 响应体上限（字节），默认 1MB
          */
         private long logBodyMaxBytes = DEFAULT_LOG_BODY_MAX_BYTES;
@@ -354,10 +377,46 @@ public class ApiRetrofit {
          * OSS 直传默认凭证（可选）
          */
         private OssUploader.OssOptions ossOptions = null;
+        /**
+         * 已构造的 Uploader（不依赖本 ApiRetrofit 时可直接注入）
+         */
+        private Uploader uploader = null;
+        /**
+         * 构建完成后创建 Uploader（内置 MultipartUploader / OssUploader 需要本客户端）
+         */
+        private UploaderFactory uploaderFactory = null;
 
         public Builder setSuccessCode(String successCode) {
             this.successCode = successCode;
             return this;
+        }
+
+        /**
+         * 注入已构造的 Uploader。内置实现请用 {@link #setUploader(UploaderFactory)}，
+         * 例如 {@code MultipartUploader::new} / {@code OssUploader::new}。
+         */
+        public Builder setUploader(Uploader uploader) {
+            this.uploader = uploader;
+            this.uploaderFactory = null;
+            return this;
+        }
+
+        /**
+         * 指定本客户端 Uploader 工厂；ApiRetrofit 构建完成后调用。
+         * Kotlin 可写 {@code setUploader(::MultipartUploader)} / {@code setUploader(::OssUploader)}。
+         */
+        public Builder setUploader(UploaderFactory uploaderFactory) {
+            this.uploaderFactory = uploaderFactory;
+            this.uploader = null;
+            return this;
+        }
+
+        public Uploader getUploader() {
+            return uploader;
+        }
+
+        public UploaderFactory getUploaderFactory() {
+            return uploaderFactory;
         }
 
         /** 设置本客户端 OSS 直传默认凭证。 */
@@ -436,6 +495,13 @@ public class ApiRetrofit {
             return this;
         }
 
+        /**
+         * 是否跳过默认信封拆包。默认 {@code false}：解析外层 {@code code/msg/data}，接口拿到 {@code data}。
+         * {@code true} 时按接口声明类型解析整段 JSON，仍会拦截业务失败信封。
+         *
+         * @param jumpAutoParse 是否跳过自动拆包
+         * @return this
+         */
         public Builder setJumpAutoParse(boolean jumpAutoParse) {
             this.jumpAutoParse = jumpAutoParse;
             return this;
@@ -459,8 +525,26 @@ public class ApiRetrofit {
             return this;
         }
 
+        /**
+         * 完全接管 OkHttpClient。传入后<strong>不会</strong>再装配内置头、
+         * {@link #addRequestProcessor}、{@link #addInterceptor}、超时与 {@link #configureClient}。
+         * 仅在需要替换整条客户端时使用；证书固定 / Cookie / Cache 请优先 {@link #configureClient}。
+         */
         public Builder setClient(OkHttpClient okHttpClient) {
             this.client = okHttpClient;
+            return this;
+        }
+
+        /**
+         * 在内置拦截器、超时与网络层拦截器装配完成之后，配置 {@link OkHttpClient.Builder}。
+         * 适合 {@code certificatePinner}、{@code cookieJar}、{@code cache}、自定义 DNS / 代理等，
+         * 且不会拆掉内置头与 {@link RequestProcessor} 链。多次调用时以后一次为准。
+         * {@link #setClient} 完全接管时本回调不生效。
+         *
+         * @param configurator 对即将 {@code build()} 的 Builder 做补充配置；{@code null} 表示清除
+         */
+        public Builder configureClient(Consumer<OkHttpClient.Builder> configurator) {
+            this.clientConfigurator = configurator;
             return this;
         }
 
@@ -592,6 +676,7 @@ public class ApiRetrofit {
             final String systemRef = system;
             final List<RequestProcessor> processorsSnapshot =
                     Collections.unmodifiableList(new ArrayList<>(requestProcessorList));
+            final Consumer<OkHttpClient.Builder> clientConfiguratorRef = clientConfigurator;
 
             if (client == null) {
                 final long peekLogBytes = logBodyMaxBytes;
@@ -674,6 +759,9 @@ public class ApiRetrofit {
                         build.addNetworkInterceptor(interceptor);
                     }
                 }
+                if (clientConfiguratorRef != null) {
+                    clientConfiguratorRef.accept(build);
+                }
                 client = build.build();
             }
             if (converterFactory == null) {
@@ -742,6 +830,11 @@ public class ApiRetrofit {
 
         public List<Interceptor> getNetworkInterceptorList() {
             return networkInterceptorList;
+        }
+
+        /** 构建期登记的 OkHttp 补充配置；未设置时为 null。 */
+        public Consumer<OkHttpClient.Builder> getClientConfigurator() {
+            return clientConfigurator;
         }
 
         public long getLogBodyMaxBytes() {

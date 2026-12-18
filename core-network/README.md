@@ -1,13 +1,74 @@
 # core-network
 
-网络层：Retrofit / OkHttp、Repository 基类、**文件上传（BaseApiService → Uploader）**、`RequestProcessor`，以及 `RequestOptions` / `RequestResult` / `RequestUi`。
+网络层：Retrofit / OkHttp、Repository 基类、**文件上传（FileApiService → Uploader）**、`RequestProcessor`，以及 `RequestOptions` / `RequestResult` / `RequestUi`。
 
-当前版本：**2.3.0**  
-Maven：`io.coderf.arklab.core:network:2.3.0`  
+当前版本：**2.5.0**  
+Maven：`io.coderf.arklab.core:network:2.5.0`  
 namespace：`io.coderf.arklab.core.network`  
 建议同升 **core-base ≥ 2.7.0**（`RequestResult.Progress`）。
 
 ---
+## 2.5.0
+
+兼容增补：OkHttp 客户端级配置不必拆掉内置链；错误映射收口超时 / HTTP 401 / 上传失败文案。
+
+| 项 | 说明 |
+|----|------|
+| `Builder.configureClient` | 内置拦截器、超时、网络层拦截器之后回调 `OkHttpClient.Builder`。证书固定、Cookie、Cache、DNS、代理走这里 |
+| `Builder.setClient` | 仍为完全接管；会跳过内置头 / Processor / 拦截器 / 超时 / `configureClient` |
+| 协程 `timeoutMs` | `TimeoutCancellationException` 映射为超时，不再落成未知错误 |
+| HTTP 401 无业务信封 | 转为登录过期码 `401`，刷新失败后 Host 可跳登录 |
+| 上传 HTTP 失败 | 与普通接口共用 `DefaultExceptionConverter`，优先展示业务 `msg` |
+
+```java
+new ApiRetrofit.Builder(context)
+    .setBaseUrl(url)
+    .configureClient(builder -> builder.certificatePinner(pinner))
+    .builder();
+```
+
+仓库数据面仍是：
+
+```kotlin
+request(
+    enableAuthRetry = true,
+    retryPolicy = null,
+    timeoutMs = null,
+    allowTransientRetry = true
+) { api.load() }
+```
+
+写操作传 `allowTransientRetry = false`。Loading / Toast 只在 ViewModel `launchRequest(RequestOptions)` 配置。
+
+- 项目中接入只需`AppFileRepository`继承`FileRepositoryImpl`，注入`FileApiServiceModule`
+```kotlin
+    @Provides
+    fun provideMinioApiService(
+        application: Application,
+        appPropertiesConfig: AppPropertiesConfig,
+        errorService: ErrorService,
+        tokenRefresher: TokenRefresher
+    ): FileApiService {
+        return ApiRetrofit.Builder(application)
+            .setSingleInstance(false)
+            .setBaseUrl(appPropertiesConfig.baseUrl)
+            .setProtocolVersion(appPropertiesConfig.protocolVersion)
+            .setErrorService(errorService)
+            .setTokenRefresher(tokenRefresher)
+            .setSuccessCode(ResponseCode.SUCCESS)
+            .setJumpAutoParse(true)
+            .addRequestProcessor(ProgressRequestProcessor())
+            .setUploader(::MultipartUploader)//指定上传Uploader
+            .builder()
+            .getApiService(FileApiService::class.java)
+    }
+```
+或者我们自定义
+```kotlin
+.setUploader { MyUploader(it) }   // 需要绑定本客户端
+.setUploader(alreadyBuiltUploader) // 已构造实例
+```
+
 ## 2.3.0
 
 ### RequestProcessor
@@ -18,7 +79,7 @@ namespace：`io.coderf.arklab.core.network`
 
 | 项 | 说明 |
 |----|------|
-| 入口 | 只注入 `FileApiService`；`multipartUploader()` / `ossUploader()`（ApiServiceWrapper） |
+| 入口 | 只注入 `FileApiService`；`uploader()`（Builder 上 `setUploader` 绑定，默认 MultipartUploader） |
 | 解析 | 复用本实例 `Converter`（`setJumpAutoParse` / `setConverterFactory`），无独立 UploadResponseParser |
 | 进度 | `RequestResult.Progress`；ViewModel `collectRequest(onProgress=…)`；Repository 用 `uploadRequest` |
 | OSS | AWS SDK；`setOssOptions`；**不**走 OkHttp 鉴权 / Processor |
@@ -31,13 +92,14 @@ namespace：`io.coderf.arklab.core.network`
         .addRequestProcessor(TraceIdRequestProcessor())
         .addRequestProcessor(ProgressRequestProcessor())
         .addRequestProcessor(SignRequestProcessor(MockSignCalculator(appId)))
+        .setUploader(::MultipartUploader) // 或 ::OssUploader / 自定义 Uploader
         .builder()
         .getApiService(FileApiService::class.java)
 
 class FileRepo @Inject constructor(private val api: FileApiService) :
     BaseNetworkRepository(api) {
     fun upload(config: UploadConfig) = uploadRequest(allowTransientRetry = false) { onProgress ->
-        api.multipartUploader().upload<MinioVo>(config, onProgress)
+        api.uploader().upload<MinioVo>(config, onProgress)
     }
 }
 
@@ -223,8 +285,8 @@ Loading 可取消（配合 **core-base ≥1.9.0**）：
 
 - `ApiRetrofit`、拦截器、错误与重试扩展点
 - `BaseNetworkRepository` 与统一请求封装
-- **上传** `BaseApiService.multipartUploader()`（见 §2.4.0）
-- 新写法优先 `request(RequestOptions) { … }`，避免再扩 `sendRequest` 重载
+- **上传** `FileApiService.uploader()`（见 §2.3.0；Uploader 在 `ApiRetrofit.Builder.setUploader` 绑定）
+- 新写法优先仓库 `request { … }`，UI 选项放在 ViewModel `launchRequest(RequestOptions)`
 
 ---
 
@@ -243,7 +305,7 @@ Loading 可取消（配合 **core-base ≥1.9.0**）：
 需要 HTTP / Repository 网络栈时：
 
 ```gradle
-implementation 'io.coderf.arklab.core:network:2.1.0'
+implementation 'io.coderf.arklab.core:network:2.5.0'
 // 或
 implementation project(':core-network')
 ```
@@ -256,52 +318,40 @@ implementation project(':core-network')
 
 ## 1.8.0 / 1.6.0 主要用法
 
-### RequestOptions（协程栈）
+### 仓库 request 与 ViewModel RequestOptions
+
+数据面在 Repository；Loading / Toast / 取消策略在 ViewModel。
 
 ```kotlin
-// 默认：Loading + 错误交 UI + 鉴权重试 + 瞬时失败退避 + Loading 不可取消
-request { api.loadProfile() }
-
-// 可取消 Loading：取消请求后留在本页（须配合 ViewModel.launchUiRequest）
-request(RequestOptions.cancellable()) { api.getDetail(id) }
-
-// 可取消并离开当前页
-request(RequestOptions.cancellableExit()) { api.bootstrap() }
-
-// 静默：无 Loading、不交错误 UI（仍可 collect RequestResult.Error）
-request(RequestOptions.silent()) { api.heartbeat() }
-
-// 有 Loading，不弹 Toast（对齐旧 setShowToast(false)）
-request(RequestOptions.noToast()) { api.submit() }
-
-// 登录 / 验证码：关闭鉴权刷新；关键提交通常保持不可取消（None）
-request(
-    RequestOptions.builder()
-        .enableAuthRetry(false)
-        .retryPolicy(RetryPolicy.None)
-        .build()
+// Repository
+fun loadProfile() = request { api.loadProfile() }
+fun save(body: Body) = request(allowTransientRetry = false) { api.save(body) }
+fun login(body: LoginBody) = request(
+    enableAuthRetry = false,
+    allowTransientRetry = false
 ) { api.login(body) }
+fun slow() = request(timeoutMs = 15_000) { api.slow() }
 
-// 自定义 Toast 文案 / 协程层超时（不改写 OkHttp 超时）
-request(
-    RequestOptions.builder()
-        .errorToastMessage("提交失败，请稍后重试")
-        .timeoutMs(15_000)
-        .loadingCancelPolicy(LoadingCancelPolicy.CancelRequest)
-        .build()
-) { api.submit() }
+// ViewModel
+launchRequest { loadProfile().collectRequest { data -> ... } }
+launchRequest(RequestOptions.cancellable()) { ... }
+launchRequest(RequestOptions.noToast()) { ... }
 ```
 
-| 字段 / 工厂 | 含义 |
+| 仓库参数 | 含义 |
+|-------------|------|
+| `enableAuthRetry` | 是否走 `TokenRefresher`；登录 / 验证码 / refresh 自身传 `false` |
+| `retryPolicy` | 瞬时网络失败的指数退避；`null` 时按 `allowTransientRetry` 选 Default / None |
+| `timeoutMs` | 协程单次 attempt 超时；**不**改 OkHttp connect/read/write |
+| `allowTransientRetry` | 写操作传 `false`，避免重复提交 |
+
+| RequestOptions 字段 / 工厂 | 含义 |
 |-------------|------|
 | `deliverErrorToUi` | 是否 `RequestUi.showError` |
 | `showErrorToast` / `errorToastMessage` | Toast 开关与覆盖文案（仅 `deliverErrorToUi=true` 时生效） |
-| `enableAuthRetry` | 是否走 `TokenRefresher` |
-| `retryPolicy` | 瞬时网络失败的指数退避；`null` → `RetryPolicy.Default`；业务错误不走 |
-| `timeoutMs` | 协程单次 attempt 超时；**不**改 OkHttp connect/read/write |
 | `loadingCancelPolicy` | Loading 用户取消策略；默认 `None` |
-| `silent()` / `noToast()` / `noAuthRetry()` | 常用工厂 |
-| `cancellable()` / `cancellableExit()` | 可取消 Loading（1.8.0+） |
+| `silent()` / `noToast()` / `noLoading()` | 常用工厂 |
+| `cancellable()` / `cancellableExit()` | 可取消 Loading |
 
 ### ApiRetrofit.Builder 增量
 
@@ -312,7 +362,9 @@ new ApiRetrofit.Builder(context)
     .setTokenRefresher(tokenRefresher)   // 按实例挂鉴权，非进程全局
     .addNetworkInterceptor(logging)     // 网络层拦截器（1.6.0+）
     .setLogBodyMaxBytes(512 * 1024)     // debug peek 上限，默认 1MB
-    .addInterceptor(signInterceptor)    // 2.0.8+：验签由业务拦截器挂载，无内置默认签
+    .addRequestProcessor(signProcessor) // 验签 / TraceId / 公共参数
+    .configureClient(b -> b.certificatePinner(pinner)) // 客户端级选项，不拆内置链
+    .addInterceptor(signInterceptor)    // 需要看响应时再用拦截器
     .builder()
     .getApiService(ApiService.class);
 ```

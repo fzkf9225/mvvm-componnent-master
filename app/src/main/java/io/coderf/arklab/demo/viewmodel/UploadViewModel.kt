@@ -5,12 +5,12 @@ import android.net.Uri
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.coderf.arklab.base.repository.AppFileRepository
 import io.coderf.arklab.common.base.BaseViewModel
 import io.coderf.arklab.common.utils.log.LogUtil
 import io.coderf.arklab.core.bean.RequestOptions
 import io.coderf.arklab.core.bean.RequestResult
 import io.coderf.arklab.core.network.upload.UploadConfig
-import io.coderf.arklab.demo.repository.DemoUploadRepository
 import javax.inject.Inject
 
 /**
@@ -26,7 +26,7 @@ import javax.inject.Inject
 @HiltViewModel
 class UploadViewModel @Inject constructor(
     application: Application,
-    private val iRepository: DemoUploadRepository
+    private val iRepository: AppFileRepository
 ) : BaseViewModel(application) {
 
     private val _toast = MutableLiveData<String>()
@@ -45,7 +45,7 @@ class UploadViewModel @Inject constructor(
         launchRequest(
             RequestOptions.cancellable().copy(loadingMessage = loadingMsg, showLoading = false)
         ) {
-            iRepository.uploadMinio(config).collectRequest(
+            iRepository.upload(config).collectRequest(
                 onProgress = { p ->
                     _progress.postValue(p)
 //                    networkRequestUiHost.refreshLoading("$loadingMsg ${p.percent}%")
@@ -107,7 +107,7 @@ class UploadViewModel @Inject constructor(
         launchRequest(
             RequestOptions.cancellable().copy(loadingMessage = loadingMsg, showLoading = false)
         ) {
-            val vo = iRepository.uploadMinio(config).awaitSuccess { p ->
+            val vo = iRepository.upload(config).awaitSuccess { p ->
                 _progress.postValue(p)
 //                networkRequestUiHost.refreshLoading("$loadingMsg ${p.percent}%")
             }

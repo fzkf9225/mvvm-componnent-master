@@ -18,7 +18,7 @@ import io.coderf.arklab.log.FileLogLevel;
 import io.coderf.arklab.log.LogConfig;
 import io.coderf.arklab.mqtt.Mqtt;
 import io.coderf.arklab.ws.Ws;
-import io.coderf.arklab.ui.api.FileApiService;
+import io.coderf.arklab.core.network.api.FileApiService;
 import io.coderf.arklab.ui.api.MediaUploadConfig;
 import io.coderf.arklab.ui.helper.CalendarDataSource;
 import io.coderf.arklab.user.api.UserAccountHelper;
