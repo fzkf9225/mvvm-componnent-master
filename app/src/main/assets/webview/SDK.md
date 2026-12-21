@@ -103,7 +103,7 @@ await ArkBridge.storage.clear({ secure: false });
 
 - H5 `register`：只是 JS 别名。  
 - Native 扩展：子类 `WebViewActivity.registerBridgePlugins`，实现 `BridgePlugin`，流式结果用 `ctx.success(data, true)`。  
-- 详见 [core-base/WEBVIEW.md](../../../../core-base/WEBVIEW.md)。
+- 详见 [core-webview/WEBVIEW.md](../../../../core-webview/WEBVIEW.md)。
 
 ## Vue / React 示意
 

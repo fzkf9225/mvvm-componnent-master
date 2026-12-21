@@ -48,12 +48,19 @@ import java.util.Random
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/12/17
+ * @updated 2026/12/21
  */
 object FileUtil {
     private const val TAG = "FileUtils"
     private const val BUFFER_SIZE = 4096
     private const val LARGE_BUFFER_SIZE = 1024 * 1024
+
+    /**
+     * 进程级默认目录名。由宿主 Application 或 [setDefaultFolderName] 写入；
+     * 调用方传入的 preferredFolderName 优先于该值。
+     */
+    @Volatile
+    private var defaultFolderName: String? = null
 
     /** 分隔符. */
     const val FILE_EXTENSION_SEPARATOR: String = "."
@@ -487,19 +494,59 @@ object FileUtil {
         getDefaultBasePath(context, null)
 
     /**
-     * 优先使用业务指定的目录名；为空时从包名提取应用标识。
+     * 设置进程级默认目录名。空串会清掉全局值，后续回退到包名最后一段。
+     * 控件或调用方传入的 preferredFolderName 仍然优先。
+     */
+    @JvmStatic
+    fun setDefaultFolderName(folderName: String?) {
+        defaultFolderName = folderName?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * 当前进程级默认目录名；未配置时返回 null。
+     */
+    @JvmStatic
+    fun getDefaultFolderName(): String? = defaultFolderName
+
+    /**
+     * 解析默认目录名，优先级：
+     * 1. 调用方传入的 [preferredFolderName]
+     * 2. [setDefaultFolderName] 写入的全局目录名
+     * 3. 包名最后一段，例如 `cn.com.uacs.dlap.serm` → `serm`
      */
     @JvmStatic
     fun getDefaultBasePath(context: Context?, preferredFolderName: String?): String {
-        if (!TextUtils.isEmpty(preferredFolderName)) {
-            return preferredFolderName!!
+        return resolveDefaultBasePath(context?.packageName, preferredFolderName)
+    }
+
+    /**
+     * 与 [getDefaultBasePath] 相同的解析规则，便于在无 Context 场景复用。
+     */
+    @JvmStatic
+    fun resolveDefaultBasePath(packageName: String?, preferredFolderName: String?): String {
+        val preferred = preferredFolderName?.trim().orEmpty()
+        if (preferred.isNotEmpty()) {
+            return preferred
         }
-        if (context == null) return ""
-        val packageName = context.packageName ?: return ""
-        val packageArr = packageName.split(".")
-        if (packageArr.isEmpty()) return ""
-        if (packageArr.size == 1) return packageArr[0]
-        return packageArr[1]
+        val global = defaultFolderName
+        if (!global.isNullOrEmpty()) {
+            return global
+        }
+        return resolvePackageFolderName(packageName)
+    }
+
+    /**
+     * 从包名取应用目录标识：使用最后一段，避免落到 `cn` / `com` 这类前缀。
+     */
+    @JvmStatic
+    fun resolvePackageFolderName(packageName: String?): String {
+        if (packageName.isNullOrBlank()) {
+            return ""
+        }
+        val parts = packageName.split('.')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        return parts.lastOrNull().orEmpty()
     }
 
     @JvmStatic

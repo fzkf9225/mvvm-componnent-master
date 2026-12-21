@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="CustomViewfinderView">
+        <attr name="lineColor" format="color" />
+        <!-- 四边角颜色 -->
+        <attr name="cornerColor" format="color" />
+        <!-- 扫描框宽度 -->
+        <attr name="scanFrameWidth" format="dimension" />
+        <!-- 扫描框高度 -->
+        <attr name="scanFrameHeight" format="dimension" />
+    </declare-styleable>
+</resources>

@@ -4,8 +4,8 @@
 
 | 项 | 值                                    |
 |----|--------------------------------------|
-| 当前版本 | **4.2.2**                            |
-| Maven | `io.coderf.arklab.media:media:4.2.2` |
+| 当前版本 | **4.3.0**                            |
+| Maven | `io.coderf.arklab.media:media:4.3.0` |
 | namespace | `io.coderf.arklab.media`             |
 | Gradle 模块 | `:core-media`（原 `:commonmedia`）      |
 
@@ -28,16 +28,16 @@
 |------|------|
 | 业务 module（如 `:user`） | 只注入 `:base` 的 `MediaGateway`；由 app 的 `MediaHelperGateway` 适配 |
 | 框架 UI（`core-form` Form*） | 可直连 `MediaHelper` / `MediaBuilder`（Form 已自动设 Result key 前缀；可用 `app:chooseType`） |
-| WebView 选图增强 | `MediaWebViewActivity` + `MediaWebChromeClient`；`WebViewHelper.show(…, MediaWebViewActivity.class)` |
+| WebView 选图增强 | 本轮已删除 `MediaWebViewActivity` / `MediaWebChromeClient`；以后如需再以 `core-webview-media` 加回 |
 | Demo / 组装层 | 可直连 `MediaHelper` 验证全能力 |
 | 自定义相机预览控件 | 用 `core-base` 的 `CameraHelper` / `CameraView`，**不是** `MediaHelper.camera()`（后者调系统相机） |
-| 大图预览 | `core-base` 的 `PreviewPhotoDialog`；Gateway.`previewImages` 已适配到该 Dialog |
+| 大图预览 | `core-gallery` 的 `PreviewPhotoDialog`；半屏相册构造 `PreviewItem` |
 
 ---
 
 ## 依赖
 
-- 工程内：`api project(':core-log')`、`implementation project(':core-utils')`、`implementation project(':core-base')`（半屏 Adapter 走 `BaseVb*`，需 ViewBinding）
+- 工程内：`api project(':core-log')`、`api project(':core-base')`、`api project(':core-gallery')`（半屏 Adapter 走 `BaseVb*`，需 ViewBinding；预览走 gallery）
 - Media3 Transformer / Effect / Common **1.11.1**（视频压缩）
 - 对外：`appcompat` / `material` / `activity` / `lifecycle` / Hilt / ExifInterface 等（见 `build.gradle`）
 
@@ -92,6 +92,22 @@ MediaHelper mediaHelper = new MediaBuilder(this)
     .setFileProviderAuthority(null)
     .builder();
 ```
+
+### 2.1 公共目录名
+
+拍照 / 压缩默认写入 `Pictures/{folder}/image`、`Movies/{folder}/video`。`folder` 按下面顺序解析：
+
+1. 控件或 `MediaBuilder.setDefaultImageSubPath` / `setDefaultVideoSubPath`、Form 的 `app:saveSubPath`
+2. Application 全局配置：`Config.setFolderName("uacs")` 或 `MediaConfig.setFolderName("uacs")`
+3. 包名最后一段，例如 `cn.com.uacs.dlap.serm` → `serm`
+
+```java
+// Application.onCreate
+Config.getInstance().setFolderName("uacs");
+// 或只接 media 时：
+MediaConfig.setFolderName("uacs");
+```
+
 
 ### 3. 选择器类型
 
@@ -158,6 +174,11 @@ mediaGateway.previewImages(uris, startIndex = 0)
 ---
 
 ## 版本变更
+
+### 4.3.0 — 2026-12-21
+
+- 删除 `MediaWebViewActivity` / `MediaWebChromeClient`
+- 显式依赖 `core-gallery`；半屏相册预览改为 `PreviewItem`
 
 ### 4.2.2 — 2026-12-15
 

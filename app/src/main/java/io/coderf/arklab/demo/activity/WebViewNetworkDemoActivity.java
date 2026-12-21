@@ -7,9 +7,9 @@ import android.os.Bundle;
 import android.text.TextUtils;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.activity.WebViewActivity;
-import io.coderf.arklab.common.enums.WebViewUrlTypeEnum;
-import io.coderf.arklab.common.webview.WebViewConfig;
+import io.coderf.arklab.webview.WebViewActivity;
+import io.coderf.arklab.webview.WebViewUrlTypeEnum;
+import io.coderf.arklab.webview.WebViewConfig;
 
 /**
  * WebView <b>网络页</b>演示：在 app 模块提供 Hilt 入口。

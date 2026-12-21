@@ -1,7 +1,7 @@
 # 五分钟快速入门
 
-> 对应各模块 `build.gradle` 发布号：**common `4.8.1`** · **core-base `2.5.0`** · **core-network `2.1.0`** · **core-db `2.1.0`** · **core-ui `1.3.3`** · **core-utils `1.2.5`** · **core-log `1.3.0`** · **core-form `3.10.1`** · **core-media `4.2.1`** · **core-speak `1.1.3`** · **core-ws `1.0.3`** · **core-mqtt `1.6.4`** · **core-gnss `4.1.3`**。主题为 **Material3 DayNight**（Views + Material Components，不是 Compose）。
-> **本轮：** MMKV Secure、Host `Channel<AppError>`、`allowTransientRetry`。见 [UPGRADE.md §0.0c](./UPGRADE.md#00c-本轮-base-250--network--db-210--form-3101--media--gnss--mqtt--ws)。
+> 对应各模块 `build.gradle` 发布号：**common `5.0.0`** · **core-base `3.0.0`** · **core-video `1.0.0`** · **core-scan `1.0.0`** · **core-gallery `1.0.0`** · **core-webview `1.0.0`** · **core-network `2.5.0`** · **core-db `2.1.2`** · **core-ui `1.3.3`** · **core-utils `1.3.0`** · **core-log `1.3.0`** · **core-form `4.0.0`** · **core-media `4.3.0`** · **core-speak `1.1.4`** · **core-ws `1.0.3`** · **core-mqtt `1.6.4`** · **core-gnss `4.2.0`**。主题为 **Material3 DayNight**（Views + Material Components，不是 Compose）。
+> **本轮：** 扫码 / 视频 / 预览 / WebView 拆成独立模块。见 [MIGRATION-3.0.0.md](./MIGRATION-3.0.0.md)、[UPGRADE.md §0.0e](./UPGRADE.md#00e-本轮-base-300-能力模块拆分)。
 > **core-base 2.2.0**：页面可走 DataBinding 或 ViewBinding（`BaseVb*`）；空壳页推荐 VB。见 [UPGRADE.md §0.0](./UPGRADE.md#00-core-base-220viewbinding-双轨兼容增补)。
 > 新代码只走协程：网络用 `BaseNetworkRepository`，本地库用 `RoomDataRepository`。RxJava3 的 `RepositoryImpl` / `RoomRepositoryImpl` 只留给存量，不要再写新接口。
 > 模块说明见 [MODULES.md](MODULES.md)。升级见 [UPGRADE.md](UPGRADE.md)。2.0 破坏性变更见 [MIGRATION-2.0.0.md](./MIGRATION-2.0.0.md)。
@@ -45,20 +45,24 @@
 
 ### 2.2 版本目录
 
-`libs.versions.toml` 按当前发布号填写。`common` 是门面，Maven 宿主仍要显式钉住 `core-base` / `core-network` / `core-db`，不要只升 `common`。`core-base` 请钉 **2.5.0**。
+`libs.versions.toml` 按当前发布号填写。`common` 是门面，Maven 宿主仍要显式钉住 `core-base` / `core-network` / `core-db`，不要只升 `common`。`core-base` 请钉 **3.0.0**。不走 `common` 时再按需钉 `core-video` / `core-scan` / `core-gallery` / `core-webview`。
 
 ```toml
 annotation = "3.3.2"
 roomProcessor = "1.2.0"
-coreForm = "3.10.1"
-coreGnss = "4.1.3"
-coreMedia = "4.2.1"
-commonVersion = "4.8.1"
-coreNetwork = "2.1.0"
-coreDb = "2.1.0"
-coreBase = "2.5.0"
+coreForm = "4.0.0"
+coreGnss = "4.2.0"
+coreMedia = "4.3.0"
+commonVersion = "5.0.0"
+coreNetwork = "2.5.0"
+coreDb = "2.1.2"
+coreBase = "3.0.0"
+coreVideo = "1.0.0"
+coreScan = "1.0.0"
+coreGallery = "1.0.0"
+coreWebview = "1.0.0"
 coreUi = "1.3.3"
-coreUtils = "1.2.5"
+coreUtils = "1.3.0"
 coreLog = "1.3.0"
 coreAutosize = "1.1.0"
 coreWs = "1.0.3"
@@ -66,6 +70,10 @@ coreMqtt = "1.6.4"
 [libraries]
 base-common = { module = "io.coderf.arklab.common:common", version.ref = "commonVersion" }
 base-core-base = { module = "io.coderf.arklab.core:base", version.ref = "coreBase" }
+base-core-video = { module = "io.coderf.arklab.core:video", version.ref = "coreVideo" }
+base-core-scan = { module = "io.coderf.arklab.core:scan", version.ref = "coreScan" }
+base-core-gallery = { module = "io.coderf.arklab.core:gallery", version.ref = "coreGallery" }
+base-core-webview = { module = "io.coderf.arklab.core:webview", version.ref = "coreWebview" }
 base-core-network = { module = "io.coderf.arklab.core:network", version.ref = "coreNetwork" }
 base-core-db = { module = "io.coderf.arklab.core:db", version.ref = "coreDb" }
 base-core-ui = { module = "io.coderf.arklab.core:ui", version.ref = "coreUi" }
@@ -81,7 +89,7 @@ base-annotation = { module = "io.coderf.arklab.annotation:annotation", version.r
 room-processor = { module = "io.coderf.arklab.room:room-processor", version.ref = "roomProcessor" }
 ```
 
-业务模块（建议显式钉 base，确保拿到 2.5.0 API）：
+业务模块（建议显式钉 base，确保拿到 3.0.0 API）：
 
 ```groovy
 implementation libs.base.common

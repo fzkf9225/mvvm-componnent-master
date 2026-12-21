@@ -28,9 +28,10 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-import io.coderf.arklab.common.widget.video.VideoPlayLaunchConfig;
-import io.coderf.arklab.common.widget.video.VideoPlayerHelper;
 import io.coderf.arklab.common.api.AppManager;
+import io.coderf.arklab.common.api.CapabilityRegistry;
+import io.coderf.arklab.common.inter.AttachmentPreviewLauncher;
+import io.coderf.arklab.common.inter.AttachmentVideoLauncher;
 import io.coderf.arklab.common.api.Config;
 import io.coderf.arklab.common.api.ConstantsHelper;
 import io.coderf.arklab.common.bean.AttachmentBean;
@@ -38,7 +39,6 @@ import io.coderf.arklab.common.enums.AttachmentTypeEnum;
 import io.coderf.arklab.common.utils.download.DownloadManager;
 import io.coderf.arklab.common.utils.log.LogUtil;
 import io.coderf.arklab.common.widget.dialog.MenuDialog;
-import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog;
 import io.coderf.arklab.core.utils.CollectionUtil;
 import io.coderf.arklab.core.utils.CoreExecutors;
 import io.coderf.arklab.core.utils.FileUtil;
@@ -603,15 +603,9 @@ public class AttachmentUtil {
         try {
             AttachmentTypeEnum mediaType = getMediaType(mContext, null, url);
             if (mediaType == AttachmentTypeEnum.IMAGE) {
-                new PreviewPhotoDialog(mContext)
-                        .createImageInfo(url)
-                        .currentPosition(0)
-                        .show();
+                openPreviewPaths(mContext, url);
             } else if (mediaType == AttachmentTypeEnum.VIDEO) {
-                VideoPlayerHelper.show(
-                        mContext,
-                        VideoPlayLaunchConfig.create(url).setTitle(url)
-                );
+                openVideo(mContext, url, url);
             } else if (mediaType == AttachmentTypeEnum.AUDIO) {
                 openWithViewIntent(mContext, Uri.parse(url), getMimeType(url));
             } else {
@@ -653,15 +647,9 @@ public class AttachmentUtil {
         String fileName = FileUtil.getFileNameByUrl(absolutePath);
         AttachmentTypeEnum mediaType = getMediaType(mContext, null, absolutePath);
         if (mediaType == AttachmentTypeEnum.IMAGE) {
-            new PreviewPhotoDialog(mContext)
-                    .createImageInfo(absolutePath)
-                    .currentPosition(0)
-                    .show();
+            openPreviewPaths(mContext, absolutePath);
         } else if (mediaType == AttachmentTypeEnum.VIDEO) {
-            VideoPlayerHelper.show(
-                    mContext,
-                    VideoPlayLaunchConfig.create(absolutePath).setTitle(fileName)
-            );
+            openVideo(mContext, absolutePath, fileName);
         } else {
             try {
                 File file = new File(absolutePath);
@@ -683,15 +671,9 @@ public class AttachmentUtil {
             Uri uri = Uri.parse(uriPath);
             AttachmentTypeEnum mediaType = getMediaType(mContext, null, uriPath);
             if (mediaType == AttachmentTypeEnum.IMAGE) {
-                new PreviewPhotoDialog(mContext)
-                        .createUriImageInfo(uri)
-                        .currentPosition(0)
-                        .show();
+                openPreviewUris(mContext, uri);
             } else if (mediaType == AttachmentTypeEnum.VIDEO) {
-                VideoPlayerHelper.show(
-                        mContext,
-                        VideoPlayLaunchConfig.create(uriPath).setTitle(uriPath)
-                );
+                openVideo(mContext, uriPath, uriPath);
             } else {
                 String type = mContext.getContentResolver().getType(uri);
                 openWithViewIntent(mContext, uri, TextUtils.isEmpty(type) ? getMimeType(uriPath) : type);
@@ -715,6 +697,33 @@ public class AttachmentUtil {
         }
         Activity activity = (Activity) context;
         return !activity.isFinishing() && !activity.isDestroyed();
+    }
+
+    private static void openPreviewPaths(Context context, String path) {
+        AttachmentPreviewLauncher launcher = CapabilityRegistry.previewLauncher();
+        if (launcher == null) {
+            CapabilityRegistry.toastPreviewMissing(context);
+            return;
+        }
+        launcher.showPaths(context, Collections.singletonList(path));
+    }
+
+    private static void openPreviewUris(Context context, Uri uri) {
+        AttachmentPreviewLauncher launcher = CapabilityRegistry.previewLauncher();
+        if (launcher == null) {
+            CapabilityRegistry.toastPreviewMissing(context);
+            return;
+        }
+        launcher.showUris(context, Collections.singletonList(uri));
+    }
+
+    private static void openVideo(Context context, String path, String title) {
+        AttachmentVideoLauncher launcher = CapabilityRegistry.videoLauncher();
+        if (launcher == null) {
+            CapabilityRegistry.toastVideoMissing(context);
+            return;
+        }
+        launcher.show(context, path, title);
     }
 
     private static String getMimeType(String url) {

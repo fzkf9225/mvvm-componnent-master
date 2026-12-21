@@ -11,10 +11,11 @@ import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.bean.AttachmentBean;
 import io.coderf.arklab.common.enums.AttachmentTypeEnum;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
-import io.coderf.arklab.common.widget.gallery.bean.PreviewInfoBean;
-import io.coderf.arklab.common.widget.gallery.config.PreviewInfoConfig;
-import io.coderf.arklab.common.widget.gallery.PreviewInfoPhotoDialog;
-import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog;
+import io.coderf.arklab.gallery.bean.PreviewInfoBean;
+import io.coderf.arklab.gallery.config.PreviewInfoConfig;
+import io.coderf.arklab.gallery.PreviewInfoPhotoDialog;
+import io.coderf.arklab.gallery.PreviewPhotoDialog;
+import io.coderf.arklab.gallery.bean.PreviewItemMapper;
 import io.coderf.arklab.demo.R;
 import io.coderf.arklab.demo.bean.UseCase;
 import io.coderf.arklab.demo.databinding.ActivityPreviewInfoPhotoBinding;
@@ -186,36 +187,36 @@ private UseCase useCase;
     }
 
     private void showOldPreview() {
-        List<AttachmentBean> attachments = new ArrayList<>();
+        List<io.coderf.arklab.gallery.bean.PreviewItem> items = new ArrayList<>();
         for (PreviewInfoBean item : buildDemoList()) {
-            attachments.add(item.toAttachment());
+            items.add(item.toPreviewItem());
         }
-        new PreviewPhotoDialog(this, attachments, 0).show();
+        new PreviewPhotoDialog(this, items, 0).show();
     }
 
     private List<PreviewInfoBean> buildDemoList() {
         List<PreviewInfoBean> list = new ArrayList<>();
         list.add(PreviewInfoBean.of(
-                imageAttachment("https://img1.baidu.com/it/u=805676447,2282344960&fm=253&fmt=auto&app=120&f=JPEG?w=1280&h=800",
-                        "河道1.jpg", 1769580000000L, 30.2590, 120.1485),
+                PreviewItemMapper.from(imageAttachment("https://img1.baidu.com/it/u=805676447,2282344960&fm=253&fmt=auto&app=120&f=JPEG?w=1280&h=800",
+                        "河道1.jpg", 1769580000000L, 30.2590, 120.1485)),
                 "河道巡检照片 · 可见光",
                 "2026-01-28 14:40:00",
                 "杭州市西湖区北山路沿湖段"));
         list.add(PreviewInfoBean.of(
-                imageAttachment("https://n.sinaimg.cn/translate/125/w690h1035/20180414/Rb2D-fzcyxmu4457695.jpg",
-                        "河道2.jpg", 1769583600000L, 30.2741, 120.1552),
+                PreviewItemMapper.from(imageAttachment("https://n.sinaimg.cn/translate/125/w690h1035/20180414/Rb2D-fzcyxmu4457695.jpg",
+                        "河道2.jpg", 1769583600000L, 30.2741, 120.1552)),
                 "河道巡检照片 · 红外",
                 "2026-01-28 15:40:00",
                 "杭州市西湖区断桥附近"));
         list.add(PreviewInfoBean.of(
-                imageAttachment("https://bkimg.cdn.bcebos.com/pic/21a4462309f7905298220197bda2c0ca7bcb0a467f42",
-                        "河道3.jpg", 1769587200000L, 30.2428, 120.1480),
+                PreviewItemMapper.from(imageAttachment("https://bkimg.cdn.bcebos.com/pic/21a4462309f7905298220197bda2c0ca7bcb0a467f42",
+                        "河道3.jpg", 1769587200000L, 30.2428, 120.1480)),
                 "堤岸护栏检查",
                 "2026-01-28 16:40:00",
                 "杭州市西湖区苏堤春晓"));
         list.add(PreviewInfoBean.of(
-                imageAttachment("https://q8.itc.cn/images01/20240208/45d5ee19361f4f8fa824e93ebfc42a8a.jpeg",
-                        "河道4.jpg", 1769590800000L, 30.2501, 120.1392),
+                PreviewItemMapper.from(imageAttachment("https://q8.itc.cn/images01/20240208/45d5ee19361f4f8fa824e93ebfc42a8a.jpeg",
+                        "河道4.jpg", 1769590800000L, 30.2501, 120.1392)),
                 "水体颜色观测",
                 "2026-01-28 17:40:00",
                 "杭州市西湖区花港观鱼"));

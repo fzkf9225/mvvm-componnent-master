@@ -53,10 +53,6 @@
                 <action android:name="${applicationId}.GpsService" />
             </intent-filter>
         </service>
-        <!-- GNSS 增强 WebView（Location Bridge → GpsStarter） -->
-        <activity
-            android:name=".webview.GnssWebViewActivity"
-            android:exported="false" />
     </application>
 
 </manifest>

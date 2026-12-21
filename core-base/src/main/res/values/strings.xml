@@ -20,14 +20,6 @@
     <string name="state_loading">loading…</string>
     <string name="state_not_more">no more data</string>
     <string name="state_load_error">load error</string>
-    <string name="webview_menu_more">More</string>
-    <string name="webview_sheet_provider">This webpage is provided by %1$s</string>
-    <string name="webview_sheet_local_provider">Local content</string>
-    <string name="webview_action_open_browser">Open it in a browser</string>
-    <string name="webview_action_copy_link">Copy the link</string>
-    <string name="webview_action_share">Share</string>
-    <string name="webview_action_refresh">Refresh</string>
-    <string name="webview_share_chooser">Share</string>
     <string name="state_refreshing">refreshing</string>
     <string name="state_loading_error">data loading&#8230;</string>
     <string name="state_submit">being submitted&#8230;</string>
@@ -80,19 +72,7 @@
     <string name="minute">Minute</string>
     <string name="second">Second</string>
     <string name="save_to_local">Save to local</string>
-    <string name="preview_recognize_qr_in_image">Recognize QR code in image</string>
-    <string name="preview_qr_recognizing">Recognizing…</string>
-    <string name="preview_qr_open_link_confirm">Open this link?\n%1$s</string>
-    <string name="preview_qr_open_link_confirm_external">Open in system browser?\n%1$s</string>
-    <string name="preview_qr_webview_title">Link</string>
     <string name="preview_qr_open_failed">Unable to open link</string>
-    <string name="preview_qr_content_title">QR code content</string>
-    <string name="preview_qr_copy">Copy</string>
-    <string name="preview_qr_copied">Copied</string>
-    <string name="preview_qr_pick_marker_tip">Multiple QR codes found. Choose one to open</string>
-    <string name="preview_qr_pick_list_item">QR %1$d · %2$s</string>
-    <string name="preview_qr_link_blocked_title">Risk warning</string>
-    <string name="preview_qr_link_blocked">This link is on the block list and will not be opened.\n%1$s</string>
     <string name="please_choose_count">Please select the quantity</string>
     <string name="clear">Clear</string>
     <string name="please_choose">Please select</string>
@@ -124,10 +104,6 @@
     <string name="filter">Filter</string>
     <string name="detail">Detail</string>
     <string name="view_all">View All</string>
-    <string name="preview_location">Location</string>
-    <string name="preview_previous">Previous</string>
-    <string name="preview_next">Next</string>
-    <string name="preview_album_title">Photos and Videos</string>
     <string name="load_more">Load More</string>
 
     <!-- ========== Login/Register ========== -->
@@ -199,16 +175,6 @@
     <string name="take_photo">Take Photo</string>
     <string name="choose_from_album">Choose from Album</string>
     <string name="image_preview">Image Preview</string>
-    <string name="video_preview">Video Preview</string>
-    <string name="video_dialog_close">Close player</string>
-    <string name="video_dialog_invalid_url">Invalid video URL</string>
-    <string name="video_rotate">Rotate screen</string>
-    <string name="video_lock">Lock screen</string>
-    <string name="video_speed">Playback speed</string>
-    <string name="video_clarity">Quality</string>
-    <string name="video_clarity_origin">Original</string>
-    <string name="video_clarity_hint">Select playback quality</string>
-    <string name="video_fullscreen">Fullscreen</string>
     <string name="compress_image">Compress Image</string>
     <string name="original_image">Original</string>
     <string name="image_selected_count">%1$d images selected</string>
@@ -296,7 +262,6 @@
 
     <!-- ========== Live Photo ========== -->
     <string name="live_photo_badge">Live</string>
-    <string name="preview_download">Download</string>
 
     <string name="photo_stack_toggle_expand">Expand %d</string>
     <string name="photo_stack_toggle_collapse">Collapse</string>

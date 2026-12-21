@@ -14,12 +14,12 @@ import android.view.View
 import androidx.core.app.NotificationManagerCompat
 import io.coderf.arklab.common.api.ConstantsHelper
 import io.coderf.arklab.common.base.BaseViewModel
-import io.coderf.arklab.common.enums.WebViewUrlTypeEnum
+import io.coderf.arklab.webview.WebViewUrlTypeEnum
 import io.coderf.arklab.common.utils.common.CacheUtil
 import io.coderf.arklab.common.utils.download.UpdateManager
 import io.coderf.arklab.common.utils.download.core.UpdateConfig
-import io.coderf.arklab.common.webview.WebViewConfig
-import io.coderf.arklab.common.webview.WebViewHelper
+import io.coderf.arklab.webview.WebViewConfig
+import io.coderf.arklab.webview.WebViewHelper
 import io.coderf.arklab.common.widget.customview.IconLabelValueView
 import io.coderf.arklab.common.widget.dialog.ConfirmDialog
 import io.coderf.arklab.core.bean.RequestOptions

@@ -43,6 +43,11 @@ dependencies {
     api project(':core-network')
     api project(':core-db')
     api project(':core-ui')
+    // 能力模块由 facade 聚合，供 Demo / 旧入口使用；core-base 不传递这些模块
+    api project(':core-video')
+    api project(':core-scan')
+    api project(':core-gallery')
+    api project(':core-webview')
     // core-base / core-utils / core-log / core-autosize 由 core-network、core-ui 传递
 
     implementation platform(libs.kotlin.bom)
@@ -60,7 +65,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.common'
                 artifactId = 'common'
-                version = '4.8.1'
+                version = '5.0.0'
             }
         }
         repositories {

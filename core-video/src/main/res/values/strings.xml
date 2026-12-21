@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="video_preview">Video Preview</string>
+    <string name="video_dialog_close">Close player</string>
+    <string name="video_dialog_invalid_url">Invalid video URL</string>
+    <string name="video_rotate">Rotate screen</string>
+    <string name="video_lock">Lock screen</string>
+    <string name="video_speed">Playback speed</string>
+    <string name="video_clarity">Quality</string>
+    <string name="video_clarity_origin">Original</string>
+    <string name="video_clarity_hint">Select playback quality</string>
+    <string name="video_fullscreen">Fullscreen</string>
+    <string name="confirm">OK</string>
+</resources>

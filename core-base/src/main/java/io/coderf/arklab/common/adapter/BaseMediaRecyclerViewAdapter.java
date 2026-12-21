@@ -17,7 +17,9 @@ import io.coderf.arklab.common.api.Config;
 import io.coderf.arklab.common.base.BaseRecyclerViewAdapter;
 import io.coderf.arklab.common.bean.AttachmentBean;
 import io.coderf.arklab.core.utils.DensityUtil;
-import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog;
+import io.coderf.arklab.common.api.CapabilityRegistry;
+import io.coderf.arklab.common.inter.AttachmentPreviewConfigureListener;
+import io.coderf.arklab.common.inter.AttachmentPreviewLauncher;
 
 /**
  * 图片、视频、媒体adapter适配器基类
@@ -84,7 +86,7 @@ public abstract class BaseMediaRecyclerViewAdapter<T, VDB extends ViewDataBindin
     /**
      * 大图预览弹出前的配置，未设置时仍使用对话框默认值
      */
-    protected PreviewPhotoDialog.OnConfigureListener previewConfigureListener;
+    protected AttachmentPreviewConfigureListener previewConfigureListener;
     /**
      * 列表/宫格小图是否优先加载缩略图，默认为 true；无缩略图时回退 path。
      * 大图预览仍走 {@link AttachmentBean#getPath()}。
@@ -226,14 +228,14 @@ public abstract class BaseMediaRecyclerViewAdapter<T, VDB extends ViewDataBindin
         this.clearImageEndMargin = clearImageEndMargin;
     }
 
-    public PreviewPhotoDialog.OnConfigureListener getOnPreviewPhotoConfigure() {
+    public AttachmentPreviewConfigureListener getOnPreviewPhotoConfigure() {
         return previewConfigureListener;
     }
 
     /**
-     * 设置大图预览弹出前的配置。可调整是否允许保存、缩放、保存弹窗和指示点。
+     * 设置大图预览弹出前的配置。可调整占位图、错误图等。
      */
-    public void setOnPreviewPhotoConfigure(PreviewPhotoDialog.OnConfigureListener previewConfigureListener) {
+    public void setOnPreviewPhotoConfigure(AttachmentPreviewConfigureListener previewConfigureListener) {
         this.previewConfigureListener = previewConfigureListener;
     }
 
@@ -280,17 +282,19 @@ public abstract class BaseMediaRecyclerViewAdapter<T, VDB extends ViewDataBindin
         if (context == null || images == null || position < 0 || position >= images.size()) {
             return;
         }
-        PreviewPhotoDialog dialog = new PreviewPhotoDialog(context, images, position);
-        if (placeholderImage != null) {
-            dialog.setPlaceholderImage(placeholderImage);
+        AttachmentPreviewLauncher launcher = CapabilityRegistry.previewLauncher();
+        if (launcher == null) {
+            CapabilityRegistry.toastPreviewMissing(context);
+            return;
         }
-        if (errorImage != null) {
-            dialog.setErrorImage(errorImage);
-        }
-        if (previewConfigureListener != null) {
-            previewConfigureListener.onConfigure(dialog);
-        }
-        dialog.show();
+        launcher.showAttachments(
+                context,
+                images,
+                position,
+                placeholderImage,
+                errorImage,
+                previewConfigureListener
+        );
     }
 
     public ViewGroup.LayoutParams getClearLayoutParams(ShapeableImageView clearImage) {

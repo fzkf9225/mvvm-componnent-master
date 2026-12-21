@@ -581,7 +581,7 @@ class MediaBuilder {
     }
 
     /**
-     * 设置图片子目录
+     * 设置图片子目录。非空时优先于全局 folderName 和包名默认目录。
      * @param subPath 子目录地址
      * @return 新的父路径
      */
@@ -703,7 +703,7 @@ class MediaBuilder {
     fun getActivityResultKeyPrefix(): String? = activityResultKeyPrefix
 
     /**
-     * 设置视频子目录地址
+     * 设置视频子目录地址。非空时优先于全局 folderName 和包名默认目录。
      * @param subPath 子目录地址
      * @return 新的父路径
      */

@@ -1,14 +1,14 @@
 package io.coderf.arklab.demo.webview
 
 import io.coderf.arklab.common.api.Config
-import io.coderf.arklab.common.webview.bridge.spi.WebViewHostInfoProvider
+import io.coderf.arklab.webview.bridge.spi.WebViewHostInfoProvider
 import io.coderf.arklab.user.api.UserAccountHelper
 import org.json.JSONObject
 
 /**
  * Demo 宿主侧 [WebViewHostInfoProvider] 实现示例。
  * <p>从 [UserAccountHelper] 组装<strong>安全</strong>字段给 H5（{@code User.getInfo} / {@code Env.getInfo}）。
- * 业务项目可照此实现并 {@code Config.setWebViewHostInfoProvider(...)}。</p>
+ * 业务项目可照此实现并 {@code WebViewHostInfo.install(...)}。</p>
  * <p>不含 password；token 请用 {@code User.getToken}。</p>
  *
  * @author fz

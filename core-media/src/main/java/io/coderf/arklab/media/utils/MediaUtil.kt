@@ -29,6 +29,7 @@ import kotlin.math.max
 import kotlin.math.round
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withRotation
+import io.coderf.arklab.core.utils.FileUtil
 
 /**
  * MediaUtil 类。
@@ -1385,17 +1386,13 @@ object MediaUtil {
         return Bitmap.CompressFormat.JPEG
     }
 
+    /**
+     * 默认公共目录名。转调 [FileUtil.getDefaultBasePath]，
+     * 顺序为：全局 folderName → 包名最后一段。
+     */
     @JvmStatic
     fun getDefaultBasePath(mContext: Context): String? {
-        val packageName = mContext.getPackageName()
-        val packageArr = packageName.split("\\.")
-        if (packageArr.size == 0) {
-            return ""
-        }
-        if (packageArr.size == 1) {
-            return packageArr[0]
-        }
-        return packageArr[1]
+        return FileUtil.getDefaultBasePath(mContext)
     }
 
     @JvmStatic

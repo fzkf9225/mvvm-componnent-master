@@ -2,9 +2,15 @@
 
 兼容门面（facade）：业务侧推荐的 **单一入口**，通过 `api` 透出 `core-*`，本身几乎无业务实现。
 
-当前版本：**4.8.0**  
-Maven：`io.coderf.arklab.common:common:4.8.0`  
+当前版本：**5.0.0**  
+Maven：`io.coderf.arklab.common:common:5.0.0`  
 namespace：`io.coderf.arklab.common.facade`
+
+---
+
+## 5.0.0
+
+聚合新能力模块：`core-video` / `core-scan` / `core-gallery` / `core-webview`。`core-base` 升到 **3.0.0**，拆分说明见 [MIGRATION-3.0.0.md](../MIGRATION-3.0.0.md)。
 
 ---
 
@@ -18,7 +24,7 @@ namespace：`io.coderf.arklab.common.facade`
 
 ## 职责
 
-- 聚合依赖：`api` → `core-network` / `core-db` / `core-ui`（进而带上 `core-base` / `core-utils` / `core-log` / `core-autosize`）
+- 聚合依赖：`api` → `core-network` / `core-db` / `core-ui` / `core-video` / `core-scan` / `core-gallery` / `core-webview`（进而带上 `core-base` / `core-utils` / `core-log` / `core-autosize`）
 - 作为业务侧单一依赖入口（不再提供 RequestUi 桥接；统一使用 `RequestUi`）
 - 让旧工程继续只依赖一个坐标即可用完整核心栈
 
@@ -29,7 +35,7 @@ namespace：`io.coderf.arklab.common.facade`
 宿主 / 业务模块希望「一个依赖拿齐核心能力」时使用：
 
 ```gradle
-implementation 'io.coderf.arklab.common:common:4.8.0'
+implementation 'io.coderf.arklab.common:common:5.0.0'
 // 或工程内：
 implementation project(':common')
 ```

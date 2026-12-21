@@ -80,12 +80,6 @@ dependencies {
     implementation libs.androidx.lifecycle.lifecycle.livedata.ktx
     implementation libs.androidx.lifecycle.viewmodel.ktx
     implementation libs.androidx.lifecycle.common.java8
-    // ViewBinding 生成类需解析 ArkVideoPlayerView 父类，故 java 用 api 暴露
-    api libs.gsyvideoplayer.java
-    implementation libs.gsyvideoplayer.arm64
-    implementation libs.gsyvideoplayer.armv7a
-    implementation libs.github.gsyvideoplayer.x86
-    implementation libs.github.gsyvideoplayer.x64
     implementation libs.mmkv
     implementation libs.amazonaws.aws.android.sdk.s3
     implementation libs.amazonaws.aws.android.sdk.mobile.client
@@ -95,8 +89,6 @@ dependencies {
     implementation libs.androidx.navigation.ui.ktx
     implementation libs.google.hilt.android
     ksp libs.google.hilt.android.compiler
-    implementation libs.zxing.core
-    implementation libs.zxing.android.embedded
     implementation libs.androidx.paging.runtime
     implementation libs.paging.rxjava3
     implementation libs.androidx.paging.runtime.ktx
@@ -108,7 +100,6 @@ dependencies {
     implementation libs.room.rxjava3
     implementation libs.room.paging
     implementation libs.bouncycastle.bcprov
-    implementation libs.androidx.webkit
     implementation(libs.camera.core)
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
@@ -128,7 +119,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.core'
                 artifactId = 'base'
-                version = '2.7.0'
+                version = '3.0.0'
             }
         }
         repositories {

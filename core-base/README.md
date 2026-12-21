@@ -2,14 +2,24 @@
 
 框架核心 UI / MVVM 基座：Activity / Fragment / ViewModel、历史 widget、helper，以及 **common 体系的资源与 Binding**（R 包名保持 `io.coderf.arklab.common`）。
 
-当前版本：**2.6.0**  
-Maven：`io.coderf.arklab.core:base:2.6.0`  
+当前版本：**3.0.0**  
+Maven：`io.coderf.arklab.core:base:3.0.0`  
 namespace：`io.coderf.arklab.common`
 
 > 注意：本模块 ≠ Demo case 的 Gradle `:base`。Maven 坐标是 `core:base`，对应工程模块是 **`:core-base`**。  
-> 业务工程升级见 [UPGRADE.md](../UPGRADE.md)（**§0.0c：MMKV Secure / Host 错误 Channel**；**§0.0：2.2.0 ViewBinding 双轨**）、[MIGRATION-2.0.0.md](../MIGRATION-2.0.0.md)；Loading 可取消见 [QuickStart.md](../QuickStart.md)。
+> 业务工程升级见 [UPGRADE.md](../UPGRADE.md)（**§0.0e：能力模块拆分**）、[MIGRATION-3.0.0.md](../MIGRATION-3.0.0.md)；Loading 可取消见 [QuickStart.md](../QuickStart.md)。
 
 ---
+## 3.0.0
+
+破坏性：扫码、视频播放、大图预览、WebView / JsBridge 迁到独立模块。本库不再携带 GSY / ZXing / webkit。
+
+- 新坐标与包名见 [MIGRATION-3.0.0.md](../MIGRATION-3.0.0.md)
+- 预览改为 `PreviewItem`；附件用 `PreviewItemMapper.from(...)`
+- WebView SPI：`WebViewHostInfo.install(...)`，`Config` 不再转发
+- Banner / 附件打开预览与播放走可注册回调；接入 gallery / video 后自动注册
+- 本库不 `api` 新模块
+
 ## 2.7.0
 
 - 迁移文件上传功能到`core-network`，移除旧版的一些工具
@@ -17,7 +27,7 @@ namespace：`io.coderf.arklab.common`
 
 ## 2.6.0
 
-- 新增`JsBridge`架构，`JsBridge 插件化` 说明见 **[WEBVIEW.md](./WEBVIEW.md)**
+- 新增`JsBridge`架构，`JsBridge 插件化` 说明见 **[core-webview/WEBVIEW.md](../core-webview/WEBVIEW.md)**
 - `MMKV`新增加密算法，和加密存储`API`，同时提供一键迁移能力
 - 移除一些过时过度的兼容写法，更新后项目上需要轻微适配
 - 优化下载框架，移除`DownloadOptions`配置参数类，移除旧版过度版本的兼容写法，框架更新后续兼容
@@ -87,7 +97,7 @@ implementation 'io.coderf.arklab.core:base:2.4.0' // 历史；当前请钉 2.5.0
 | `VideoPlayerActivity` | Java→Kotlin；**删除** `show` 及 `VIDEO_PATH` / `VIDEO_TITLE` 等类常量。改 `VideoPlayerHelper` + `VideoPlayLaunchConfig` |
 | `ImageSaveDialog` / `ImageSaveDialogConfig` | **删除**；改 `PreviewActionSheetDialog` / `PreviewActionSheetConfig` / `PreviewActionSheetAction` |
 | 预览配置 API | `setGlobalImageSaveDialogConfig` / `setImageSaveDialogConfig` → `setGlobalActionSheetConfig` / `setActionSheetConfig` |
-| 扫码包路径 | `helper.QrScanHelper`、`QRCodeUtil`、`utils.zxing.*` **移除** → `io.coderf.arklab.common.qrcode.**`（`scan` / `decode` / `action` / `model` / `widget`） |
+| 扫码包路径 | `helper.QrScanHelper`、`QRCodeUtil`、`utils.zxing.*` **移除** → `io.coderf.arklab.scan.**`（`scan` / `decode` / `action` / `model` / `widget`） |
 
 ### 兼容增补
 
@@ -106,8 +116,8 @@ implementation 'io.coderf.arklab.core:base:2.4.0' // 历史；当前请钉 2.5.0
 WebViewHelper.show(context, WebViewConfig.create(url).setTitle(title))
 VideoPlayerHelper.show(context, VideoPlayLaunchConfig.create(path).setTitle(fileName))
 
-import io.coderf.arklab.common.qrcode.scan.QrScanHelper
-import io.coderf.arklab.common.qrcode.scan.QrScanConfig
+import io.coderf.arklab.scan.scan.QrScanHelper
+import io.coderf.arklab.scan.scan.QrScanConfig
 
 PreviewGalleryConfig.setGlobalActionSheetConfig(config)
 PreviewGalleryConfig.setGlobalQrCodeConfig(QrCodeConfig.defaults().copy(confirmBeforeOpen = true))

@@ -18,12 +18,12 @@ import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
 import dagger.hilt.android.AndroidEntryPoint
 import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
-import io.coderf.arklab.common.enums.WebViewUrlTypeEnum
+import io.coderf.arklab.webview.WebViewUrlTypeEnum
 import io.coderf.arklab.common.utils.permission.PermissionManager
 import io.coderf.arklab.common.utils.theme.ThemeAttrs
 import io.coderf.arklab.common.viewmodel.EmptyViewModel
-import io.coderf.arklab.common.webview.WebViewConfig
-import io.coderf.arklab.common.webview.WebViewHelper
+import io.coderf.arklab.webview.WebViewConfig
+import io.coderf.arklab.webview.WebViewHelper
 import io.coderf.arklab.common.widget.dialog.ProtectionGuidelinesDialog
 import io.coderf.arklab.demo.R
 import io.coderf.arklab.demo.databinding.ActivityLaunchBinding

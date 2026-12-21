@@ -7,8 +7,8 @@ import com.google.android.material.badge.ExperimentalBadgeUtils;
 import java.util.ArrayList;
 import java.util.List;
 
-import io.coderf.arklab.common.activity.VideoPlayerActivity;
-import io.coderf.arklab.common.widget.video.VideoPlayLaunchConfig;
+import io.coderf.arklab.video.VideoPlayerActivity;
+import io.coderf.arklab.video.widget.VideoPlayLaunchConfig;
 import io.coderf.arklab.demo.activity.CheckBoxActivity;
 import io.coderf.arklab.demo.activity.CoordinatorActivity;
 import io.coderf.arklab.demo.activity.CustomCameraActivity;
@@ -41,8 +41,6 @@ import io.coderf.arklab.demo.activity.VerifyActivity;
 import io.coderf.arklab.demo.activity.VideoPlayerEmbedDemoActivity;
 import io.coderf.arklab.demo.activity.ViewPagerSampleActivity;
 import io.coderf.arklab.demo.activity.WebViewBasicDemoActivity;
-import io.coderf.arklab.demo.activity.WebViewGnssDemoActivity;
-import io.coderf.arklab.demo.activity.WebViewHybridDemoActivity;
 import io.coderf.arklab.demo.activity.WebViewNetworkDemoActivity;
 import io.coderf.arklab.demo.activity.WightActivity;
 import io.coderf.arklab.demo.bean.UseCase;
@@ -92,8 +90,6 @@ public enum UseCaseEnum {
     LOGIN_INTERCEPTION(TargetActivity.class, "登录拦截测试", "测试@NeedLogin注解自动拦截登录功能是否有效", createTargetBundle()),
     WEB_VIEW(WebViewNetworkDemoActivity.class, "WebView 网络示例", "加载 https 页面，MaterialToolbar 菜单复制/浏览器打开/刷新，错误静态页", null),
     WEB_VIEW_BASIC(WebViewBasicDemoActivity.class, "WebView 基础能力", "common：ArkWebView.execute(service,action) + 内置插件，assets+沙盒", null),
-    WEB_VIEW_HYBRID(WebViewHybridDemoActivity.class, "WebView 媒体增强", "core-media：MediaWebViewActivity / MediaHelper 选图，对比基础版", null),
-    WEB_VIEW_GNSS(WebViewGnssDemoActivity.class, "WebView GNSS 增强", "core-gnss：GnssWebViewActivity，Location Bridge → GpsStarter", null),
     CUSTOM_CAMERA(CustomCameraActivity.class, "自定义相机", "通过自定义相机实现拍照录像功能", null),
     SPEAK(SpeakDemoActivity.class, "语音 Speak", "core-speak：仿微信输入法按住说话、文件契约、Room 持久化与回放", null),
     MQTT(MqttDemoActivity.class, "MQTT 组件", "mqttcomponent：Java 接入 MqttConnection / Presence 心跳示例", null),

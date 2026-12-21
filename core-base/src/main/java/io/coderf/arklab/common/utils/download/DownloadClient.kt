@@ -33,10 +33,13 @@ import java.util.concurrent.ConcurrentLinkedQueue
 /**
  * 协程文件下载客户端（单例，真内核）。
  *
- * 调度 / 权限 / 写盘均不经过 RxJava；与存量 [DownloadManager] 平行共存。
+ * 调度 / 权限 / 写盘均不经过 RxJava；与存量 [DownloadManager]（Java / Rx 入口）平行共存，
+ * **本类不保证对 Java 调用方或 Rx 语义的兼容**——Kotlin 协程栈请只走本类。
+ *
  * **只做下载数据面**，不管理 Loading / 错误 Toast：ViewModel 场景请用
  * [io.coderf.arklab.common.base.BaseViewModel.launchRequest] + [downloadResult] /
- * [downloadBatchResult] 的 [io.coderf.arklab.core.request.RequestSession.awaitSuccess]
+ * [downloadResultWithProgress] / [downloadBatchResult] 的
+ * [io.coderf.arklab.core.request.RequestSession.awaitSuccess]
  * （对齐 network / db 协程栈）。无 ViewModel 的旁路（如 [UpdateManager]）自行 catch。
  *
  * ```
@@ -44,16 +47,18 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * launchRequest(RequestOptions.noLoading()) {
  *     val file = DownloadClient.getInstance().downloadResult(config).awaitSuccess()
  * }
- * // 需要可取消遮罩：
+ * // 需要可取消遮罩 + 进度：
  * launchRequest(RequestOptions.cancellable().copy(loadingMessage = "正在下载…")) {
- *     val file = DownloadClient.getInstance().downloadResult(config).awaitSuccess()
+ *     val file = DownloadClient.getInstance()
+ *         .downloadResultWithProgress(config) { percent -> /* 更新 UI */ }
+ *         .awaitSuccess()
  * }
  * ```
  *
  * @author fz
- * @version 2.0
+ * @version 2.1
  * @since 1.2.0
- * @updated 2026/12/16
+ * @updated 2026/12/21
  */
 class DownloadClient private constructor() {
 
@@ -152,6 +157,8 @@ class DownloadClient private constructor() {
      * 单文件下载为 [RequestResult]，供 [io.coderf.arklab.core.request.RequestSession.awaitSuccess] /
      * `collectSuccess` 使用（失败进 Host 由 Session 按 [io.coderf.arklab.core.bean.RequestOptions] 处理）。
      * 主动取消抛 [CancellationException]，不发 [RequestResult.Error]。
+     *
+     * 无进度需求时用本方法；需要进度请用 [downloadResultWithProgress]。
      */
     fun downloadResult(config: DownloadConfig): Flow<RequestResult<File>> = flow {
         try {
@@ -160,6 +167,44 @@ class DownloadClient private constructor() {
             throw e
         } catch (e: Exception) {
             emit(RequestResult.Error(AppError.from(e)))
+        }
+    }
+
+    /**
+     * 单文件下载为 [RequestResult]，并在进度更新时回调 [onProgress]（0–100）。
+     *
+     * 供 [io.coderf.arklab.core.request.RequestSession.awaitSuccess] 使用：终态仍是
+     * [RequestResult]，失败进 Host；主动取消抛 [CancellationException]，不发 Error。
+     *
+     * [onProgress] 与底层 [io.coderf.arklab.common.utils.download.listener.DownloadListener]
+     * 一致，在**主线程**触发，可直接改 LiveData / 刷新 Loading 文案。
+     *
+     * ```
+     * launchRequest(RequestOptions.cancellable().copy(loadingMessage = "正在下载…")) {
+     *     val file = DownloadClient.getInstance()
+     *         .downloadResultWithProgress(config) { percent ->
+     *             _progress.value = percent
+     *         }
+     *         .awaitSuccess()
+     * }
+     * ```
+     */
+    fun downloadResultWithProgress(
+        config: DownloadConfig,
+        onProgress: (percent: Int) -> Unit = {}
+    ): Flow<RequestResult<File>> = flow {
+        try {
+            download(config).collect { event ->
+                when (event) {
+                    is DownloadEvent.Progress -> onProgress(event.percent)
+                    is DownloadEvent.Success -> emit(RequestResult.Success(event.file))
+                    is DownloadEvent.Failed -> emit(RequestResult.Error(AppError.from(event.error)))
+                    is DownloadEvent.Canceled -> throw CancellationException("download canceled")
+                    else -> Unit
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
         }
     }
 

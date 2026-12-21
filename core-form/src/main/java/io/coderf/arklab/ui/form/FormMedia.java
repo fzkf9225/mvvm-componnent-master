@@ -37,7 +37,7 @@ import io.coderf.arklab.common.enums.UploadStatusEnum;
 import io.coderf.arklab.core.request.RequestUi;
 import io.coderf.arklab.core.utils.DensityUtil;
 import io.coderf.arklab.common.widget.customview.CornerConstraintLayout;
-import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog;
+import io.coderf.arklab.common.inter.AttachmentPreviewConfigureListener;
 import io.coderf.arklab.common.widget.recyclerview.FullyGridLayoutManager;
 import io.coderf.arklab.common.widget.recyclerview.GridSpacingItemDecoration;
 import io.coderf.arklab.media.enums.MediaPickerTypeEnum;
@@ -222,7 +222,7 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
     /**
      * 大图预览弹出前的配置
      */
-    protected PreviewPhotoDialog.OnConfigureListener previewConfigureListener;
+    protected AttachmentPreviewConfigureListener previewConfigureListener;
     /**
      * 列表/宫格小图是否优先加载缩略图，默认为 true；无缩略图时回退 path。
      * 大图预览、上传等仍使用原图 path。
@@ -1017,13 +1017,13 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
     /**
      * 设置大图预览弹出前的配置。图片、视频封面点击预览时生效。
      */
-    public void setOnPreviewPhotoConfigure(@Nullable PreviewPhotoDialog.OnConfigureListener listener) {
+    public void setOnPreviewPhotoConfigure(@Nullable AttachmentPreviewConfigureListener listener) {
         this.previewConfigureListener = listener;
         bindPreviewPhotoConfigure();
     }
 
     @Nullable
-    public PreviewPhotoDialog.OnConfigureListener getOnPreviewPhotoConfigure() {
+    public AttachmentPreviewConfigureListener getOnPreviewPhotoConfigure() {
         return previewConfigureListener;
     }
 

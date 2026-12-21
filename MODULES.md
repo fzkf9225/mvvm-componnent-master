@@ -1,7 +1,7 @@
 # 模块说明与使用指南
 
-> 对应版本（以各模块 `build.gradle` 为准）：**common `4.8.1`** · **core-base `2.5.0`** · **core-network `2.1.0`** · **core-db `2.1.0`** · **core-ui `1.3.3`** · **core-utils `1.2.5`** · **core-log `1.3.0`** · **room-processor `1.2.0`** · **core-ws `1.0.3`** · **core-form `3.10.1`** · **core-media `4.2.1`** · **core-speak `1.1.3`** · **core-gnss `4.1.3`** · **core-mqtt `1.6.4`**  
-> **本轮（base 2.5 / network·db 2.1 / form 3.10.1 …）：** MMKV Secure、Host `Channel<AppError>`、`allowTransientRetry`。详见 [UPGRADE.md §0.0c](./UPGRADE.md#00c-本轮-base-250--network--db-210--form-3101--media--gnss--mqtt--ws)。  
+> 对应版本（以各模块 `build.gradle` 为准）：**common `5.0.0`** · **core-base `3.0.0`** · **core-video `1.0.0`** · **core-scan `1.0.0`** · **core-gallery `1.0.0`** · **core-webview `1.0.0`** · **core-network `2.5.0`** · **core-db `2.1.2`** · **core-ui `1.3.3`** · **core-utils `1.3.0`** · **core-log `1.3.0`** · **room-processor `1.2.0`** · **core-ws `1.0.3`** · **core-form `4.0.0`** · **core-media `4.3.0`** · **core-speak `1.1.4`** · **core-gnss `4.2.0`** · **core-mqtt `1.6.4`**  
+> **本轮（base 3.0）：** 扫码 / 视频 / 预览 / WebView 拆成独立能力模块。详见 [MIGRATION-3.0.0.md](./MIGRATION-3.0.0.md)。  
 > **core-base 2.2.0** ViewBinding 双轨见 [UPGRADE.md §0.0](./UPGRADE.md#00-core-base-220viewbinding-双轨兼容增补)；剔除 `BaseView` 见 [UPGRADE.md §2](./UPGRADE.md#2-120彻底剔除-baseview--mvp-页面绑定)。  
 > 本文说明各模块职责、依赖关系与日常用法。升级请看 [UPGRADE.md](./UPGRADE.md)。
 
@@ -22,16 +22,19 @@ app（组装：Hilt / Demo）
   ├─ core-media ──────────┘ MediaGateway
   ├─ core-speak（语音，可选；本期无 Gateway）
   ├─ core-form / core-gnss / core-ws / …
-  └─ common（facade）── api ──? core-network / core-db / core-ui
+  └─ common（facade）── api ── core-network / core-db / core-ui
+                              core-video / core-scan / core-gallery / core-webview
                                       │
                                       ▼
                                core-base ← core-utils / core-log / core-autosize
 ```
 
+`core-base` 不 `api` 新能力模块。`common` 继续聚合，供 Demo / 旧入口使用。
+
 **业务侧推荐入口：**
 
 ```gradle
-implementation project(':common')   // 或 Maven: common:4.8.1；建议显式钉 base:2.4.0、network:2.0.8、db:2.0.5（见 UPGRADE 文首）
+implementation project(':common')   // 或 Maven: common:5.0.0；建议显式钉 base:3.0.0 与所需能力模块
 implementation project(':base')     // Gateway / AppPropertiesConfig / BaseAppActivity 等
 implementation project(':userapi')  // 仅需要用户契约时
 ```
@@ -51,7 +54,7 @@ implementation project(':userapi')  // 仅需要用户契约时
 | 职责 | 依赖聚合（facade，统一入口） |
 | 包名 / namespace | `io.coderf.arklab.common.facade` |
 | 何时用 | 宿主 / 业务模块统一依赖此入口即可 |
-| 注意 | Manifest 不要再声明相对类名组件；权限与 Activity 在 `core-base`，`InitProvider` 在 `core-autosize` |
+| 注意 | Manifest 不要再声明相对类名组件；基座 Activity 在 `core-base`，扫码 / 播放 / WebView Activity 分别在对应能力模块，`InitProvider` 在 `core-autosize` |
 
 ### `core-base`
 
@@ -59,10 +62,10 @@ implementation project(':userapi')  // 仅需要用户契约时
 |----|------|
 | 职责 | Host + **DataBinding / ViewBinding 双轨**页面基类、`BaseViewModel`、历史 widget、helper、**全部 common 资源** |
 | namespace | `io.coderf.arklab.common`（保留旧 R / 包名，业务 import 基本不用改） |
-| 何时用 | 一般通过 `common` 间接依赖；Maven 宿主请显式钉 `io.coderf.arklab.core:base:2.5.0` |
+| 何时用 | 一般通过 `common` 间接依赖；Maven 宿主请显式钉 `io.coderf.arklab.core:base:3.0.0` |
 | 双轨 | DB：`BaseActivity` / `BaseFragment` / `Base*Adapter`；VB：`base.viewbinding.BaseVb*`；共享 `base.host` + `ActivityToolbarShell`。空壳页推荐 VB，真 `@{}` 页留 DB。见 [core-base/README.md](./core-base/README.md#220) |
-| WebView | Cordova-lite `execute` + 插件 Hub + ViewModel/Coordinator 瘦身，见 [WEBVIEW.md](./core-base/WEBVIEW.md)（**源码已合入，待随 core-base 发版**） |
-| 现状 | 体积仍大；widget / 重工具二次迁出尚未完成。主题为 Material3，`ActionToolbar` / `TitleBar` 为 `MaterialToolbar`。SmartPaging 壳已无 `<layout>`。 |
+| 能力 | 扫码 / 视频 / 预览 / WebView 已迁出，见下方独立模块。`core-base` 只保留打开回调 SPI |
+| 现状 | 主题为 Material3，`ActionToolbar` / `TitleBar` 为 `MaterialToolbar`。SmartPaging 壳已无 `<layout>`。 |
 | 请求 | **无泛型** `BaseViewModel` + 唯一入口 `launchRequest`（推荐 Flow 重载；多步 Session + `awaitSuccess` / `collectSuccess`）；页面 bind `networkRequestUiHost`。**【已过时】** `BaseRxViewModel`（Rx 存量）。已删除 `createRepository` / `ensureRepository` / `launchUiRequest`。 |
 
 ### `core-network`
@@ -156,10 +159,14 @@ Demo 参考：`SampleCoreNetworkRepository`、`LoginViewModel`、`DemoFlowPaging
 | `userapi` | 用户模块对外契约（`UserService` / `UserInfo` / Router） | `implementation project(':userapi')` |
 | `user` | 用户业务 UI / 逻辑 | 依赖 `common` + `base` + `userapi`，**禁止**直接依赖 mqtt / media |
 | `mqttcomponent` | MQTT 实现（`MqttClient` 等） | 仅 app 依赖；Gateway 适配写在 app |
-| `core-media` | 拍照/选图/压缩（`MediaHelper` 等）；`MediaWebViewActivity` 选图增强壳 | 仅 app 依赖；Gateway 适配写在 app |
+| `core-media` | 拍照/选图/压缩（`MediaHelper` 等）；依赖 gallery 做预览 | 仅 app 依赖；Gateway 适配写在 app |
+| `core-video` | 视频播放（GSY 定制）；`VideoPlayerActivity` | 不走 `common` 时按需；form 已显式依赖 |
+| `core-scan` | 相机扫码 / 识码 / ZXing；`CaptureActivity` | 需要扫码时按需 |
+| `core-gallery` | 大图预览；入参 `PreviewItem` | form / media 已显式依赖；不走 `common` 时自行声明 |
+| `core-webview` | WebView 容器与 JsBridge；`WebViewActivity` | 不走 `common` 时按需；**不**强制依赖 scan |
 | `core-speak` | 仿微信输入法语音：`SpeakHelper.attach(View)` / `SpeakButton` 便捷壳 / `VoiceFileStore` / Room | 按需；本期无 Gateway/ASR；详见 [core-speak/README.md](./core-speak/README.md) |
 | `core-form` | 表单等通用 UI 组件 | 按需；`FormHost.validateAll` / `formStyle` 见 core-form README |
-| `core-gnss` | 定位能力；`GnssWebViewActivity`（Location Bridge → GpsStarter） | 按需；见下方边界 |
+| `core-gnss` | 定位能力（`GpsStarter`）；本轮已删除 WebView 增强壳 | 按需；见下方边界 |
 
 #### core-speak 能力边界
 
@@ -176,7 +183,7 @@ Demo 参考：`SampleCoreNetworkRepository`、`LoginViewModel`、`DemoFlowPaging
 | 能力 | 建议 |
 |------|------|
 | FusedLocation + 权限 + GPS 开关检测 | **默认核心**，多数宿主只需这些 |
-| `GnssWebViewActivity` / `WebViewGnssLocationEngine` | 可选；H5 仍用既有 Location Bridge，无单独 GNSS 插件 |
+| WebView GNSS 增强壳 | 本轮已删除；以后如需再以 `core-webview-gnss` 加回 |
 | Session 轨迹缓冲 / GPX·CSV | 可选；`GpsSettingConfig.maxLocationHistorySize` 默认 **1000**（`0`=不限制） |
 | 实时位置上报 | **不在本库**；宿主自行接 `core-ws` / MQTT / HTTP（原 Netty `socket` 包已删除） |
 | 进程级 `getInstance()` 单例 | 注意跨会话串扰；停止定位时调用 Session `clear` |
@@ -185,8 +192,8 @@ Demo 参考：`SampleCoreNetworkRepository`、`LoginViewModel`、`DemoFlowPaging
 
 | 能力 | 建议 |
 |------|------|
-| `MediaHelper` 选图/拍照/压缩 + app 侧 `MediaGateway` | **保留**（组件化主路径）；`previewImages` 适配 `PreviewPhotoDialog` |
-| `MediaWebViewActivity` / `MediaWebChromeClient` | 可选 WebView 选图增强壳（自 core-form `UiWebView*` 迁入） |
+| `MediaHelper` 选图/拍照/压缩 + app 侧 `MediaGateway` | **保留**（组件化主路径）；`previewImages` 适配 gallery `PreviewPhotoDialog` |
+| `MediaWebViewActivity` / `MediaWebChromeClient` | 本轮已删除；以后如需再以 `core-webview-media` 加回 |
 | 压缩 4.0：Media3 Transformer + ImageDecoder/WebP | 已落地；业务经 `MediaGateway`，勿直接依赖 `core-media` |
 | `MediaBuilder` 默认 `PICK` | 与 Hilt / Form 一致；MIME 过滤用 `DEFAULT`；半屏相册用 `SHEET` + `setAlbumSheetConfig` |
 | 平行 `UIController` / `DebugUtil` / `LogUtil` | 计划删除，收敛到 core |
@@ -244,26 +251,31 @@ mediaGateway.previewImages(uris, 0);
 
 ```bash
 ./gradlew :common:publish
-./gradlew :core-base:publish :core-network:publish :core-db:publish :core-ui:publish :core-utils:publish :core-log:publish :core-autosize:publish
+./gradlew :core-base:publish :core-video:publish :core-scan:publish :core-gallery:publish :core-webview:publish
+./gradlew :core-network:publish :core-db:publish :core-ui:publish :core-utils:publish :core-log:publish :core-autosize:publish
 ```
 
 | 模块 | 坐标 |
 |------|------|
-| common | `io.coderf.arklab.common:common:4.8.1` |
-| core-base | `io.coderf.arklab.core:base:2.5.0`（MMKV Secure + Host `AppError` Channel；见 [core-base/README.md](./core-base/README.md)） |
-| core-network | `io.coderf.arklab.core:network:2.1.0`（`allowTransientRetry`；见 [core-network/README.md](./core-network/README.md)） |
-| core-db | `io.coderf.arklab.core:db:2.1.0`（见 [core-db/README.md](./core-db/README.md)） |
+| common | `io.coderf.arklab.common:common:5.0.0` |
+| core-base | `io.coderf.arklab.core:base:3.0.0`（能力模块已拆出；见 [MIGRATION-3.0.0.md](./MIGRATION-3.0.0.md)） |
+| core-video | `io.coderf.arklab.core:video:1.0.0` |
+| core-scan | `io.coderf.arklab.core:scan:1.0.0` |
+| core-gallery | `io.coderf.arklab.core:gallery:1.0.0` |
+| core-webview | `io.coderf.arklab.core:webview:1.0.0` |
+| core-network | `io.coderf.arklab.core:network:2.5.0`（见 [core-network/README.md](./core-network/README.md)） |
+| core-db | `io.coderf.arklab.core:db:2.1.2`（见 [core-db/README.md](./core-db/README.md)） |
 | core-ui | `io.coderf.arklab.core:ui:1.3.3` |
-| core-utils | `io.coderf.arklab.core:utils:1.2.5` |
+| core-utils | `io.coderf.arklab.core:utils:1.3.0` |
 | core-log | `io.coderf.arklab.core:log:1.3.0` |
 | core-autosize | `io.coderf.arklab.core:autosize:1.1.0` |
 | room-processor | `io.coderf.arklab.room:room-processor:1.2.0`（见 [room-processor/README.md](./room-processor/README.md)） |
 | core-mqtt | `io.coderf.arklab.mqtt:mqtt:1.6.4` |
 | core-ws | `io.coderf.arklab.ws:ws:1.0.3` |
-| core-media | `io.coderf.arklab.media:media:4.2.1`（原 `commonmedia`；`PICK`/`DEFAULT`/`SHEET`；4.0 压缩管线破坏性变更） |
-| core-speak | `io.coderf.arklab.speak:speak:1.1.3`（可选；见 [core-speak/README.md](./core-speak/README.md)） |
-| core-form | `io.coderf.arklab.ui:ui:3.10.1`（原 `commonui`；`chooseType` + 协程自动上传；`api` → base/network，另依赖 media） |
-| core-gnss | `io.coderf.arklab.gnss:core-gnss:4.1.3`（原 `googlegps`，包名 `io.coderf.arklab.gnss`，无旧坐标兼容） |
+| core-media | `io.coderf.arklab.media:media:4.3.0`（原 `commonmedia`；预览走 gallery） |
+| core-speak | `io.coderf.arklab.speak:speak:1.1.4`（可选；见 [core-speak/README.md](./core-speak/README.md)） |
+| core-form | `io.coderf.arklab.ui:ui:4.0.0`（原 `commonui`；显式依赖 gallery + video） |
+| core-gnss | `io.coderf.arklab.gnss:core-gnss:4.2.0`（原 `googlegps`，包名 `io.coderf.arklab.gnss`，无旧坐标兼容） |
 | annotation | `io.coderf.arklab.annotation:annotation:3.3.2` |
 
 宿主若只引 `common`，会通过 POM / `api` 依赖带上对应 `core-*`（以实际发布 POM 为准）。Maven 工程请按 [UPGRADE.md 文首](./UPGRADE.md) **显式钉版本**，避免传递依赖解析到旧 POM。

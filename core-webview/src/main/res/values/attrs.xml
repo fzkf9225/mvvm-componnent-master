@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="ConfigurableWebView">
+        <attr name="domain" format="string" />
+        <!-- 与 WebViewUtil.PROFILE_* 一致：base / spa / web_gis -->
+        <attr name="settingsProfile" format="enum">
+            <enum name="base" value="0" />
+            <enum name="spa" value="1" />
+            <enum name="web_gis" value="2" />
+        </attr>
+    </declare-styleable>
+</resources>

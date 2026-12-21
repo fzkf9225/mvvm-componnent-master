@@ -6,9 +6,13 @@
 | [MODULES.md](MODULES.md) | 各模块职责、依赖关系、Maven 坐标、Gateway / 新网络 API 用法 |
 | [UPGRADE.md](UPGRADE.md) | **§0.0：core-base 2.2.0 ViewBinding 双轨**；§2：剔除 BaseView；§1：Material3；附录：4.4.x 拆分 |
 | [MIGRATION-2.0.0.md](MIGRATION-2.0.0.md) | core-base/network/db **2.0.0** breaking migration (CN) |
+| [MIGRATION-3.0.0.md](MIGRATION-3.0.0.md) | core-base **3.0.0** 能力模块拆分（扫码 / 视频 / 预览 / WebView） |
 | [QuickStart.md](QuickStart.md) | 五分钟接入（依赖、Manifest、主题、配置、页面脚手架 / BaseVb*） |
-| [core-base/README.md](core-base/README.md) | 基座；**2.4.0** `awaitSuccess` / PhotoStack；**2.2.0** 起 DB/VB 双轨 |
-| [core-base/WEBVIEW.md](core-base/WEBVIEW.md) | WebView Cordova-lite Bridge / 插件化 / Activity 瘦身（**待随 core-base 发版**） |
+| [core-base/README.md](core-base/README.md) | 基座；**3.0.0** 能力模块拆分；**2.2.0** 起 DB/VB 双轨 |
+| [core-webview/WEBVIEW.md](core-webview/WEBVIEW.md) | WebView Cordova-lite Bridge / 插件化 / Activity 瘦身 |
+| [core-video/README.md](core-video/README.md) | 视频播放 |
+| [core-scan/README.md](core-scan/README.md) | 扫码 / 识码 |
+| [core-gallery/README.md](core-gallery/README.md) | 大图预览 |
 | [core-db/README.md](core-db/README.md) | Room 协程 / Rx 并行；**2.0.5** |
 | [room-processor/README.md](room-processor/README.md) | KSP Bridge：**1.2.0**（含 suspend RawQuery） |
 | [core-form/README.md](core-form/README.md) | 表单 / 日历等（原 commonui）；**3.10.1** |
@@ -16,7 +20,7 @@
 | [core-speak/README.md](core-speak/README.md) | 仿微信按住说话 / 本地录音（可选）；**1.1.3** |
 | [core-gnss/README.md](core-gnss/README.md) | GNSS / 轨迹（原 googlegps） |
 
-当前主干版本：**common `4.8.1`** · **core-base `2.5.0`** · **core-network `2.1.0`** · **core-db `2.1.0`** · **core-ui `1.3.3`** · **core-utils `1.2.5`** · **core-log `1.3.0`** · **core-form `3.10.1`** · **core-media `4.2.1`** · **core-speak `1.1.3`** · **core-ws `1.0.3`** · **core-mqtt `1.6.4`** · **core-gnss `4.1.3`**，主题为 **Material3 DayNight**（Views + MDC 1.14）。本轮要点：MMKV Secure、Host `Channel<AppError>`、`allowTransientRetry`（见 [UPGRADE.md §0.0c](UPGRADE.md#00c-本轮-base-250--network--db-210--form-3101--media--gnss--mqtt--ws)）。业务侧仍可依赖 `common`，但 Maven 请 **显式钉住** 上述坐标。包名多为 `io.coderf.arklab.common.*`。
+当前主干版本：**common `5.0.0`** · **core-base `3.0.0`** · **core-video `1.0.0`** · **core-scan `1.0.0`** · **core-gallery `1.0.0`** · **core-webview `1.0.0`** · **core-network `2.5.0`** · **core-db `2.1.2`** · **core-ui `1.3.3`** · **core-utils `1.3.0`** · **core-log `1.3.0`** · **core-form `4.0.0`** · **core-media `4.3.0`** · **core-speak `1.1.4`** · **core-ws `1.0.3`** · **core-mqtt `1.6.4`** · **core-gnss `4.2.0`**，主题为 **Material3 DayNight**（Views + MDC 1.14）。本轮要点：扫码 / 视频 / 预览 / WebView 拆成独立模块（见 [MIGRATION-3.0.0.md](MIGRATION-3.0.0.md)）。业务侧仍可依赖 `common`，但 Maven 请 **显式钉住** 上述坐标。`core-base` 包名仍为 `io.coderf.arklab.common`；能力模块包名随模块对齐。
 
 **1.2.0**：删除 `BaseView` 与 Repository/ViewModel 上的页面泛型；请求 UI 走 `NetworkRequestUiHost` + **`RequestUi`**（已删除旧版 `RequestUiCallback`）；业务导航用 LiveData/Flow。
 
@@ -50,6 +54,7 @@
 # 工程介绍
     - **core-utils**：无 R 依赖的轻量工具（预留分层）
     - **core-base**：Base* / widget / helper / res（namespace 仍为 `io.coderf.arklab.common`）；主题与 Material 控件入口在此
+    - **core-video** / **core-scan** / **core-gallery** / **core-webview**：从 core-base 拆出的播放、扫码、预览、WebView 能力
     - **core-network**：Retrofit / Repository / `BaseNetworkRepository`
     - **core-db**：Room DAO / Database / RoomRepository
     - **core-ui**：Activity 委托（如 `InitDataPolicy`）
@@ -75,20 +80,21 @@
 
 ## MVVM架构示例代码，重构版本
 
-### 业务侧依赖入口：继续用 `common`（4.8.1 facade）
+### 业务侧依赖入口：继续用 `common`（5.0.0 facade）
 
 #### 在线引用（Maven）
 
 仓库与凭证同前（`ALIYUN_USER_NAME` / `ALIYUN_PASSWORD`）。推荐坐标（完整矩阵见 [UPGRADE.md](UPGRADE.md) / [MODULES.md](MODULES.md)）：
 
 ```gradle
-implementation 'io.coderf.arklab.common:common:4.8.1'
+implementation 'io.coderf.arklab.common:common:5.0.0'
 // 一般可由 common POM 传递；Maven 宿主建议显式钉：
-implementation 'io.coderf.arklab.core:base:2.5.0'
-// implementation 'io.coderf.arklab.core:network:2.1.0'
-// implementation 'io.coderf.arklab.core:db:2.1.0'
-// implementation 'io.coderf.arklab.core:ui:1.3.3'
-// implementation 'io.coderf.arklab.core:utils:1.2.5'
+implementation 'io.coderf.arklab.core:base:3.0.0'
+// 不走 common 时按需声明能力模块：
+// implementation 'io.coderf.arklab.core:webview:1.0.0'
+// implementation 'io.coderf.arklab.core:gallery:1.0.0'
+// implementation 'io.coderf.arklab.core:video:1.0.0'
+// implementation 'io.coderf.arklab.core:scan:1.0.0'
 ```
 
 本仓库发布：`./gradlew :common:publish` / `:core-*:publish`（详见 [MODULES.md](MODULES.md)）。

@@ -11,14 +11,13 @@ import org.json.JSONObject;
 
 import io.coderf.arklab.common.R;
 import io.coderf.arklab.common.bean.AttachmentBean;
-import io.coderf.arklab.common.widget.gallery.bean.PreviewInfoBean;
 import io.coderf.arklab.core.utils.DensityUtil;
 
 /**
  * 实况图（Live / Motion Photo）扩展信息。
  * <p>
  * 持久化约定写入 {@link AttachmentBean#getLiveInfo()}（专用字段，不占用 {@code otherInfo}）。
- * 无附件的预览条目可临时使用 {@link PreviewInfoBean#getMetaData()}。
+ * 无附件的预览条目由 gallery 模块自行解析 liveInfo / metaData。
  * <pre>
  * {
  *   "livePhoto": true,
@@ -95,21 +94,6 @@ public final class LivePhotoInfo {
             return EMPTY;
         }
         return parse(bean.getLiveInfo());
-    }
-
-    /**
-     * 优先附件 {@code liveInfo}；无附件或无实况时再读 {@link PreviewInfoBean#getMetaData()}。
-     */
-    @NonNull
-    public static LivePhotoInfo from(@Nullable PreviewInfoBean bean) {
-        if (bean == null) {
-            return EMPTY;
-        }
-        LivePhotoInfo fromAttachment = from(bean.getAttachment());
-        if (fromAttachment.hasMotionVideo() || fromAttachment.isLivePhoto()) {
-            return fromAttachment;
-        }
-        return parse(bean.getMetaData());
     }
 
     @NonNull
@@ -197,24 +181,6 @@ public final class LivePhotoInfo {
     }
 
     /**
-     * 列表角标显隐（信息预览条目）。
-     */
-    public static void applyBadge(@Nullable View badgeView, @Nullable PreviewInfoBean bean) {
-        if (badgeView == null) {
-            return;
-        }
-        boolean show = from(bean).hasMotionVideo()
-                || (bean != null && MotionPhotoResolver.hasSidecarMotion(bean.getPath()));
-        if (show) {
-            applyCompactListStyle(badgeView);
-            ensureCapsuleBackground(badgeView);
-            badgeView.setVisibility(View.VISIBLE);
-        } else {
-            badgeView.setVisibility(View.GONE);
-        }
-    }
-
-    /**
      * 九宫格紧凑角标：隐藏「实况」文字，缩小 padding / 图标，避免占满格子。
      * 仅作用于列表 include 的 badge 根布局；大图预览另有独立 inflate，不受影响。
      */
@@ -238,7 +204,7 @@ public final class LivePhotoInfo {
     }
 
     /**
-     * 列表胶囊默认底色（与 {@link io.coderf.arklab.common.widget.customview.LivePhotoView} 一致）。
+     * 列表胶囊默认底色（与大图预览实况胶囊一致）。
      */
     private static final int DEFAULT_BADGE_BG_COLOR = 0xB3666666;
 

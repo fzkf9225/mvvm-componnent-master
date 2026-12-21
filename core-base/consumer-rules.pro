@@ -23,21 +23,14 @@
 -keep class io.coderf.arklab.common.viewmodel.** { *; }
 -keep class io.coderf.arklab.common.helper.bean.** { *; }
 -keep class io.coderf.arklab.common.widget.dialog.bean.** { *; }
--keep class io.coderf.arklab.common.widget.gallery.bean.** { *; }
 
 # Hilt / ViewModel
 -keep class androidx.hilt.** { *; }
 -keep class dagger.hilt.** { *; }
 -keep class * extends androidx.lifecycle.ViewModel { *; }
 
-# Glide / GSY / ZXing / MMKV / AWS（core-base 直接依赖）
+# Glide / MMKV / AWS（core-base 直接依赖）
 -keep public class * implements com.bumptech.glide.module.GlideModule
--keep class com.shuyu.gsyvideoplayer.** { *; }
--keep class tv.danmaku.ijk.** { *; }
--keep class com.google.zxing.** { *; }
--keep class com.journeyapps.** { *; }
 -keep class com.tencent.mmkv.** { *; }
 -keep class com.amazonaws.** { *; }
 -dontwarn com.amazonaws.**
--dontwarn com.shuyu.gsyvideoplayer.**
--dontwarn tv.danmaku.ijk.**

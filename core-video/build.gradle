@@ -1,0 +1,97 @@
+plugins {
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.google.hilt.android)
+}
+
+android {
+    namespace = 'io.coderf.arklab.video'
+    compileSdk = libs.versions.compileSdkVersion.get().toInteger()
+    defaultConfig {
+        minSdk = libs.versions.minSdkVersion.get().toInteger()
+        targetSdk = libs.versions.targetSdkVersion.get().toInteger()
+        consumerProguardFiles('consumer-rules.pro')
+        ndk {
+            abiFilters = ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64']
+        }
+    }
+    buildTypes {
+        release {
+            buildConfigField("boolean", "LOG_DEBUG", "false")
+            minifyEnabled = false
+            proguardFiles(getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro')
+        }
+        debug {
+            buildConfigField("boolean", "LOG_DEBUG", "true")
+            minifyEnabled = false
+            proguardFiles(getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro')
+        }
+    }
+    compileOptions {
+        encoding = "UTF-8"
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlin { jvmToolchain(17) }
+    java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
+    buildFeatures {
+        dataBinding = true
+        viewBinding = true
+        buildConfig = true
+    }
+    publishing {
+        singleVariant("release") {
+            withSourcesJar()
+        }
+    }
+}
+
+dependencies {
+    api project(':core-base')
+    implementation platform(libs.kotlin.bom)
+    implementation libs.androidx.core.ktx
+    implementation libs.androidx.appcompat
+    implementation libs.material
+    implementation libs.constraintlayout
+    // ViewBinding 生成类需解析 ArkVideoPlayerView 父类，故 java 用 api 暴露
+    api libs.gsyvideoplayer.java
+    implementation libs.github.glide
+    implementation libs.gsyvideoplayer.arm64
+    implementation libs.gsyvideoplayer.armv7a
+    implementation libs.github.gsyvideoplayer.x86
+    implementation libs.github.gsyvideoplayer.x64
+    implementation libs.google.hilt.android
+    ksp libs.google.hilt.android.compiler
+}
+
+apply plugin: 'maven-publish'
+
+afterEvaluate {
+    publishing {
+        publications {
+            release(MavenPublication) {
+                from components.release
+                groupId = 'io.coderf.arklab.core'
+                artifactId = 'video'
+                version = '1.0.0'
+            }
+        }
+        repositories {
+            maven {
+                url = 'https://packages.aliyun.com/maven/repository/2405978-release-ObRSGq/'
+                credentials {
+                    username = System.getenv('ALIYUN_USER_NAME')
+                    password = System.getenv('ALIYUN_PASSWORD')
+                }
+            }
+            maven {
+                url = 'https://packages.aliyun.com/maven/repository/2405978-snapshot-rT6GM2/'
+                credentials {
+                    username = System.getenv('ALIYUN_USER_NAME')
+                    password = System.getenv('ALIYUN_PASSWORD')
+                }
+            }
+        }
+    }
+}

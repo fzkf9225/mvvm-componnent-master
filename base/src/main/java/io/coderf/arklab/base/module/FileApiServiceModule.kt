@@ -31,7 +31,7 @@ import io.coderf.arklab.core.network.upload.MultipartUploader
 class FileApiServiceModule {
 
     @Provides
-    fun provideMinioApiService(
+    fun provideFileApiService(
         application: Application,
         appPropertiesConfig: AppPropertiesConfig,
         errorService: ErrorService,

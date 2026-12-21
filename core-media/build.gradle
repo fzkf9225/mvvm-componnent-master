@@ -85,8 +85,9 @@ dependencies {
 
     implementation libs.androidx.exifinterface
     api project(':core-log')
-    // MediaWebViewActivity 继承 WebViewActivity，对外暴露 base 类型 → api 透传
-    api project(':core-base')
+    // 半屏相册等仍使用 core-base 类型 → api 透传
+    api project(':core-utils')
+    api project(':core-gallery')
 }
 
 
@@ -100,7 +101,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.media'
                 artifactId = 'media'
-                version = '4.2.2'
+                version = '4.3.0'
             }
         }
         repositories {

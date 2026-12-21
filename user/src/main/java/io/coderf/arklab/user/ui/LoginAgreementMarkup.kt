@@ -6,9 +6,9 @@ import android.text.Spanned
 import android.text.TextPaint
 import android.text.style.ClickableSpan
 import android.view.View
-import io.coderf.arklab.common.enums.WebViewUrlTypeEnum
-import io.coderf.arklab.common.webview.WebViewConfig
-import io.coderf.arklab.common.webview.WebViewHelper
+import io.coderf.arklab.webview.WebViewUrlTypeEnum
+import io.coderf.arklab.webview.WebViewConfig
+import io.coderf.arklab.webview.WebViewHelper
 
 /**
  * 登录页协议富文本（纯 UI 侧，不进入 ViewModel）。

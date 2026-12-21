@@ -13,14 +13,14 @@ import java.util.List;
 import javax.inject.Inject;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.widget.video.VideoPlayLaunchConfig;
-import io.coderf.arklab.common.widget.video.VideoPlayerHelper;
+import io.coderf.arklab.video.widget.VideoPlayLaunchConfig;
+import io.coderf.arklab.video.widget.VideoPlayerHelper;
 import io.coderf.arklab.common.adapter.MediaAddAdapter;
 import io.coderf.arklab.common.base.BaseActivity;
 import io.coderf.arklab.common.bean.AttachmentBean;
 import io.coderf.arklab.common.utils.common.AttachmentUtil;
 import io.coderf.arklab.common.widget.recyclerview.GridSpacingItemDecoration;
-import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog;
+import io.coderf.arklab.gallery.PreviewPhotoDialog;
 import io.coderf.arklab.common.widget.recyclerview.FullyGridLayoutManager;
 import io.coderf.arklab.core.utils.DensityUtil;
 import io.coderf.arklab.demo.R;

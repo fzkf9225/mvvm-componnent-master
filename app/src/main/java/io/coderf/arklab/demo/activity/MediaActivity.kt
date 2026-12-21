@@ -19,7 +19,7 @@ import io.coderf.arklab.common.bean.AttachmentBean
 import io.coderf.arklab.common.enums.UploadStatusEnum
 import io.coderf.arklab.common.utils.common.AttachmentUtil
 import io.coderf.arklab.common.utils.log.LogUtil
-import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog
+import io.coderf.arklab.gallery.PreviewPhotoDialog
 import io.coderf.arklab.common.widget.photostack.OnPhotoStackListener
 import io.coderf.arklab.common.widget.photostack.PhotoStackItem
 import io.coderf.arklab.common.widget.photostack.PhotoStackToggleGravity

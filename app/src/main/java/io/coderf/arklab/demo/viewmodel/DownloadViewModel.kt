@@ -6,22 +6,18 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import io.coderf.arklab.common.base.BaseViewModel
 import io.coderf.arklab.common.utils.download.DownloadClient
-import io.coderf.arklab.common.utils.download.DownloadEvent
 import io.coderf.arklab.common.utils.download.core.BatchDownloadConfig
 import io.coderf.arklab.common.utils.download.core.DownloadConfig
 import io.coderf.arklab.core.bean.RequestOptions
-import io.coderf.arklab.core.bean.RequestResult
-import io.coderf.arklab.core.request.AppError
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.flow
 
 /**
- * 下载 Demo：数据面走 [DownloadClient]，Loading / 错误走 [launchRequest]（对齐 network / db）。
+ * 下载 Demo：数据面走 [DownloadClient]（协程栈），Loading / 错误走 [launchRequest]
+ *（对齐 network / db）。Java / Rx 请走 [io.coderf.arklab.common.utils.download.DownloadManager]。
  *
  * @author fz
- * @version 2.1
+ * @version 2.2
  * @since 1.2.0
- * @updated 2026/12/16
+ * @updated 2026/12/21
  */
 class DownloadViewModel(application: Application) : BaseViewModel(application) {
 
@@ -52,8 +48,9 @@ class DownloadViewModel(application: Application) : BaseViewModel(application) {
     /**
      * 进度示例（Activity 未接线，仅作写法参考）。
      *
-     * - 进度：collect [DownloadEvent.Progress] → [_progress]；若开了遮罩可顺带 [networkRequestUiHost.refreshLoading]
-     * - 成功 / 失败：终态转成 [RequestResult] 再 [awaitSuccess]，错误仍走 Host
+     * - 进度：[DownloadClient.downloadResultWithProgress] 的 onProgress → [_progress] /
+     *   [networkRequestUiHost.refreshLoading]
+     * - 成功 / 失败：终态 [RequestResult] + [awaitSuccess]，错误仍走 Host
      */
     @Suppress("unused")
     fun downloadWithProgressExample(activity: Activity, url: String) {
@@ -61,20 +58,11 @@ class DownloadViewModel(application: Application) : BaseViewModel(application) {
         val loadingMsg = "正在下载…"
         launchRequest(RequestOptions.cancellable().copy(loadingMessage = loadingMsg)) {
             _progress.postValue(0)
-            val file = flow {
-                DownloadClient.getInstance().download(config).collect { event ->
-                    when (event) {
-                        is DownloadEvent.Progress -> {
-                            _progress.postValue(event.percent)
-                            networkRequestUiHost.refreshLoading("$loadingMsg ${event.percent}%")
-                        }
-                        is DownloadEvent.Success -> emit(RequestResult.Success(event.file))
-                        is DownloadEvent.Failed -> emit(RequestResult.Error(AppError.from(event.error)))
-                        is DownloadEvent.Canceled -> throw CancellationException("download canceled")
-                        else -> Unit
-                    }
+            val file = DownloadClient.getInstance().downloadResultWithProgress(config) { percent ->
+                    _progress.postValue(percent)
+                    networkRequestUiHost.refreshLoading("$loadingMsg $percent%")
                 }
-            }.awaitSuccess()
+                .awaitSuccess()
             _toast.postValue("下载成功！\n${file.absolutePath}")
         }
     }

@@ -8,7 +8,7 @@ import io.coderf.arklab.base.gateway.MediaResultCallback
 import io.coderf.arklab.base.gateway.media.GatewayImageCompressOptions
 import io.coderf.arklab.base.gateway.media.GatewayVideoCompressOptions
 import io.coderf.arklab.base.gateway.media.GatewayVideoPreset
-import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog
+import io.coderf.arklab.gallery.PreviewPhotoDialog
 import io.coderf.arklab.media.MediaHelper
 import io.coderf.arklab.media.bean.MediaResult
 import io.coderf.arklab.media.compress.image.ImageCompressOptions

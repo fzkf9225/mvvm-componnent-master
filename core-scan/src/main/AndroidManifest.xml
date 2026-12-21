@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FLASHLIGHT" />
+
+    <application>
+        <activity
+            android:name=".CaptureActivity"
+            android:exported="false" />
+        <provider
+            android:name=".ScanInitProvider"
+            android:authorities="${applicationId}.scan-init-provider"
+            android:exported="false" />
+    </application>
+</manifest>

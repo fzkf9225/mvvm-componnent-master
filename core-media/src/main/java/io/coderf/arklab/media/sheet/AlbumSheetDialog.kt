@@ -27,7 +27,8 @@ import io.coderf.arklab.common.bean.AttachmentBean
 import io.coderf.arklab.common.enums.AttachmentTypeEnum
 import io.coderf.arklab.common.utils.common.ShapeUtils
 import io.coderf.arklab.common.utils.theme.ThemeAttrs
-import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog
+import io.coderf.arklab.gallery.PreviewPhotoDialog
+import io.coderf.arklab.gallery.bean.PreviewItemMapper
 import io.coderf.arklab.common.widget.recyclerview.RecycleViewDivider
 import io.coderf.arklab.core.utils.CoreExecutors
 import io.coderf.arklab.core.utils.DensityUtil
@@ -602,7 +603,7 @@ class AlbumSheetDialog(
             return
         }
         val attachments = items.map { toPreviewAttachment(it) }
-        PreviewPhotoDialog(context, attachments, startIndex)
+        PreviewPhotoDialog(context, PreviewItemMapper.from(attachments), startIndex)
             .setShowPageIndicator(false)
             .setShowDownloadButton(false)
             .setCanSaveImage(false)

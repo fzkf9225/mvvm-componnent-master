@@ -92,16 +92,6 @@
     <attr name="unitText" format="string" />
     <attr name="unitTextColor" format="color" />
     <attr name="unitTextSize" format="dimension" />
-    <declare-styleable name="ConfigurableWebView">
-        <attr name="domain" format="string" />
-        <!-- 与 WebViewUtil.PROFILE_* 一致：base / spa / web_gis -->
-        <attr name="settingsProfile" format="enum">
-            <enum name="base" value="0" />
-            <enum name="spa" value="1" />
-            <enum name="web_gis" value="2" />
-        </attr>
-    </declare-styleable>
-
     <declare-styleable name="CustomCameraView">
         <attr name="iconSize" />
         <attr name="iconMargin" />
@@ -662,13 +652,6 @@
     </declare-styleable>
     <attr name="lineColor" format="color" /><!--扫描线的颜色-->
     <attr name="lineWidth" format="dimension" /><!--扫描线的长度-->
-    <declare-styleable name="CustomViewfinderView">
-        <attr name="lineColor" /><!--扫描线的颜色-->
-        <attr name="cornerColor" format="color" /><!--四边角的颜色-->
-        <attr name="scanFrameWidth" format="dimension" /><!--扫描框的宽度-->
-        <attr name="scanFrameHeight" format="dimension" /><!--扫描框的高度-->
-    </declare-styleable>
-
     <!-- 垂直方向的虚线 -->
     <declare-styleable name="DividerView">
         <!-- 虚线颜色 -->
@@ -1041,48 +1024,6 @@
         <!-- 固定宽高（px）；任一大于 0 时优先于百分比 -->
         <attr name="iconWidth" />
         <attr name="iconHeight" />
-    </declare-styleable>
-
-    <!--
-        实况预览 LivePhotoView：微信款「实况」胶囊样式。
-        胶囊相对控件四边的外边距拆成水平 / 垂直两项，不再用单一 margin 同时控制两向。
-    -->
-    <declare-styleable name="LivePhotoView">
-        <!-- 胶囊锚点：左上 / 右上 / 左下（默认）/ 右下 -->
-        <attr name="liveBadgePosition" format="enum">
-            <enum name="topLeft" value="0" />
-            <enum name="topRight" value="1" />
-            <enum name="bottomLeft" value="2" />
-            <enum name="bottomRight" value="3" />
-        </attr>
-        <!-- 胶囊与容器左/右边缘的外边距（水平方向） -->
-        <attr name="liveBadgeMarginHorizontal" format="dimension" />
-        <!-- 胶囊与容器上/下边缘的外边距（垂直方向） -->
-        <attr name="liveBadgeMarginVertical" format="dimension" />
-        <!-- 胶囊内静止态实况图标 drawable（未播放） -->
-        <attr name="liveBadgeIcon" format="reference" />
-        <!-- 胶囊内播放中实况图标 drawable，默认 ic_live_photo_playing -->
-        <attr name="liveBadgePlayingIcon" format="reference" />
-        <!-- 胶囊内实况图标边长（静止 / 播放中共用，默认相同） -->
-        <attr name="liveBadgeIconSize" format="dimension" />
-        <!-- 胶囊内播放中图标边长；未设置时与 liveBadgeIconSize 相同 -->
-        <attr name="liveBadgePlayingIconSize" format="dimension" />
-        <!-- 胶囊文案，默认「实况」 -->
-        <attr name="liveBadgeText" format="string" />
-        <!-- 胶囊文字字号 -->
-        <attr name="liveBadgeTextSize" format="dimension" />
-        <!-- 胶囊文字颜色（同时用于图标着色） -->
-        <attr name="liveBadgeTextColor" format="color" />
-        <!-- 图标与文字之间的间距 -->
-        <attr name="liveBadgeIconTextSpacing" format="dimension" />
-        <!-- 胶囊内容左右内边距 -->
-        <attr name="liveBadgePaddingHorizontal" format="dimension" />
-        <!-- 胶囊内容上下内边距 -->
-        <attr name="liveBadgePaddingVertical" format="dimension" />
-        <!-- 胶囊背景色，建议带透明度的深灰，避免在大图黑底上融为一体 -->
-        <attr name="liveBadgeBackgroundColor" format="color" />
-        <!-- 胶囊圆角；足够大（如 999dp）即为完全胶囊形 -->
-        <attr name="liveBadgeCornerRadius" format="dimension" />
     </declare-styleable>
 
     <!-- 微信式多图堆叠气泡：卡片尺寸/圆角、探边、展开按钮文案与位置等 -->

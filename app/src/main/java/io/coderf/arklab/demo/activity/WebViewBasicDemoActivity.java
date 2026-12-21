@@ -4,19 +4,16 @@ import android.os.Bundle;
 import android.text.TextUtils;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.activity.WebViewActivity;
-import io.coderf.arklab.common.enums.WebViewUrlTypeEnum;
-import io.coderf.arklab.common.webview.WebViewConfig;
+import io.coderf.arklab.webview.WebViewActivity;
+import io.coderf.arklab.webview.WebViewUrlTypeEnum;
+import io.coderf.arklab.webview.WebViewConfig;
 import io.coderf.arklab.demo.helper.WebViewDemoFileHelper;
 
 /**
  * WebView <b>基础版</b>演示：仅依赖 common 模块的 {@link WebViewActivity}。
- * <p>
- * 与 {@link WebViewHybridDemoActivity}（媒体）/ {@link WebViewGnssDemoActivity}（GNSS）对比：
- * </p>
  * <ul>
- *     <li>文件选择：系统选择器 + 拍照（{@link io.coderf.arklab.common.utils.common.NativeWebChromeClient}）</li>
- *     <li>定位：原生 {@link io.coderf.arklab.common.helper.WebViewNativeLocationHelper}</li>
+ *     <li>文件选择：系统选择器 + 拍照（{@link io.coderf.arklab.webview.chrome.NativeWebChromeClient}）</li>
+ *     <li>定位：原生 {@link io.coderf.arklab.webview.helper.WebViewNativeLocationHelper}</li>
  *     <li>不依赖 core-media / core-gnss</li>
  * </ul>
  *

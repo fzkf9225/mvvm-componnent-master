@@ -16,7 +16,7 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
-        <io.coderf.arklab.common.widget.video.ArkVideoPlayerView
+        <io.coderf.arklab.video.widget.ArkVideoPlayerView
             android:id="@+id/embed_video_player"
             android:layout_width="0dp"
             android:layout_height="0dp"

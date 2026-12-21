@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="video_preview">视频预览</string>
+    <string name="video_dialog_close">关闭播放器</string>
+    <string name="video_dialog_invalid_url">视频播放地址错误</string>
+    <string name="video_rotate">旋转屏幕</string>
+    <string name="video_lock">锁定屏幕</string>
+    <string name="video_speed">播放倍速</string>
+    <string name="video_clarity">清晰度</string>
+    <string name="video_clarity_origin">原画</string>
+    <string name="video_clarity_hint">选择播放清晰度</string>
+    <string name="video_fullscreen">全屏</string>
+    <string name="confirm">确定</string>
+</resources>

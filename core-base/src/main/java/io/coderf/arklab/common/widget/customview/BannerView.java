@@ -38,9 +38,10 @@ import java.util.stream.IntStream;
 
 import io.coderf.arklab.common.R;
 import io.coderf.arklab.common.adapter.PictureAdapter;
-import io.coderf.arklab.common.webview.WebViewConfig;
-import io.coderf.arklab.common.webview.WebViewHelper;
+import io.coderf.arklab.common.api.CapabilityRegistry;
 import io.coderf.arklab.common.api.Config;
+import io.coderf.arklab.common.inter.AttachmentPreviewLauncher;
+import io.coderf.arklab.common.inter.InternalPageOpener;
 import io.coderf.arklab.common.bean.AttachmentBean;
 import io.coderf.arklab.common.enums.AttachmentTypeEnum;
 import io.coderf.arklab.core.utils.DensityUtil;
@@ -48,7 +49,6 @@ import io.coderf.arklab.common.utils.common.DrawableUtil;
 import io.coderf.arklab.core.utils.FileUtil;
 import io.coderf.arklab.core.utils.StringUtil;
 import io.coderf.arklab.common.widget.customview.inter.IBannerItem;
-import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog;
 import io.coderf.arklab.common.utils.theme.ThemeAttrs;
 
 /**
@@ -536,7 +536,12 @@ public class BannerView<T extends IBannerItem> extends ConstraintLayout {
                 return;
             }
             if (item.isLinkInside()) {
-                WebViewHelper.show(getContext(), WebViewConfig.create(item.getLinkUrl()).setTitle(""));
+                InternalPageOpener opener = CapabilityRegistry.internalPageOpener();
+                if (opener == null || !opener.open(getContext(), item.getLinkUrl(), "")) {
+                    Uri uri = Uri.parse(item.getLinkUrl());
+                    Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                    getContext().startActivity(intent);
+                }
             } else {
                 Uri uri = Uri.parse(item.getLinkUrl());
                 Intent intent = new Intent(Intent.ACTION_VIEW, uri);
@@ -574,7 +579,12 @@ public class BannerView<T extends IBannerItem> extends ConstraintLayout {
             }
             return attachmentBean;
         }).collect(Collectors.toList());
-        new PreviewPhotoDialog(getContext(), list, position).show();
+        AttachmentPreviewLauncher launcher = CapabilityRegistry.previewLauncher();
+        if (launcher == null) {
+            CapabilityRegistry.toastPreviewMissing(getContext());
+            return;
+        }
+        launcher.showAttachments(getContext(), list, position, null, null, null);
     }
 
     protected final ViewPager2.OnPageChangeCallback onPageChangeCallback = new ViewPager2.OnPageChangeCallback() {
@@ -678,7 +688,7 @@ public class BannerView<T extends IBannerItem> extends ConstraintLayout {
     }
 
     /**
-     * Banner 大图预览回调，用于替换默认 {@link PreviewPhotoDialog} 行为。
+     * Banner 大图预览回调，用于替换默认预览行为。
      */
     public interface OnBannerPreviewListener<T extends IBannerItem> {
         void onBannerPreview(@NonNull BannerView<T> bannerView, @NonNull List<T> items, int position);

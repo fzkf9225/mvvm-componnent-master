@@ -7,11 +7,11 @@ import java.util.Arrays;
 
 import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.bean.base.ToolbarConfig;
-import io.coderf.arklab.common.viewmodel.VideoPlayerViewModel;
-import io.coderf.arklab.common.widget.video.VideoPlayerClarityOption;
-import io.coderf.arklab.common.widget.video.VideoPlayerConfig;
-import io.coderf.arklab.common.widget.video.VideoPlayerController;
-import io.coderf.arklab.common.widget.video.VideoPlayerViewHelper;
+import io.coderf.arklab.video.VideoPlayerViewModel;
+import io.coderf.arklab.video.widget.VideoPlayerClarityOption;
+import io.coderf.arklab.video.widget.VideoPlayerConfig;
+import io.coderf.arklab.video.widget.VideoPlayerController;
+import io.coderf.arklab.video.widget.VideoPlayerViewHelper;
 import io.coderf.arklab.demo.R;
 import io.coderf.arklab.demo.bean.UseCase;
 import io.coderf.arklab.demo.databinding.ActivityVideoPlayerEmbedBinding;

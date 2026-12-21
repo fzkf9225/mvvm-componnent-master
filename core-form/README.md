@@ -4,19 +4,24 @@
 
 | 项 | 值                               |
 |----|---------------------------------|
-| 当前版本 | **3.10.2**                      |
-| Maven | `io.coderf.arklab.ui:ui:3.10.2` |
+| 当前版本 | **4.0.0**                       |
+| Maven | `io.coderf.arklab.ui:ui:4.0.0`  |
 | namespace | `io.coderf.arklab.ui`           |
 | Gradle 模块 | `:core-form`（原 `:commonui`）     |
 
 > **模块重命名**：工程模块由 `commonui` 改为 `core-form`；**包名与 Maven 坐标不变**（`io.coderf.arklab.ui:ui`）。依赖请写 `project(':core-form')` 或上述 Maven 坐标。  
 > 勿与 `io.coderf.arklab.core:ui`（`:core-ui`，Activity 委托层）混淆。
 
-需要与 **core-base ≥2.5.0**、**core-media ≥4.2.1**、**core-network ≥2.1.0** 一起使用。升级说明见 [UPGRADE.md](../UPGRADE.md)。
+需要与 **core-base ≥3.0.0**、**core-gallery ≥1.0.0**、**core-video ≥1.0.0**、**core-media ≥4.3.0**、**core-network ≥2.1.0** 一起使用。升级说明见 [UPGRADE.md](../UPGRADE.md)、[MIGRATION-3.0.0.md](../MIGRATION-3.0.0.md)。
 
 ---
 
 ## 版本
+
+### 4.0.0
+
+- 显式依赖 `core-gallery` / `core-video`；附件预览改为 `PreviewItemMapper.from(...)`
+- 视频播放入口迁到 `io.coderf.arklab.video`
 
 ### 3.10.2
 
@@ -72,13 +77,11 @@ formImage.bindLifecycle(this);
 
 | 项 | 说明 |
 |----|------|
-| WebView 选图 | 已迁至 **core-media** `MediaWebViewActivity`（原 `UiWebViewActivity` 已删除，无兼容转发） |
+| WebView 选图 | 原 `UiWebViewActivity` 已删除；本轮 `MediaWebViewActivity` 亦已删除，选文件走系统选择 |
 | `FileAddAdapter` / `FileShowAdapter` | 视频预览改 `VideoPlayerHelper` + `VideoPlayLaunchConfig` |
 
 ```java
-WebViewHelper.show(context,
-        WebViewConfig.create(loadUrl).setTitle(title),
-        MediaWebViewActivity.class);
+WebViewHelper.show(context, WebViewConfig.create(loadUrl).setTitle(title));
 ```
 
 ### 3.7.7

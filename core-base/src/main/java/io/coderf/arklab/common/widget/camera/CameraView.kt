@@ -14,7 +14,6 @@ import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
-import com.google.android.material.imageview.ShapeableImageView
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.camera.core.Camera
@@ -35,8 +34,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.bumptech.glide.Glide
-import com.bumptech.glide.request.RequestOptions
-import com.shuyu.gsyvideoplayer.GSYVideoManager
 import io.coderf.arklab.common.R
 import io.coderf.arklab.common.api.Config
 import io.coderf.arklab.common.databinding.CameraViewBinding
@@ -348,7 +345,7 @@ class CameraView @JvmOverloads constructor(
                     binding?.photoView?.visibility = GONE
                     binding?.videoPlayer?.visibility = GONE
                     binding?.mCameraView?.visibility = VISIBLE
-                    GSYVideoManager.releaseAllVideos()
+                    stopVideoPreview()
                     cameraResultListener?.captureSuccess(uri, mediaType)
                     //                    scanPhotoAlbum(photoFile);
                     resetState(false)
@@ -432,30 +429,7 @@ class CameraView @JvmOverloads constructor(
                                 binding?.videoPlayer?.visibility = VISIBLE
                                 uri = recordEvent.outputResults.outputUri
                                 mediaType = Result.VIDEO
-                                binding?.videoPlayer?.setUp(uri.toString(), false, "")
-
-                                //增加封面
-                                val imageView = ShapeableImageView(context)
-                                imageView.scaleType = ImageView.ScaleType.CENTER_CROP
-                                Glide.with(context)
-                                    .load(uri)
-                                    .apply(
-                                        RequestOptions()
-                                            .placeholder(Config.getInstance().defaultPlaceholderRes)
-                                            .error(Config.getInstance().defaultErrorImageRes)
-                                    )
-                                    .into(imageView)
-                                binding?.videoPlayer?.thumbImageView = imageView
-                                //增加title
-                                binding?.videoPlayer?.titleTextView?.visibility = GONE
-                                //设置返回键
-                                binding?.videoPlayer?.backButton?.visibility = GONE
-                                //设置全屏按钮不可见，则不可以修改全屏和竖屏
-                                binding?.videoPlayer?.fullscreenButton?.visibility = GONE
-                                //是否可以滑动调整
-                                binding?.videoPlayer?.setIsTouchWiget(true)
-                                //设置返回按键功能
-                                binding?.videoPlayer?.startPlayLogic()
+                                startVideoPreview(uri)
                                 binding?.captureLayout?.startTypeBtnAnimator()
                             }
                         }
@@ -712,9 +686,7 @@ class CameraView @JvmOverloads constructor(
         binding?.mCameraView?.visibility = VISIBLE
         applyChromeVisibility(previewIdle = true)
         binding?.captureLayout?.resetCaptureLayout()
-        if (binding?.videoPlayer?.isInPlayingState == true) {
-            binding?.videoPlayer?.onVideoPause()
-        }
+        stopVideoPreview()
         binding?.focusView?.visibility = GONE
     }
 
@@ -802,7 +774,7 @@ class CameraView @JvmOverloads constructor(
         applyTorchState()
         recording?.stop()
         recording = null
-        GSYVideoManager.releaseAllVideos()
+        stopVideoPreview()
         cameraProvider?.unbindAll()
         cameraExecutor.shutdown()
         this.owner = null
@@ -813,7 +785,7 @@ class CameraView @JvmOverloads constructor(
      */
     override fun onPause(owner: LifecycleOwner) {
         super.onPause(owner)
-        binding?.videoPlayer?.onVideoPause()
+        binding?.videoPlayer?.pause()
     }
 
     /**
@@ -821,7 +793,35 @@ class CameraView @JvmOverloads constructor(
      */
     override fun onResume(owner: LifecycleOwner) {
         super.onResume(owner)
-        binding?.videoPlayer?.onVideoResume()
+        if (binding?.videoPlayer?.visibility == VISIBLE) {
+            binding?.videoPlayer?.start()
+        }
+    }
+
+    /** 使用系统 VideoView 回看刚录制的视频 */
+    private fun startVideoPreview(videoUri: Uri?) {
+        val player = binding?.videoPlayer ?: return
+        if (videoUri == null) {
+            return
+        }
+        player.setVideoURI(videoUri)
+        player.setOnPreparedListener { mp ->
+            mp.isLooping = true
+            player.start()
+        }
+    }
+
+    /** 停止并释放相机回看播放器 */
+    private fun stopVideoPreview() {
+        val player = binding?.videoPlayer ?: return
+        try {
+            if (player.isPlaying) {
+                player.stopPlayback()
+            } else {
+                player.stopPlayback()
+            }
+        } catch (_: Exception) {
+        }
     }
 
     /**

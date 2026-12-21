@@ -45,7 +45,7 @@ import io.coderf.arklab.common.widget.customview.BottomNavBar;
 import io.coderf.arklab.common.widget.customview.Code;
 import io.coderf.arklab.common.widget.customview.MarqueeTextView;
 import io.coderf.arklab.common.helper.NumberTextWatcher;
-import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog;
+import io.coderf.arklab.gallery.PreviewPhotoDialog;
 import io.coderf.arklab.common.widget.recyclerview.FullyGridLayoutManager;
 import io.coderf.arklab.common.widget.recyclerview.GridSpacingItemDecoration;
 import io.coderf.arklab.core.utils.ScreenUtil;

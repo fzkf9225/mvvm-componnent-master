@@ -19,8 +19,8 @@ import java.util.List;
 import java.util.Objects;
 
 import io.coderf.arklab.common.adapter.BaseMediaRecyclerViewAdapter;
-import io.coderf.arklab.common.widget.video.VideoPlayLaunchConfig;
-import io.coderf.arklab.common.widget.video.VideoPlayerHelper;
+import io.coderf.arklab.video.widget.VideoPlayLaunchConfig;
+import io.coderf.arklab.video.widget.VideoPlayerHelper;
 import io.coderf.arklab.common.api.Config;
 import io.coderf.arklab.common.base.BaseViewHolder;
 import io.coderf.arklab.common.bean.AttachmentBean;
@@ -29,7 +29,8 @@ import io.coderf.arklab.common.utils.common.AttachmentUtil;
 import io.coderf.arklab.core.utils.DensityUtil;
 import io.coderf.arklab.core.utils.FileUtil;
 import io.coderf.arklab.common.helper.CornerShapeHelper;
-import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog;
+import io.coderf.arklab.gallery.PreviewPhotoDialog;
+import io.coderf.arklab.gallery.bean.PreviewItemMapper;
 import io.coderf.arklab.ui.R;
 import io.coderf.arklab.ui.databinding.AdapterFileShowItemBinding;
 
@@ -152,7 +153,7 @@ public class FileShowAdapter extends BaseMediaRecyclerViewAdapter<AttachmentBean
                     return;
                 }
                 if (AttachmentTypeEnum.IMAGE.typeValue.equals(item.getFileType())) {
-                    new PreviewPhotoDialog(v.getContext(), List.of(item), getAbsoluteAdapterPosition()).show();
+                    new PreviewPhotoDialog(v.getContext(), PreviewItemMapper.from(List.of(item)), 0).show();
                 } else if (AttachmentTypeEnum.VIDEO.typeValue.equals(item.getFileType())) {
                     VideoPlayerHelper.show(
                             v.getContext(),

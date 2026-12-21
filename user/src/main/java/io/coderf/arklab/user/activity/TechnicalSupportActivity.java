@@ -7,7 +7,7 @@ import android.os.Bundle;
 import dagger.hilt.android.AndroidEntryPoint;
 import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
 import io.coderf.arklab.common.viewmodel.EmptyViewModel;
-import io.coderf.arklab.common.widget.gallery.PreviewPhotoDialog;
+import io.coderf.arklab.gallery.PreviewPhotoDialog;
 import io.coderf.arklab.user.R;
 import io.coderf.arklab.user.databinding.TechnicalSupportActivityBinding;
 
