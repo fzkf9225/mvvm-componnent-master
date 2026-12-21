@@ -32,7 +32,7 @@ public class PersonalCenterActivity extends BaseActivity<UserViewModel, Personal
 
     @Override
     public void initView(Bundle savedInstanceState) {
-        binding.setUserInfo(UserAccountHelper.getUser());
+        getBinding().setUserInfo(UserAccountHelper.getUser());
     }
 
     @Override

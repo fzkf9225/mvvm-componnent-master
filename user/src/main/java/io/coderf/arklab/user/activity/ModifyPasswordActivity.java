@@ -30,7 +30,7 @@ public class ModifyPasswordActivity extends BaseVbActivity<UserViewModel, Modify
 
     @Override
     public void initData(Bundle bundle) {
-        binding.modifyPasswordSubmit.setOnClickListener(v->{
+        getBinding().modifyPasswordSubmit.setOnClickListener(v->{
         });
     }
 

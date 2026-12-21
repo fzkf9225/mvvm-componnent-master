@@ -359,7 +359,7 @@ public class DialogViewModel extends BaseViewModel {
                     .setButtonText("关闭")
                     .setButtonColor(ThemeAttrs.error(view.getContext()))
                     .setOnProgressEndListener(() -> {
-                        LogUtil.logger(TAG, "---------------加载完成----------------");
+                        LogUtil.logger(getTAG(), "---------------加载完成----------------");
                     })
                     .setCanCancel(true)
                     .builder();
@@ -710,7 +710,7 @@ public class DialogViewModel extends BaseViewModel {
                             circleProgressBarDialog = null;
                             circleHandler.removeCallbacks(this);
                         })
-                        .setOnProgressEndListener(() -> LogUtil.logger(TAG, "---------------加载结束----------------"))
+                        .setOnProgressEndListener(() -> LogUtil.logger(getTAG(), "---------------加载结束----------------"))
                         .setCanCancel(true)
                         .builder();
                 circleProgressBarDialog.show();
@@ -753,7 +753,7 @@ public class DialogViewModel extends BaseViewModel {
                             horizontalProgressBarDialog = null;
                             horizontalHandler.removeCallbacks(this);
                         })
-                        .setOnProgressEndListener(() -> LogUtil.logger(TAG, "---------------加载结束----------------"))
+                        .setOnProgressEndListener(() -> LogUtil.logger(getTAG(), "---------------加载结束----------------"))
                         .setCanCancel(true)
                         .builder();
                 horizontalProgressBarDialog.show();

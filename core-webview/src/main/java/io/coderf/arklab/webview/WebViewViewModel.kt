@@ -48,7 +48,7 @@ class WebViewViewModel @Inject constructor(
     /**
      * 从 Bundle 解析配置并写入 [config]。
      */
-    fun applyBundle(bundle: Bundle): WebViewConfig {
+    fun applyBundle(bundle: Bundle?): WebViewConfig {
         config = WebViewConfig.fromBundle(bundle)
         return config
     }

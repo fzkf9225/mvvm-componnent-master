@@ -80,13 +80,13 @@ public class WsDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityWsDem
         appendLog("公共 echo 若 DNS 失败（Unable to resolve host），请改成本机/内网服务端。");
         appendLog("逻辑频道变更只会回调 binder（本页打印日志），业务信封请宿主自行编码。");
 
-        binding.btnConnect.setOnClickListener(v -> connectWs());
-        binding.btnDisconnect.setOnClickListener(v -> disconnectWs());
-        binding.btnSend.setOnClickListener(v -> sendMessage());
-        binding.btnPresenceHeartbeat.setOnClickListener(v -> demoPresenceHeartbeat());
-        binding.btnClearLog.setOnClickListener(v -> {
+        getBinding().btnConnect.setOnClickListener(v -> connectWs());
+        getBinding().btnDisconnect.setOnClickListener(v -> disconnectWs());
+        getBinding().btnSend.setOnClickListener(v -> sendMessage());
+        getBinding().btnPresenceHeartbeat.setOnClickListener(v -> demoPresenceHeartbeat());
+        getBinding().btnClearLog.setOnClickListener(v -> {
             logBuffer.setLength(0);
-            binding.tvLog.setText("");
+            getBinding().tvLog.setText("");
         });
     }
 
@@ -96,11 +96,11 @@ public class WsDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityWsDem
     }
 
     private void connectWs() {
-        String url = textOf(binding.editUrl);
-        String token = textOf(binding.editToken);
-        int maxReconnectAttempts = parsePositiveInt(textOf(binding.editMaxReconnectAttempts), 20);
-        int reconnectIntervalSeconds = parsePositiveInt(textOf(binding.editReconnectIntervalSeconds), 5);
-        List<String> channels = parseChannels(textOf(binding.editChannels));
+        String url = textOf(getBinding().editUrl);
+        String token = textOf(getBinding().editToken);
+        int maxReconnectAttempts = parsePositiveInt(textOf(getBinding().editMaxReconnectAttempts), 20);
+        int reconnectIntervalSeconds = parsePositiveInt(textOf(getBinding().editReconnectIntervalSeconds), 5);
+        List<String> channels = parseChannels(textOf(getBinding().editChannels));
 
         if (TextUtils.isEmpty(url)) {
             showToast("URL 不能为空");
@@ -123,8 +123,8 @@ public class WsDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityWsDem
                 .url(url)
                 .authToken(token)
                 .requireAuth(!TextUtils.isEmpty(token))
-                .authInQuery(binding.switchAuthQuery.isChecked())
-                .authHeaderName(binding.switchAuthQuery.isChecked() ? "Blade-Auth" : "Authorization")
+                .authInQuery(getBinding().switchAuthQuery.isChecked())
+                .authHeaderName(getBinding().switchAuthQuery.isChecked() ? "Blade-Auth" : "Authorization")
                 .pingIntervalSeconds(30)
                 .automaticReconnect(true)
                 .maxReconnectAttempts(maxReconnectAttempts)
@@ -138,7 +138,7 @@ public class WsDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityWsDem
         dismissReconnectDialog();
         appendLog("正在连接 " + url + " ...");
         appendLog(TextUtils.isEmpty(token) ? "鉴权：匿名直连" : ("鉴权：Token via "
-                                                                + (binding.switchAuthQuery.isChecked() ? "Query" : "Header")));
+                                                                + (getBinding().switchAuthQuery.isChecked() ? "Query" : "Header")));
         updateStatus("连接中...");
 
         wsClient.connect(builder.build(), new AbstractWsListener() {
@@ -215,7 +215,7 @@ public class WsDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityWsDem
             showToast("请先连接");
             return;
         }
-        String msg = textOf(binding.editSendMessage);
+        String msg = textOf(getBinding().editSendMessage);
         if (TextUtils.isEmpty(msg)) {
             showToast("消息不能为空");
             return;
@@ -225,8 +225,8 @@ public class WsDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityWsDem
     }
 
     private void demoPresenceHeartbeat() {
-        String url = textOf(binding.editUrl);
-        String token = textOf(binding.editToken);
+        String url = textOf(getBinding().editUrl);
+        String token = textOf(getBinding().editToken);
         if (TextUtils.isEmpty(url)) {
             showToast("URL 不能为空");
             return;
@@ -240,8 +240,8 @@ public class WsDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityWsDem
         PresenceConfig info = new PresenceConfig(
                 url,
                 token,
-                binding.switchAuthQuery.isChecked() ? "Blade-Auth" : "Authorization",
-                binding.switchAuthQuery.isChecked(),
+                getBinding().switchAuthQuery.isChecked() ? "Blade-Auth" : "Authorization",
+                getBinding().switchAuthQuery.isChecked(),
                 !TextUtils.isEmpty(token)
         );
         PresenceClient client = presenceClient;
@@ -282,14 +282,14 @@ public class WsDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityWsDem
     }
 
     private void updateStatus(String status) {
-        binding.tvStatus.setText("状态：" + status);
+        getBinding().tvStatus.setText("状态：" + status);
     }
 
     private void appendLog(String line) {
         runOnUiThread(() -> {
             String stamp = timeFormat.format(new Date());
             logBuffer.append('[').append(stamp).append("] ").append(line).append('\n');
-            binding.tvLog.setText(logBuffer.toString());
+            getBinding().tvLog.setText(logBuffer.toString());
         });
     }
 

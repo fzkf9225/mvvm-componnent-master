@@ -70,17 +70,17 @@ private UseCase useCase;
             useCase = bundle.getParcelable("args");
         }
         if (useCase != null) {
-            toolbarBind.getToolbarConfig().setTitle(useCase.getName());
+            getToolbarBind().getToolbarConfig().setTitle(useCase.getName());
         }
     }
 
     private void setupExposedDropdown() {
         exposedBinder = ExposedDropdownBinder
-                .bind(binding.exposedDropdownText, binding.exposedDropdownLayout)
+                .bind(getBinding().exposedDropdownText, getBinding().exposedDropdownLayout)
                 .setItems(PopupWindowSampleData.cities())
                 .setSelectedByCode("WH")
                 .setOnItemSelectedListener((item, position) -> {
-                    binding.tvExposedResult.setText(
+                    getBinding().tvExposedResult.setText(
                             "已选：" + item.getPopupName()
                                     + "（id=" + item.getPopupId()
                                     + ", code=" + item.getPopupCode() + "）");
@@ -88,7 +88,7 @@ private UseCase useCase;
                 });
         PopupWindowBean<?> selected = exposedBinder.getSelectedItem();
         if (selected != null) {
-            binding.tvExposedResult.setText(
+            getBinding().tvExposedResult.setText(
                     "已选：" + selected.getPopupName()
                             + "（id=" + selected.getPopupId()
                             + ", code=" + selected.getPopupCode() + "）");
@@ -99,10 +99,10 @@ private UseCase useCase;
         cityPopup = new PopupView<>(this, PopupWindowSampleData.cities(),
                 (popupWindow, dataList, selectedPosition) -> {
                     PopupWindowBean<?> item = dataList.get(selectedPosition);
-                    binding.tvPopupView.setText(item.getPopupName());
+                    getBinding().tvPopupView.setText(item.getPopupName());
                     showToast("PopupView：" + item.getPopupName());
                 });
-        binding.tvPopupView.setOnClickListener(v ->
+        getBinding().tvPopupView.setOnClickListener(v ->
                 cityPopup.showAsDropDown(v, 0, 0, Gravity.TOP));
     }
 
@@ -111,7 +111,7 @@ private UseCase useCase;
                 (popupWindow, dataList) -> {
                     // dataList 已是选中集合，直接拼名称（不依赖 item.selected 标记）
                     String names = joinPopupNames(dataList, "、");
-                    binding.tvMultiPopup.setText(
+                    getBinding().tvMultiPopup.setText(
                             dataList.isEmpty() ? "" : ("已选" + dataList.size() + "项：" + names));
                     showToast("MultiPopup：已选 " + dataList.size() + " 项");
                 });
@@ -121,7 +121,7 @@ private UseCase useCase;
         materialPopup.setSelectBgDrawable(DrawableUtil.createShapeDrawable(
                 ContextCompat.getColor(this, io.coderf.arklab.common.R.color.theme_green),
                 DensityUtil.dp2px(this, 5f)));
-        binding.tvMultiPopup.setOnClickListener(v ->
+        getBinding().tvMultiPopup.setOnClickListener(v ->
                 materialPopup.showAsDropDown(v, 0, 0, Gravity.TOP));
     }
 
@@ -144,22 +144,22 @@ private UseCase useCase;
                     } else {
                         text = parent.getPopupName();
                     }
-                    binding.tvTreePopup.setText(text);
+                    getBinding().tvTreePopup.setText(text);
                     showToast("TreePopup：" + text);
                 });
-        binding.tvTreePopup.setOnClickListener(v ->
+        getBinding().tvTreePopup.setOnClickListener(v ->
                 treePopup.showAsDropDown(v, 0, 0, Gravity.TOP));
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     private void setupCascadeSingle() {
-        binding.btnCascadeSingle.setOnClickListener(v -> {
+        getBinding().btnCascadeSingle.setOnClickListener(v -> {
             List data = PopupWindowSampleData.cascadeRegions();
             CascadeSinglePopupWindow popup = new CascadeSinglePopupWindow(
                     this, data,
                     (popupWindow, dataList) -> {
                         String path = joinPopupNames(dataList, " / ");
-                        binding.tvCascadeSingleResult.setText("已选：" + path);
+                        getBinding().tvCascadeSingleResult.setText("已选：" + path);
                         showToast("CascadeSingle：" + path);
                     });
             popup.setTitle("选择地区");
@@ -175,13 +175,13 @@ private UseCase useCase;
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     private void setupCascadeMulti() {
-        binding.btnCascadeMulti.setOnClickListener(v -> {
+        getBinding().btnCascadeMulti.setOnClickListener(v -> {
             List data = PopupWindowSampleData.cascadeRegions();
             CascadeMultiPopupWindow popup = new CascadeMultiPopupWindow<>(
                     this, data,
                     (popupWindow, dataList) -> {
                         String names = joinPopupNames(dataList, "、");
-                        binding.tvCascadeMultiResult.setText(
+                        getBinding().tvCascadeMultiResult.setText(
                                 "已选" + dataList.size() + "项：" + names);
                         showToast("CascadeMulti：已选 " + dataList.size() + " 项");
                     });

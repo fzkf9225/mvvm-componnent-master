@@ -38,6 +38,6 @@ private UseCase useCase;
         } else {
             useCase = bundle.getParcelable("args");
         }
-        toolbarBind.getToolbarConfig().setTitle(useCase.getName());
+        getToolbarBind().getToolbarConfig().setTitle(useCase.getName());
     }
 }

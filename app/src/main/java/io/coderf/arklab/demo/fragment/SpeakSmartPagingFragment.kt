@@ -43,12 +43,12 @@ class SpeakSmartPagingFragment :
         super.initData(bundle)
         viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                mViewModel.dataFlow.collect { pagingData ->
-                    adapter.submitData(viewLifecycleOwner.lifecycle, pagingData)
+                mViewModel.dataFlow?.collect { pagingData ->
+                    adapter?.submitData(viewLifecycleOwner.lifecycle, pagingData)
                 }
             }
         }
-        onRefresh(refreshLayout)
+        refreshLayout?.let { onRefresh(it) }
     }
 
     override fun onItemClick(view: View?, item: VoiceMessage, position: Int) {
@@ -68,7 +68,7 @@ class SpeakSmartPagingFragment :
                 mViewModel.delete(item) { result ->
                     if (result is RequestResult.Success) {
                         showToast("已删除")
-                        onRefresh(refreshLayout)
+                        refreshLayout?.let { onRefresh(it) }
                     }
                 }
             }
@@ -79,7 +79,7 @@ class SpeakSmartPagingFragment :
     /** 发送入库成功后刷新列表（与下拉刷新同入口）。 */
     fun saveSend(result: VoiceRecordResult, onDone: (() -> Unit)? = null) {
         mViewModel.saveSend(result) {
-            onRefresh(refreshLayout)
+            refreshLayout?.let { onRefresh(it) }
             onDone?.invoke()
         }
     }
@@ -93,6 +93,6 @@ class SpeakSmartPagingFragment :
     }
 
     fun refreshList() {
-        onRefresh(refreshLayout)
+        refreshLayout?.let { onRefresh(it) }
     }
 }

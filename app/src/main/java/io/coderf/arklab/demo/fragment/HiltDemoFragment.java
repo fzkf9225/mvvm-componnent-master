@@ -31,7 +31,7 @@ public class HiltDemoFragment extends BaseVbFragment<EmptyViewModel, FragmentHil
 
     @Override
     protected void initView(Bundle savedInstanceState) {
-        binding.tvFragmentInject.setText(
+        getBinding().tvFragmentInject.setText(
                 "Fragment @Inject\n"
                         + "env_prod=" + prodEnv + "\n"
                         + "singletonCounter=" + singletonCounter

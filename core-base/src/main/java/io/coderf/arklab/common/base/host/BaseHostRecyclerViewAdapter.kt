@@ -1,215 +1,220 @@
-package io.coderf.arklab.common.base.host;
+package io.coderf.arklab.common.base.host
 
-import android.view.View;
-import android.view.ViewGroup;
-
-import androidx.annotation.NonNull;
-import androidx.recyclerview.widget.RecyclerView;
-import androidx.viewbinding.ViewBinding;
-
-import org.jetbrains.annotations.NotNull;
-
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
-
-import io.coderf.arklab.common.base.BaseViewHolder;
-import io.coderf.arklab.common.listener.OnHeaderViewClickListener;
-import io.coderf.arklab.common.widget.recyclerview.SimpleItemTouchHelperCallback;
+import android.annotation.SuppressLint
+import android.view.View
+import android.view.ViewGroup
+import androidx.recyclerview.widget.RecyclerView
+import androidx.viewbinding.ViewBinding
+import io.coderf.arklab.common.base.BaseViewHolder
+import io.coderf.arklab.common.listener.OnHeaderViewClickListener
+import io.coderf.arklab.common.widget.recyclerview.SimpleItemTouchHelperCallback
+import java.util.Collections
 
 /**
  * RecyclerView Adapter 宿主：列表数据 / Header / 点击与 Binding 无关。
  *
+ * Kotlin 实现，保持对 Java 子类可继承；点击监听仍为接口，便于 Java 实现。
+ *
  * @author fz
  * @since 1.8
  */
-public abstract class BaseHostRecyclerViewAdapter<T, VB extends ViewBinding>
-        extends RecyclerView.Adapter<BaseViewHolder<VB>>
-        implements SimpleItemTouchHelperCallback.ItemTouchHelperAdapter {
+abstract class BaseHostRecyclerViewAdapter<T, VB : ViewBinding> :
+    RecyclerView.Adapter<BaseViewHolder<VB>>,
+    SimpleItemTouchHelperCallback.ItemTouchHelperAdapter {
 
-    protected final String TAG = this.getClass().getSimpleName();
-    protected final List<T> mList = new ArrayList<>();
+    /** 日志 TAG，默认取当前类简单名。 */
+    @JvmField
+    protected val TAG: String = this.javaClass.simpleName
 
-    public static final int TYPE_HEAD = 1;
-    public static final int TYPE_NORMAL = 0;
+    /** 列表数据源。 */
+    @JvmField
+    protected val mList: MutableList<T> = ArrayList()
 
-    public OnItemClickListener mOnItemClickListener;
-    public OnItemLongClickListener mOnItemLongClickListener;
-    public OnHeaderViewClickListener onHeaderViewClickListener;
-
-    private View headerView;
-
-    public BaseHostRecyclerViewAdapter() {
+    companion object {
+        const val TYPE_HEAD = 1
+        const val TYPE_NORMAL = 0
     }
 
-    public BaseHostRecyclerViewAdapter(List<T> list) {
-        setList(list);
+    /** item 点击监听。 */
+    @JvmField
+    var mOnItemClickListener: OnItemClickListener? = null
+
+    /** item 长按监听。 */
+    @JvmField
+    var mOnItemLongClickListener: OnItemLongClickListener? = null
+
+    /** Header 点击监听。 */
+    @JvmField
+    var onHeaderViewClickListener: OnHeaderViewClickListener? = null
+
+    private var headerViewField: View? = null
+
+    /** 无初始数据的构造，供 Java / Kotlin 子类 `super()` 调用。 */
+    constructor() : super()
+
+    /**
+     * @param list 初始列表，可空；空则保持空列表
+     */
+    constructor(list: List<T>?) : super() {
+        setList(list)
     }
 
-    public boolean hasHeaderView() {
-        return getHeaderViewId() != null || headerView != null;
+    open fun hasHeaderView(): Boolean {
+        return headerViewId != null || headerViewField != null
     }
 
-    public void setHeaderView(View headerView) {
-        this.headerView = headerView;
-        notifyItemInserted(0);
+    open fun setHeaderView(headerView: View?) {
+        this.headerViewField = headerView
+        notifyItemInserted(0)
     }
 
-    public T getItem(int position) {
-        return mList.get(position);
+    open fun getItem(position: Int): T {
+        return mList[position]
     }
 
-    public View getHeaderView() {
-        return headerView;
-    }
+    /** Header View；Java 侧仍为 `getHeaderView()`。 */
+    open val headerView: View?
+        get() = headerViewField
 
-    public void addAll(List<T> items) {
-        if (items == null || items.isEmpty()) {
-            return;
+    open fun addAll(items: List<T>?) {
+        if (items.isNullOrEmpty()) {
+            return
         }
-        int oldSize = this.mList.size();
-        this.mList.addAll(items);
+        val oldSize = mList.size
+        mList.addAll(items)
         // 插入起点为追加前的 list 下标；有 header 时 adapter 位置再 +1
-        int adapterStart = hasHeaderView() ? oldSize + 1 : oldSize;
-        notifyItemRangeInserted(adapterStart, items.size());
+        val adapterStart = if (hasHeaderView()) oldSize + 1 else oldSize
+        notifyItemRangeInserted(adapterStart, items.size)
     }
 
-    public Integer getHeaderViewId() {
-        return null;
-    }
+    /**
+     * Header 布局 id；无 layout header 时返回 null。
+     * Java 侧仍为 `getHeaderViewId()`。
+     */
+    open val headerViewId: Int?
+        get() = null
 
-    @Override
-    public void onBindViewHolder(@NonNull final BaseViewHolder baseViewHolder, final int pos) {
+    override fun onBindViewHolder(baseViewHolder: BaseViewHolder<VB>, pos: Int) {
         if (getItemViewType(pos) == TYPE_HEAD) {
-            onBindHeaderHolder(baseViewHolder);
-            return;
+            onBindHeaderHolder(baseViewHolder)
+            return
         }
-        int realPosition = hasHeaderView() ? (pos - 1) : pos;
-        onBindHolder(baseViewHolder, realPosition);
+        val realPosition = if (hasHeaderView()) pos - 1 else pos
+        onBindHolder(baseViewHolder, realPosition)
     }
 
-    public void onBindHeaderHolder(final BaseViewHolder holder) {
+    open fun onBindHeaderHolder(holder: BaseViewHolder<*>) {
+        // default no-op
     }
 
-    public abstract void onBindHolder(final BaseViewHolder<VB> holder, final int pos);
+    abstract fun onBindHolder(holder: BaseViewHolder<VB>, pos: Int)
 
-    @Override
-    public int getItemCount() {
-        int count = mList.size();
-        if (hasHeaderView()) {
-            return count + 1;
-        }
-        return count;
+    override fun getItemCount(): Int {
+        val count = mList.size
+        return if (hasHeaderView()) count + 1 else count
     }
 
-    @Override
-    public int getItemViewType(int position) {
+    override fun getItemViewType(position: Int): Int {
         if (hasHeaderView() && position == 0) {
-            return TYPE_HEAD;
+            return TYPE_HEAD
         }
-        return TYPE_NORMAL;
+        return TYPE_NORMAL
     }
 
-    @NotNull
-    @Override
-    public BaseViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        if (viewType == TYPE_HEAD && getHeaderViewId() != null) {
-            return createHeaderViewHold(inflateHeaderBinding(parent));
-        } else if (viewType == TYPE_HEAD && headerView != null) {
-            return createHeaderViewHold(headerView);
-        } else {
-            return createViewHold(inflateItemBinding(parent, viewType));
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): BaseViewHolder<VB> {
+        return when {
+            viewType == TYPE_HEAD && headerViewId != null -> {
+                @Suppress("UNCHECKED_CAST")
+                createHeaderViewHold(inflateHeaderBinding(parent)) as BaseViewHolder<VB>
+            }
+            viewType == TYPE_HEAD && headerViewField != null -> {
+                @Suppress("UNCHECKED_CAST")
+                createHeaderViewHold(headerViewField!!) as BaseViewHolder<VB>
+            }
+            else -> createViewHold(inflateItemBinding(parent, viewType))
         }
     }
 
-    @NonNull
-    protected abstract VB inflateItemBinding(@NonNull ViewGroup parent, int viewType);
+    protected abstract fun inflateItemBinding(parent: ViewGroup, viewType: Int): VB
 
     /** 默认头布局走 layoutId inflate；DB/VB 子类可覆盖。 */
-    @NonNull
-    protected abstract VB inflateHeaderBinding(@NonNull ViewGroup parent);
+    protected abstract fun inflateHeaderBinding(parent: ViewGroup): VB
 
-    protected <HVDB extends ViewBinding> BaseViewHolder<HVDB> createHeaderViewHold(HVDB binding) {
-        return new BaseViewHolder<>(binding, true, this);
+    protected open fun <HVDB : ViewBinding> createHeaderViewHold(binding: HVDB): BaseViewHolder<HVDB> {
+        return BaseViewHolder(binding, true, this)
     }
 
-    protected BaseViewHolder createHeaderViewHold(View headerView) {
-        return new BaseViewHolder<>(headerView, true, this);
+    protected open fun createHeaderViewHold(headerView: View): BaseViewHolder<*> {
+        return BaseViewHolder<VB>(headerView, true, this)
     }
 
-    protected BaseViewHolder<VB> createViewHold(VB binding) {
-        return new BaseViewHolder<>(binding, this);
+    protected open fun createViewHold(binding: VB): BaseViewHolder<VB> {
+        return BaseViewHolder(binding, this)
     }
 
-    public void setList(List<T> list) {
-        this.mList.clear();
-        if (list != null && !list.isEmpty()) {
-            this.mList.addAll(list);
+    @SuppressLint("NotifyDataSetChanged")
+    open fun setList(list: List<T>?) {
+        mList.clear()
+        if (!list.isNullOrEmpty()) {
+            mList.addAll(list)
         }
-        notifyDataSetChanged();
+        notifyDataSetChanged()
     }
 
-    public List<T> getList() {
-        return mList;
+    /** 列表数据。Java 侧仍为 `getList()`。 */
+    open val list: MutableList<T>
+        get() = mList
+
+    open fun setList(list: Array<T>?) {
+        val arrayList = if (list != null) ArrayList(list.asList()) else ArrayList()
+        setList(arrayList)
     }
 
-    public void setList(T[] list) {
-        ArrayList<T> arrayList = list != null ? new ArrayList<>(Arrays.asList(list)) : new ArrayList<>();
-        setList(arrayList);
-    }
-
-    @Override
-    public void onItemDismiss(int position) {
-        int dataIndex = toDataIndex(position);
-        if (dataIndex < 0 || dataIndex >= mList.size()) {
-            return;
+    override fun onItemDismiss(position: Int) {
+        val dataIndex = toDataIndex(position)
+        if (dataIndex < 0 || dataIndex >= mList.size) {
+            return
         }
-        mList.remove(dataIndex);
-        notifyItemRemoved(position);
+        mList.removeAt(dataIndex)
+        notifyItemRemoved(position)
     }
 
-    @Override
-    public void onItemMove(int from, int to) {
-        int fromData = toDataIndex(from);
-        int toData = toDataIndex(to);
-        if (fromData < 0 || toData < 0
-                || fromData >= mList.size()
-                || toData >= mList.size()) {
-            return;
+    override fun onItemMove(from: Int, to: Int) {
+        val fromData = toDataIndex(from)
+        val toData = toDataIndex(to)
+        if (fromData < 0 || toData < 0 || fromData >= mList.size || toData >= mList.size) {
+            return
         }
-        Collections.swap(mList, fromData, toData);
-        notifyItemMoved(from, to);
+        Collections.swap(mList, fromData, toData)
+        notifyItemMoved(from, to)
     }
 
     /** adapter 位置 → mList 下标；点在 header 上返回 -1 */
-    private int toDataIndex(int adapterPosition) {
-        if (hasHeaderView()) {
-            if (adapterPosition <= 0) {
-                return -1;
-            }
-            return adapterPosition - 1;
+    private fun toDataIndex(adapterPosition: Int): Int {
+        return if (hasHeaderView()) {
+            if (adapterPosition <= 0) -1 else adapterPosition - 1
+        } else {
+            adapterPosition
         }
-        return adapterPosition;
     }
 
-    public void setOnItemClickListener(OnItemClickListener l) {
-        mOnItemClickListener = l;
+    open fun setOnItemClickListener(l: OnItemClickListener?) {
+        mOnItemClickListener = l
     }
 
-    public void setOnItemLongClickListener(OnItemLongClickListener l) {
-        mOnItemLongClickListener = l;
+    open fun setOnItemLongClickListener(l: OnItemLongClickListener?) {
+        mOnItemLongClickListener = l
     }
 
-    public interface OnItemClickListener {
-        void onItemClick(View view, int position);
+    fun interface OnItemClickListener {
+        fun onItemClick(view: View, position: Int)
     }
 
-    public interface OnItemLongClickListener {
-        void onItemLongClick(View view, int position);
+    fun interface OnItemLongClickListener {
+        fun onItemLongClick(view: View, position: Int)
     }
 
-    public void setOnHeaderViewClickListener(OnHeaderViewClickListener onHeaderViewClickListener) {
-        this.onHeaderViewClickListener = onHeaderViewClickListener;
+    open fun setOnHeaderViewClickListener(listener: OnHeaderViewClickListener?) {
+        this.onHeaderViewClickListener = listener
     }
 }

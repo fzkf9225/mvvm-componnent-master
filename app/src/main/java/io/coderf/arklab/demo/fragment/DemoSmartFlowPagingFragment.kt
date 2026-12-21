@@ -37,13 +37,13 @@ class DemoSmartFlowPagingFragment :
         // 分页数据：无遮罩 Loading，可继续在 Fragment collect
         viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                mViewModel.dataFlow.collect { pagingData ->
-                    adapter.submitData(viewLifecycleOwner.lifecycle, pagingData)
+                mViewModel.dataFlow?.collect { pagingData ->
+                    adapter?.submitData(viewLifecycleOwner.lifecycle, pagingData)
                 }
             }
         }
         // 详情结果：只观察，不在此 launch 请求
-        mViewModel.itemClickToast.observe(viewLifecycleOwner) { toast ->
+        mViewModel.itemClickToast?.observe(viewLifecycleOwner) { toast ->
             if (toast == null) {
                 return@observe
             }
@@ -56,14 +56,14 @@ class DemoSmartFlowPagingFragment :
         mViewModel.loadInfoById(item.id, position)
     }
 
-    override fun onItemLongClick(view: View?, item: NotificationMessageBean?, position: Int) {
+    override fun onItemLongClick(view: View?, item: NotificationMessageBean, position: Int) {
         super.onItemLongClick(view, item, position)
         //不可以这样删除，因为这样值删除了列表项，但是真是数据没有删除
         ConfirmDialog(requireContext())
             .setPositiveText("确认删除")
             .setMessage("是否确认删除此行？")
             .setOnPositiveClickListener { dialog: Dialog? ->
-                adapter.notifyItemRemoved(position)
+                adapter?.notifyItemRemoved(position)
             }
             .builder()
             .show()

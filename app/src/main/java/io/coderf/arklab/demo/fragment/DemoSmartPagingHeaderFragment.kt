@@ -34,12 +34,12 @@ class DemoSmartPagingHeaderFragment :
         super.initData(bundle)
         viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                mViewModel.dataFlow.collect { pagingData ->
-                    adapter.submitData(viewLifecycleOwner.lifecycle, pagingData)
+                mViewModel.dataFlow?.collect { pagingData ->
+                    adapter?.submitData(viewLifecycleOwner.lifecycle, pagingData)
                 }
             }
         }
-        onRefresh(refreshLayout)
+        refreshLayout?.let { onRefresh(it) }
     }
 
     override fun onItemClick(view: View?, item: NotificationMessageBean, position: Int) {
@@ -54,7 +54,7 @@ class DemoSmartPagingHeaderFragment :
             .setPositiveText("确认删除")
             .setMessage("是否确认删除此行？")
             .setOnPositiveClickListener {
-                adapter.notifyItemRemoved(position)
+                adapter?.notifyItemRemoved(position)
             }
             .builder()
             .show()

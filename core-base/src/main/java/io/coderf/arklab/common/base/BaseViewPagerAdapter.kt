@@ -1,58 +1,55 @@
-package io.coderf.arklab.common.base;
+package io.coderf.arklab.common.base
 
-import androidx.annotation.NonNull;
-import androidx.fragment.app.Fragment;
-import androidx.fragment.app.FragmentManager;
-import androidx.lifecycle.Lifecycle;
-import androidx.viewpager2.adapter.FragmentStateAdapter;
-
-import io.coderf.arklab.common.bean.PagerInfo;
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
+import androidx.lifecycle.Lifecycle
+import androidx.viewpager2.adapter.FragmentStateAdapter
+import io.coderf.arklab.common.bean.PagerInfo
 
 /**
- * BaseViewPagerAdapter 类。
+ * ViewPager2 Fragment 适配器，按 [PagerInfo] 创建页面。
  *
+ * @param fragmentManager Fragment 管理器
+ * @param lifecycle 宿主生命周期
+ * @param mInfoList Tab 与 Fragment 映射
  * @author fz
  * @version 1.0
  * @since 1.0
- * @created 2025/2/12 9:16
+ * @created 2026/12/21 17:56
  */
-public class BaseViewPagerAdapter extends FragmentStateAdapter {
-    private final PagerInfo[] mInfoList;
-    private final FragmentManager fragmentManager;
+class BaseViewPagerAdapter(
+    fragmentManager: FragmentManager,
+    lifecycle: Lifecycle,
+    /** Tab 与 Fragment 映射。 */
+    private val mInfoList: Array<PagerInfo>
+) : FragmentStateAdapter(fragmentManager, lifecycle) {
 
-    public BaseViewPagerAdapter(@NonNull FragmentManager fragmentManager, @NonNull Lifecycle lifecycle, PagerInfo[] mInfoList) {
-        super(fragmentManager, lifecycle);
-        this.fragmentManager = fragmentManager;
-        this.mInfoList = mInfoList;
+    private val fragmentManager: FragmentManager = fragmentManager
+
+    /** 当前 Tab / Fragment 映射。 */
+    val pagerInfo: Array<PagerInfo>
+        get() = mInfoList
+
+    override fun createFragment(position: Int): Fragment {
+        return mInfoList[position].fragment
     }
 
-    public PagerInfo[] getPagerInfo() {
-        return mInfoList;
+    override fun getItemCount(): Int {
+        return mInfoList.size
     }
 
-    @NonNull
-    @Override
-    public Fragment createFragment(int position) {
-        PagerInfo info = mInfoList[position];
-        return info.getFragment();
+    /** 按 ViewPager2 默认 tag 查找已创建的 Fragment。 */
+    fun getItem(position: Int): Fragment? {
+        return fragmentManager.findFragmentByTag("f$position")
     }
 
-    @Override
-    public int getItemCount() {
-        return mInfoList.length;
+    /** 映射表中的 Fragment 实例。 */
+    fun getFragment(position: Int): Fragment {
+        return mInfoList[position].fragment
     }
 
-    public Fragment getItem(int position) {
-        return fragmentManager.findFragmentByTag("f" + position);
+    /** 指定位置的 Tab 标题。 */
+    fun getTitle(position: Int): String? {
+        return mInfoList[position].title
     }
-
-    public Fragment getFragment(int position) {
-        return mInfoList[position].getFragment();
-    }
-
-    public String getTitle(int position) {
-        return mInfoList[position].getTitle();
-    }
-
 }
-

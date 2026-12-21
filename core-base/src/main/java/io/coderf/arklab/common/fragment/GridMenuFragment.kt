@@ -31,14 +31,14 @@ class GridMenuFragment<T : GridMenuBean> : BaseFragment<EmptyViewModel, Fragment
     private var adapter: BasePagingAdapter<GridMenuBean, ViewDataBinding>? = null
     private val defaultAdapter by lazy {
         GridMenuAdapter(gridMenuView).apply {
-            setOnAdapterListener(gridMenuView?.getAdapterListener() as PagingAdapterListener<GridMenuBean?>?)
+            setOnAdapterListener(gridMenuView?.getAdapterListener() as PagingAdapterListener<GridMenuBean>?)
         }
     }
     private var gridMenuView: GridMenuView? = null
     override fun getLayoutId() = R.layout.fragment_grid_menu
 
     override fun initView(savedInstanceState: Bundle?) {
-        binding.mRecyclerviewMenu.layoutManager =
+        binding?.mRecyclerviewMenu?.layoutManager =
             object : FullyGridLayoutManager(requireContext(), gridMenuView?.getColumnCount() ?: 4) {
                 override fun canScrollVertically(): Boolean {
                     return false
@@ -46,15 +46,15 @@ class GridMenuFragment<T : GridMenuBean> : BaseFragment<EmptyViewModel, Fragment
             }
         val columnGap = gridMenuView?.columnMargin ?: DensityUtil.dp2px(requireContext(), 8f)
         val rowGap = gridMenuView?.getRowMarginOrDefault() ?: columnGap
-        binding.mRecyclerviewMenu.addItemDecoration(
+        binding?.mRecyclerviewMenu?.addItemDecoration(
             GridSpacingItemDecoration.spacingOnly(columnGap, rowGap)
         )
         adapter =
             (gridMenuView?.customGridMenuAdapterCallback?.getAdapter<GridMenuBean, ViewDataBinding>()
                 ?: defaultAdapter) as BasePagingAdapter<GridMenuBean, ViewDataBinding>?
-        binding.mRecyclerviewMenu.adapter = adapter
+        binding?.mRecyclerviewMenu?.adapter = adapter
 
-        binding.mRecyclerviewMenu.setPadding(
+        binding?.mRecyclerviewMenu?.setPadding(
             gridMenuView?.contentPaddingStart ?: DensityUtil.dp2px(requireContext(), 12f),
             0,
             gridMenuView?.contentPaddingEnd ?: DensityUtil.dp2px(requireContext(), 12f),

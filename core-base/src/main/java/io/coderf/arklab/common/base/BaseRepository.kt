@@ -1,77 +1,55 @@
-package io.coderf.arklab.common.base;
+package io.coderf.arklab.common.base
 
-import androidx.annotation.Nullable;
-
-import org.reactivestreams.Subscription;
-
-import java.util.ArrayList;
-import java.util.List;
-
-import io.coderf.arklab.common.repository.IRepository;
-import io.coderf.arklab.core.request.LoadingCancelPolicy;
-import io.coderf.arklab.core.request.RequestUi;
-import io.coderf.arklab.core.utils.CollectionUtil;
-import io.reactivex.rxjava3.disposables.CompositeDisposable;
-import io.reactivex.rxjava3.disposables.Disposable;
+import io.coderf.arklab.common.repository.IRepository
+import io.coderf.arklab.core.request.LoadingCancelPolicy
+import io.coderf.arklab.core.request.RequestUi
+import io.coderf.arklab.core.utils.CollectionUtil
+import io.reactivex.rxjava3.disposables.CompositeDisposable
+import io.reactivex.rxjava3.disposables.Disposable
+import org.reactivestreams.Subscription
 
 /**
  * Repository 基类。
- * <p>
- * 请求相关 UI 只通过 {@link #getRequestUi()} 触发；由 {@link BaseViewModel} 注入 {@link NetworkRequestUiHost}。
- * 不持有页面引用。旧栈鉴权重试挂在 {@code ApiRetrofit.Builder#setRetryService}，按 ApiService 实例生效。
- * <p>
- * 与遮罩 Loading 绑定且策略非 {@link LoadingCancelPolicy#None} 的 Rx 订阅，
- * 请额外 {@link #addCancellableDisposable}/{@link #addCancellableSubscription}，
- * 以便 {@link #cancelCancellableRequests()} 响应用户取消。
+ *
+ * 请求相关 UI 只通过 [requestUi] 触发；由 [BaseViewModel] 注入网络 Host。
+ * 不持有页面引用。与遮罩 Loading 绑定且策略非 [LoadingCancelPolicy.None] 的 Rx 订阅，
+ * 请额外 [addCancellableDisposable] / [addCancellableSubscription]，
+ * 以便 [cancelCancellableRequests] 响应用户取消。
  *
  * @author fz
- * @version 2.1
+ * @version 1.0
  * @since 1.0
- * @updated 2026/11/12
+ * @created 2026/12/21 17:56
  */
-public abstract class BaseRepository implements IRepository {
+abstract class BaseRepository : IRepository {
+
     /** 页面级 Rx 订阅总表（ViewModel onCleared 时 clear）。 */
-    protected CompositeDisposable compositeDisposable = new CompositeDisposable();
+    protected var compositeDisposable: CompositeDisposable = CompositeDisposable()
+
     /** Flowable Subscription 总表。 */
-    protected final List<Subscription> subscriptionList = new ArrayList<>();
+    protected val subscriptionList: MutableList<Subscription> = ArrayList()
 
     /**
      * 可被用户取消 Loading 时一并 dispose 的 Disposable 组。
-     * 与 {@link #compositeDisposable} 可同时持有同一 Disposable（二次 dispose 安全）。
+     * 与 [compositeDisposable] 可同时持有同一 Disposable（二次 dispose 安全）。
      */
-    private CompositeDisposable cancellableDisposables = new CompositeDisposable();
+    private var cancellableDisposables: CompositeDisposable = CompositeDisposable()
 
-    /**
-     * 可被用户取消 Loading 时一并 cancel 的 Subscription 组。
-     */
-    private final List<Subscription> cancellableSubscriptions = new ArrayList<>();
+    /** 可被用户取消 Loading 时一并 cancel 的 Subscription 组。 */
+    private val cancellableSubscriptions: MutableList<Subscription> = ArrayList()
 
-    @Nullable
-    private RequestUi requestUi;
+    /** 当前请求 UI；未绑定时为 null。 */
+    var requestUi: RequestUi? = null
 
-    public BaseRepository() {
+    override fun addSubscription(subscription: Subscription) {
+        subscriptionList.add(subscription)
     }
 
-    public void setRequestUi(@Nullable RequestUi requestUi) {
-        this.requestUi = requestUi;
-    }
-
-    @Nullable
-    public RequestUi getRequestUi() {
-        return requestUi;
-    }
-
-    @Override
-    public void addSubscription(Subscription subscription) {
-        subscriptionList.add(subscription);
-    }
-
-    @Override
-    public void addDisposable(Disposable disposable) {
-        if (compositeDisposable == null || compositeDisposable.isDisposed()) {
-            compositeDisposable = new CompositeDisposable();
+    override fun addDisposable(disposable: Disposable) {
+        if (compositeDisposable.isDisposed) {
+            compositeDisposable = CompositeDisposable()
         }
-        compositeDisposable.add(disposable);
+        compositeDisposable.add(disposable)
     }
 
     /**
@@ -79,14 +57,14 @@ public abstract class BaseRepository implements IRepository {
      *
      * @param disposable 本次请求订阅
      */
-    public void addCancellableDisposable(@Nullable Disposable disposable) {
+    fun addCancellableDisposable(disposable: Disposable?) {
         if (disposable == null) {
-            return;
+            return
         }
-        if (cancellableDisposables == null || cancellableDisposables.isDisposed()) {
-            cancellableDisposables = new CompositeDisposable();
+        if (cancellableDisposables.isDisposed) {
+            cancellableDisposables = CompositeDisposable()
         }
-        cancellableDisposables.add(disposable);
+        cancellableDisposables.add(disposable)
     }
 
     /**
@@ -94,87 +72,82 @@ public abstract class BaseRepository implements IRepository {
      *
      * @param subscription 本次请求订阅
      */
-    public void addCancellableSubscription(@Nullable Subscription subscription) {
+    fun addCancellableSubscription(subscription: Subscription?) {
         if (subscription == null) {
-            return;
+            return
         }
-        cancellableSubscriptions.add(subscription);
+        cancellableSubscriptions.add(subscription)
     }
 
     /**
      * 按取消策略决定是否把本次订阅加入可取消组。
      *
      * @param disposable 本次 Disposable
-     * @param policy     Loading 取消策略
+     * @param policy Loading 取消策略
      */
-    public void trackCancellableIfNeeded(
-            @Nullable Disposable disposable,
-            @Nullable LoadingCancelPolicy policy
+    fun trackCancellableIfNeeded(
+        disposable: Disposable?,
+        policy: LoadingCancelPolicy?
     ) {
         if (disposable == null || policy == null || policy == LoadingCancelPolicy.None) {
-            return;
+            return
         }
-        addCancellableDisposable(disposable);
+        addCancellableDisposable(disposable)
     }
 
     /**
      * 按取消策略决定是否把本次 Subscription 加入可取消组。
      *
      * @param subscription 本次 Subscription
-     * @param policy       Loading 取消策略
+     * @param policy Loading 取消策略
      */
-    public void trackCancellableIfNeeded(
-            @Nullable Subscription subscription,
-            @Nullable LoadingCancelPolicy policy
+    fun trackCancellableIfNeeded(
+        subscription: Subscription?,
+        policy: LoadingCancelPolicy?
     ) {
         if (subscription == null || policy == null || policy == LoadingCancelPolicy.None) {
-            return;
+            return
         }
-        addCancellableSubscription(subscription);
+        addCancellableSubscription(subscription)
     }
 
     /**
      * 取消所有与可取消 Loading 绑定的 Rx 请求。
-     * 由 {@link BaseViewModel#cancelUiRequests()} 调用。
+     * 由 [BaseViewModel.cancelUiRequests] 调用。
      */
-    public void cancelCancellableRequests() {
-        if (cancellableDisposables != null && !cancellableDisposables.isDisposed()) {
-            cancellableDisposables.clear();
+    fun cancelCancellableRequests() {
+        if (!cancellableDisposables.isDisposed) {
+            cancellableDisposables.clear()
         }
         if (CollectionUtil.isNotEmpty(cancellableSubscriptions)) {
-            for (Subscription subscription : new ArrayList<>(cancellableSubscriptions)) {
+            for (subscription in ArrayList(cancellableSubscriptions)) {
                 try {
-                    subscription.cancel();
-                } catch (Throwable ignored) {
+                    subscription.cancel()
+                } catch (_: Throwable) {
                     // 忽略已取消等情况
                 }
             }
-            cancellableSubscriptions.clear();
+            cancellableSubscriptions.clear()
         }
     }
 
-    @Override
-    public void remove() {
-        if (compositeDisposable != null) {
-            compositeDisposable.dispose();
-        }
+    override fun remove() {
+        compositeDisposable.dispose()
     }
 
-    public void removeSubscription(Subscription subscription) {
-        subscriptionList.remove(subscription);
-        cancellableSubscriptions.remove(subscription);
+    /** 从总表与可取消组移除指定 Subscription。 */
+    fun removeSubscription(subscription: Subscription) {
+        subscriptionList.remove(subscription)
+        cancellableSubscriptions.remove(subscription)
     }
 
-    @Override
-    public void clear() {
-        cancelCancellableRequests();
-        if (compositeDisposable != null) {
-            compositeDisposable.clear();
-        }
+    override fun clear() {
+        cancelCancellableRequests()
+        compositeDisposable.clear()
         if (CollectionUtil.isNotEmpty(subscriptionList)) {
-            subscriptionList.forEach(Subscription::cancel);
-            subscriptionList.clear();
+            subscriptionList.forEach { it.cancel() }
+            subscriptionList.clear()
         }
-        requestUi = null;
+        requestUi = null
     }
 }

@@ -29,9 +29,12 @@ class GridMenuAdapter(val gridMenuView: GridMenuView?) :
     ) {
     override fun onBindHolder(
         holder: BaseViewHolder<AdapterGridMenuItemBinding>,
-        item: GridMenuBean,
+        item: GridMenuBean?,
         pos: Int
     ) {
+        if (item == null) {
+            return
+        }
         holder.binding.imageMenuIcon.setImageResource(item.icon)
         holder.binding.tvWorkMenuName.text = item.title
         val iconLayoutParams =

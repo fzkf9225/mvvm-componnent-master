@@ -40,9 +40,9 @@ public class ToolbarSearchDemoActivity
     public void initData(Bundle bundle) {
         getKeywordsLiveData().observe(this, keywords -> {
             if (TextUtils.isEmpty(keywords)) {
-                binding.tvResult.setText("已清空");
+                getBinding().tvResult.setText("已清空");
             } else {
-                binding.tvResult.setText("搜索：" + keywords);
+                getBinding().tvResult.setText("搜索：" + keywords);
             }
         });
     }

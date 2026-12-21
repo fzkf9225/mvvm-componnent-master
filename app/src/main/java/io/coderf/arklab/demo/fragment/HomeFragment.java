@@ -44,16 +44,16 @@ public class HomeFragment extends BaseFragment<HomeFragmentViewModel, FragmentHo
 
     @Override
     protected void initData(Bundle bundle) {
-        binding.setIsLogin(UserAccountHelper.isLogin());
-        binding.setToken(UserAccountHelper.isLogin() ? "已登录" : "暂未登录");
+        getBinding().setIsLogin(UserAccountHelper.isLogin());
+        getBinding().setToken(UserAccountHelper.isLogin() ? "已登录" : "暂未登录");
         useCaseAdapter = new UseCaseAdapter(UseCaseEnum.toUseCaseList());
         useCaseAdapter.setOnItemClickListener(this);
-        binding.mRecyclerViewUseCase.addItemDecoration(
+        getBinding().mRecyclerViewUseCase.addItemDecoration(
                 new RecycleViewDivider(getContext(),
                         LinearLayoutManager.VERTICAL, DensityUtil.dp2px(getContext(), 8),
                         0x00000000)
         );
-        binding.mRecyclerViewUseCase.setAdapter(useCaseAdapter);
+        getBinding().mRecyclerViewUseCase.setAdapter(useCaseAdapter);
     }
 
     @Override

@@ -1,56 +1,53 @@
-package io.coderf.arklab.common.base.viewbinding;
+package io.coderf.arklab.common.base.viewbinding
 
-import android.os.Bundle;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.view.ViewGroup;
-
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.viewbinding.ViewBinding;
-
-import io.coderf.arklab.common.base.host.BaseHostSmartPagingFragment;
-import io.coderf.arklab.common.viewmodel.BasePagingViewModel;
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.viewbinding.ViewBinding
+import io.coderf.arklab.common.base.host.BaseHostSmartPagingFragment
+import io.coderf.arklab.common.viewmodel.BasePagingViewModel
 
 /**
- * SmartPaging ViewBinding 轨。子类钉死 {@code VB} 泛型即可。
+ * SmartPaging ViewBinding 轨。子类钉死 `VB` 泛型即可。
  *
  * @author fz
  * @since 1.8
- * @updated 2.2.0 泛型解析 Binding 类
  */
-public abstract class BaseVbSmartPagingFragment<
-        VM extends BasePagingViewModel,
-        VB extends ViewBinding,
-        T> extends BaseHostSmartPagingFragment<VM, T> {
+abstract class BaseVbSmartPagingFragment<
+        VM : BasePagingViewModel,
+        VB : ViewBinding,
+        T : Any
+        > : BaseHostSmartPagingFragment<VM, T>() {
 
-    protected VB binding;
+    /** 自定义壳 ViewBinding。inflate 之后、[onDestroyView] 之前可用。 */
+    protected var binding: VB? = null
 
-    @NonNull
-    protected Class<VB> getBindingClass() {
-        return ViewBindingUtil.resolveBindingClass(this);
+    protected open fun getBindingClass(): Class<VB> {
+        return ViewBindingUtil.resolveBindingClass(this)
     }
 
-    @NonNull
-    protected VB inflateBinding(@NonNull LayoutInflater inflater,
-                                @Nullable ViewGroup parent,
-                                boolean attachToParent) {
-        return ViewBindingUtil.inflate(getBindingClass(), inflater, parent, attachToParent);
+    protected open fun inflateBinding(
+        inflater: LayoutInflater,
+        parent: ViewGroup?,
+        attachToParent: Boolean
+    ): VB {
+        return ViewBindingUtil.inflate(getBindingClass(), inflater, parent, attachToParent)
     }
 
-    @NonNull
-    @Override
-    protected View inflateContent(@NonNull LayoutInflater inflater,
-                                  @Nullable ViewGroup container,
-                                  @Nullable Bundle savedInstanceState) {
-        binding = inflateBinding(inflater, container, false);
-        setContentRoot(binding.getRoot());
-        return binding.getRoot();
+    override fun inflateContent(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val b = inflateBinding(inflater, container, false)
+        binding = b
+        setContentRoot(b.root)
+        return b.root
     }
 
-    @Override
-    public void onDestroyView() {
-        super.onDestroyView();
-        binding = null;
+    override fun onDestroyView() {
+        super.onDestroyView()
+        binding = null
     }
 }

@@ -26,7 +26,7 @@ public class ViewPagerSampleFragment extends BaseVbFragment<EmptyViewModel, View
 
     @Override
     protected void initData(Bundle bundle) {
-        binding.tvViewPagerSample.setText("这是第" + bundle.getInt("page", 0) + "个页面");
+        getBinding().tvViewPagerSample.setText("这是第" + bundle.getInt("page", 0) + "个页面");
     }
 
     public static ViewPagerSampleFragment newInstance(int page) {

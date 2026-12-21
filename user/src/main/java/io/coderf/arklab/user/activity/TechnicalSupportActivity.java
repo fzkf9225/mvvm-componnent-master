@@ -28,7 +28,7 @@ public class TechnicalSupportActivity extends BaseVbActivity<EmptyViewModel, Tec
 
     @Override
     public void initView(Bundle savedInstanceState) {
-        binding.imageQrCode.setOnClickListener(v -> new PreviewPhotoDialog(this)
+        getBinding().imageQrCode.setOnClickListener(v -> new PreviewPhotoDialog(this)
                 .createImageResInfo(R.mipmap.icon_wechat)
                 .currentPosition(0)
                 .show());

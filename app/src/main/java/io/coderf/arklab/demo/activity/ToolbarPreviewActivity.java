@@ -81,23 +81,23 @@ public static final String EXTRA_STYLE = "toolbar_demo_style";
     @Override
     public void initView(Bundle savedInstanceState) {
         ToolbarDemoStyle current = style();
-        binding.tvName.setText(current.listName);
-        binding.tvSummary.setText(current.summary);
-        binding.tvDetail.setText(current.detail);
-        binding.banner.setVisibility(current.contentUnder && !current.gallery ? View.VISIBLE : View.GONE);
+        getBinding().tvName.setText(current.listName);
+        getBinding().tvSummary.setText(current.summary);
+        getBinding().tvDetail.setText(current.detail);
+        getBinding().banner.setVisibility(current.contentUnder && !current.gallery ? View.VISIBLE : View.GONE);
         if (current.bannerCaption != null) {
-            binding.tvBanner.setText(current.bannerCaption);
+            getBinding().tvBanner.setText(current.bannerCaption);
         }
-        binding.imageGallery.setVisibility(current.gallery ? View.VISIBLE : View.GONE);
+        getBinding().imageGallery.setVisibility(current.gallery ? View.VISIBLE : View.GONE);
         if (current.gallery) {
             bindImmersiveImages();
         }
-        binding.btnPageBack.setVisibility(current.noToolbar ? View.VISIBLE : View.GONE);
+        getBinding().btnPageBack.setVisibility(current.noToolbar ? View.VISIBLE : View.GONE);
         if (current.noToolbar) {
-            binding.btnPageBack.setOnClickListener(
+            getBinding().btnPageBack.setOnClickListener(
                     v -> getOnBackPressedDispatcher().onBackPressed());
         }
-        binding.runtimePanel.setVisibility(current.runtime ? View.VISIBLE : View.GONE);
+        getBinding().runtimePanel.setVisibility(current.runtime ? View.VISIBLE : View.GONE);
         if (current.menu) {
             int menuRes = current.lightMenu ? R.menu.menu_toolbar_overlay : R.menu.menu_toolbar_demo;
             inflateToolbarMenu(menuRes, this::onToolbarMenu);
@@ -113,13 +113,13 @@ public static final String EXTRA_STYLE = "toolbar_demo_style";
             coverStatusBar();
         }
         if (current.runtime) {
-            binding.btnTitle.setOnClickListener(v -> cycleTitle());
-            binding.btnColor.setOnClickListener(v -> toggleBrandColor());
-            binding.btnBack.setOnClickListener(v -> toggleBack());
-            binding.btnGravity.setOnClickListener(v -> cycleGravity());
-            binding.btnBold.setOnClickListener(v -> toggleBold());
-            binding.btnHeight.setOnClickListener(v -> toggleHeight());
-            binding.btnIcons.setOnClickListener(v -> cycleStatusBarIcons());
+            getBinding().btnTitle.setOnClickListener(v -> cycleTitle());
+            getBinding().btnColor.setOnClickListener(v -> toggleBrandColor());
+            getBinding().btnBack.setOnClickListener(v -> toggleBack());
+            getBinding().btnGravity.setOnClickListener(v -> cycleGravity());
+            getBinding().btnBold.setOnClickListener(v -> toggleBold());
+            getBinding().btnHeight.setOnClickListener(v -> toggleHeight());
+            getBinding().btnIcons.setOnClickListener(v -> cycleStatusBarIcons());
         }
     }
 
@@ -168,15 +168,15 @@ public static final String EXTRA_STYLE = "toolbar_demo_style";
                 "https://bkimg.cdn.bcebos.com/pic/21a4462309f7905298220197bda2c0ca7bcb0a467f42",
                 "https://q8.itc.cn/images01/20240208/45d5ee19361f4f8fa824e93ebfc42a8a.jpeg"
         );
-        binding.immersiveBanner.initView(Arrays.asList(
+        getBinding().immersiveBanner.initView(Arrays.asList(
                 new BannerBean(urls.get(0)),
                 new BannerBean(urls.get(1)),
                 new BannerBean(urls.get(2)),
                 new BannerBean(R.mipmap.ic_launcher)
         ));
-        Glide.with(this).load(urls.get(1)).into(binding.immersiveImage1);
-        Glide.with(this).load(urls.get(2)).into(binding.immersiveImage2);
-        Glide.with(this).load(urls.get(3)).into(binding.immersiveImage3);
+        Glide.with(this).load(urls.get(1)).into(getBinding().immersiveImage1);
+        Glide.with(this).load(urls.get(2)).into(getBinding().immersiveImage2);
+        Glide.with(this).load(urls.get(3)).into(getBinding().immersiveImage3);
     }
 
     private void tintOverflowIconLight() {
@@ -218,7 +218,7 @@ public static final String EXTRA_STYLE = "toolbar_demo_style";
     private void cycleTitle() {
         titleIndex = (titleIndex + 1) % TITLES.length;
         config().setTitle(TITLES[titleIndex]);
-        binding.btnTitle.setText("当前标题：" + TITLES[titleIndex]);
+        getBinding().btnTitle.setText("当前标题：" + TITLES[titleIndex]);
     }
 
     private void toggleBrandColor() {
@@ -233,13 +233,13 @@ public static final String EXTRA_STYLE = "toolbar_demo_style";
                 .setTextColor(text)
                 .setBackIconColor(0)
                 .applyStatusBar();
-        binding.btnColor.setText(brandColor ? "恢复默认表面色" : "切换为品牌色");
+        getBinding().btnColor.setText(brandColor ? "恢复默认表面色" : "切换为品牌色");
     }
 
     private void toggleBack() {
         showBack = !showBack;
         config().setShowBackButton(showBack);
-        binding.btnBack.setText(showBack ? "隐藏返回按钮" : "显示返回按钮");
+        getBinding().btnBack.setText(showBack ? "隐藏返回按钮" : "显示返回按钮");
     }
 
     private void cycleGravity() {
@@ -247,46 +247,46 @@ public static final String EXTRA_STYLE = "toolbar_demo_style";
         ToolbarConfig config = config();
         if (gravityIndex == 1) {
             config.setTitleGravityStart();
-            binding.btnGravity.setText("标题对齐：靠左");
+            getBinding().btnGravity.setText("标题对齐：靠左");
         } else if (gravityIndex == 2) {
             config.setTitleGravityEnd();
-            binding.btnGravity.setText("标题对齐：靠右");
+            getBinding().btnGravity.setText("标题对齐：靠右");
         } else {
             config.setTitleGravityCenter();
-            binding.btnGravity.setText("标题对齐：居中");
+            getBinding().btnGravity.setText("标题对齐：居中");
         }
     }
 
     private void toggleBold() {
         bold = !bold;
         config().setTitleBold(bold);
-        binding.btnBold.setText(bold ? "取消加粗" : "标题加粗");
+        getBinding().btnBold.setText(bold ? "取消加粗" : "标题加粗");
     }
 
     private void toggleHeight() {
         tall = !tall;
         config().setHeight(tall ? DensityUtil.dp2px(this, 80f) : 0);
         applyToolbarHeight();
-        binding.btnHeight.setText(tall ? "恢复默认高度" : "高度改为 80dp");
+        getBinding().btnHeight.setText(tall ? "恢复默认高度" : "高度改为 80dp");
     }
 
     private void cycleStatusBarIcons() {
         if (iconsLight == null) {
             iconsLight = Boolean.TRUE;
-            binding.btnIcons.setText("状态栏图标：强制浅色");
+            getBinding().btnIcons.setText("状态栏图标：强制浅色");
         } else if (iconsLight) {
             iconsLight = Boolean.FALSE;
-            binding.btnIcons.setText("状态栏图标：强制深色");
+            getBinding().btnIcons.setText("状态栏图标：强制深色");
         } else {
             iconsLight = null;
-            binding.btnIcons.setText("状态栏图标：自动");
+            getBinding().btnIcons.setText("状态栏图标：自动");
         }
         config().setStatusBarIconsLight(iconsLight).applyStatusBar();
     }
 
     @NonNull
     private ToolbarConfig config() {
-        return toolbarBind.getToolbarConfig();
+        return getToolbarBind().getToolbarConfig();
     }
 
     @NonNull

@@ -25,15 +25,15 @@ private boolean rightVisible = true;
 
     @Override
     public void initView(Bundle savedInstanceState) {
-        binding.titleBarXml.setOnRightClickListener(() -> showToast("XML：保存"));
+        getBinding().titleBarXml.setOnRightClickListener(() -> showToast("XML：保存"));
 
-        binding.titleBarNoBack.setOnRightClickListener(() -> showToast("XML：更多"));
+        getBinding().titleBarNoBack.setOnRightClickListener(() -> showToast("XML：更多"));
 
         int onPrimary = ContextCompat.getColor(this, io.coderf.arklab.common.R.color.onPrimary);
         int yellow = ContextCompat.getColor(this, io.coderf.arklab.common.R.color.theme_yellow);
         int red = ContextCompat.getColor(this, io.coderf.arklab.common.R.color.theme_red);
-        binding.titleBarCode.setTitle("代码配置标题");
-        binding.titleBarCode
+        getBinding().titleBarCode.setTitle("代码配置标题");
+        getBinding().titleBarCode
                 .setTitleColor(onPrimary)
                 .setBackIcon(R.drawable.ic_toolbar_close)
                 .setBackIconTint(red)
@@ -43,25 +43,25 @@ private boolean rightVisible = true;
                 .setOnBackClickListener(() -> showToast("代码：返回，不关闭页面"))
                 .setOnRightClickListener(() -> showToast("代码：完成"));
 
-        binding.btnToggleRight.setOnClickListener(v -> {
+        getBinding().btnToggleRight.setOnClickListener(v -> {
             rightVisible = !rightVisible;
-            binding.titleBarCode.setRightText(rightVisible ? "完成" : null);
-            binding.btnToggleRight.setText(rightVisible ? "清空上面这条的右侧文字" : "恢复右侧文字「完成」");
+            getBinding().titleBarCode.setRightText(rightVisible ? "完成" : null);
+            getBinding().btnToggleRight.setText(rightVisible ? "清空上面这条的右侧文字" : "恢复右侧文字「完成」");
         });
 
         int onSurface = ContextCompat.getColor(this, io.coderf.arklab.common.R.color.cardOnSurface);
         int primary = ContextCompat.getColor(this, io.coderf.arklab.common.R.color.themeColor);
-        binding.titleBarBind
+        getBinding().titleBarBind
                 .bind("bind() 标题", () -> showToast("bind()：返回"))
                 .setTitleColor(onSurface)
                 .setRightText("关闭")
                 .setRightTextColor(primary)
                 .setOnRightClickListener(() -> showToast("bind()：关闭"));
 
-        binding.btnToggleBack.setOnClickListener(v -> {
+        getBinding().btnToggleBack.setOnClickListener(v -> {
             bindBackVisible = !bindBackVisible;
-            binding.titleBarBind.setShowBackButton(bindBackVisible);
-            binding.btnToggleBack.setText(bindBackVisible
+            getBinding().titleBarBind.setShowBackButton(bindBackVisible);
+            getBinding().btnToggleBack.setText(bindBackVisible
                     ? "隐藏 bind 这条的返回按钮"
                     : "显示 bind 这条的返回按钮");
         });

@@ -70,23 +70,23 @@ public class MediaCompressActivity extends BaseActivity<MediaCompressViewModel, 
         mediaAddAdapter.setBgColor(Color.WHITE);
         mediaAddAdapter.setMediaClearListener(this);
         mediaAddAdapter.setMediaAddListener(this);
-        binding.imageVideoRecyclerView.addItemDecoration(new GridSpacingItemDecoration(DensityUtil.dp2px(this,12)));
-        binding.imageVideoRecyclerView.setLayoutManager(new FullyGridLayoutManager(this, 3) {
+        getBinding().imageVideoRecyclerView.addItemDecoration(new GridSpacingItemDecoration(DensityUtil.dp2px(this,12)));
+        getBinding().imageVideoRecyclerView.setLayoutManager(new FullyGridLayoutManager(this, 3) {
             @Override
             public boolean canScrollVertically() {
                 return false;
             }
         });
-        binding.imageVideoRecyclerView.setAdapter(mediaAddAdapter);
+        getBinding().imageVideoRecyclerView.setAdapter(mediaAddAdapter);
 
-        binding.buttonImage.setOnClickListener(v -> mediaHelper.openImageDialog(v, OpenImageDialog.CAMERA_ALBUM));
-        binding.buttonVideo.setOnClickListener(v -> mediaHelper.openShootDialog(v, OpenShootDialog.CAMERA_ALBUM));
+        getBinding().buttonImage.setOnClickListener(v -> mediaHelper.openImageDialog(v, OpenImageDialog.CAMERA_ALBUM));
+        getBinding().buttonVideo.setOnClickListener(v -> mediaHelper.openShootDialog(v, OpenShootDialog.CAMERA_ALBUM));
 
         // 点击源视频 / 压缩后视频缩略图，跳转视频播放页
-        binding.video.setOnClickListener(v -> playVideoIfPresent(binding.getSourceVideoPath(), "源视频"));
-        binding.videoCompress.setOnClickListener(v -> playVideoIfPresent(binding.getCompressVideoPath(), "压缩后视频"));
-        binding.image.setOnClickListener(v -> showPreviewPhoto(binding.getSourceImagePath()));
-        binding.imageCompress.setOnClickListener(v -> showPreviewPhoto(binding.getCompressImagePath()));
+        getBinding().video.setOnClickListener(v -> playVideoIfPresent(getBinding().getSourceVideoPath(), "源视频"));
+        getBinding().videoCompress.setOnClickListener(v -> playVideoIfPresent(getBinding().getCompressVideoPath(), "压缩后视频"));
+        getBinding().image.setOnClickListener(v -> showPreviewPhoto(getBinding().getSourceImagePath()));
+        getBinding().imageCompress.setOnClickListener(v -> showPreviewPhoto(getBinding().getCompressImagePath()));
     }
 
     /**
@@ -126,7 +126,7 @@ public class MediaCompressActivity extends BaseActivity<MediaCompressViewModel, 
         } else {
             useCase = bundle.getParcelable("args");
         }
-        toolbarBind.getToolbarConfig().setTitle(useCase.getName());
+        getToolbarBind().getToolbarConfig().setTitle(useCase.getName());
 
         mediaHelper.getMediaBuilder()
                 .setImageMaxSelectedCount(1)
@@ -147,19 +147,19 @@ public class MediaCompressActivity extends BaseActivity<MediaCompressViewModel, 
             MediaBean mediaBean = result.getMediaBean();
             if (result instanceof MediaResult.Pick) {
                 if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE) {
-                    binding.setSourceImagePath(mediaBean.getMediaList().get(0));
+                    getBinding().setSourceImagePath(mediaBean.getMediaList().get(0));
                     mediaHelper.startCompressImage(mediaBean.getMediaList());
                 } else if (mediaBean.getMediaType() == MediaTypeEnum.VIDEO) {
-                    binding.setSourceVideoPath(mediaBean.getMediaList().get(0));
+                    getBinding().setSourceVideoPath(mediaBean.getMediaList().get(0));
                     mediaHelper.startCompressVideo(mediaBean.getMediaList());
                 } else if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE_AND_VIDEO) {
                     mediaHelper.startCompressMedia(mediaBean.getMediaList());
                 }
             } else if (result instanceof MediaResult.Compress) {
                 if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE) {
-                    binding.setCompressImagePath(mediaBean.getMediaList().get(0));
+                    getBinding().setCompressImagePath(mediaBean.getMediaList().get(0));
                 } else if (mediaBean.getMediaType() == MediaTypeEnum.VIDEO) {
-                    binding.setCompressVideoPath(mediaBean.getMediaList().get(0));
+                    getBinding().setCompressVideoPath(mediaBean.getMediaList().get(0));
                 } else if (mediaBean.getMediaType() == MediaTypeEnum.IMAGE_AND_VIDEO) {
                     mediaAddAdapter.addAll(AttachmentUtil.uriListToAttachmentList(mediaBean.getMediaList()));
                     mediaAddAdapter.notifyDataSetChanged();

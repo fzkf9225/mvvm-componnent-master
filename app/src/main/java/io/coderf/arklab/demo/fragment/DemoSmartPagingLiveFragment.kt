@@ -55,22 +55,22 @@ class DemoSmartPagingLiveFragment :
 
     override fun initView(savedInstanceState: Bundle?) {
         super.initView(savedInstanceState)
-        refreshLayout.setEnableRefresh(false)
-        refreshLayout.setEnableLoadMore(true)
-        refreshLayout.setEnableAutoLoadMore(false)
-        refreshLayout.setOnLoadMoreListener(this)
+        refreshLayout?.setEnableRefresh(false)
+        refreshLayout?.setEnableLoadMore(true)
+        refreshLayout?.setEnableAutoLoadMore(false)
+        refreshLayout?.setOnLoadMoreListener(this)
 
-        adapter.addLoadStateListener { states ->
+        adapter?.addLoadStateListener { states ->
             when (states.refresh) {
                 is LoadState.NotLoading -> {
-                    refreshLayout.finishLoadMore()
+                    refreshLayout?.finishLoadMore()
                     if (pendingScrollToNewest) {
                         pendingScrollToNewest = false
                         scrollToNewest()
                     }
                 }
                 is LoadState.Error -> {
-                    refreshLayout.finishLoadMore(false)
+                    refreshLayout?.finishLoadMore(false)
                     pendingScrollToNewest = false
                 }
                 else -> Unit
@@ -82,15 +82,15 @@ class DemoSmartPagingLiveFragment :
         super.initData(bundle)
         viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                mViewModel.dataFlow.collect { pagingData ->
-                    adapter.submitData(viewLifecycleOwner.lifecycle, pagingData)
+                mViewModel.dataFlow?.collect { pagingData ->
+                    adapter?.submitData(viewLifecycleOwner.lifecycle, pagingData)
                 }
             }
         }
         mViewModel.ensureSeedHistory(
             onReady = {
                 mViewModel.refreshData()
-                adapter.refresh()
+                adapter?.refresh()
             },
             onError = {
                 showToast("初始化本地消息失败")
@@ -109,14 +109,14 @@ class DemoSmartPagingLiveFragment :
     }
 
     /**
-     * 本地发送：Room insert → refreshData → adapter.refresh → 贴底。
+     * 本地发送：Room insert → refreshData → adapter?.refresh → 贴底。
      */
     fun sendLocalMessage(text: String) {
         mViewModel.sendMessage(
             text,
             onSuccess = {
                 pendingScrollToNewest = true
-                adapter.refresh()
+                adapter?.refresh()
             },
             onError = {
                 showToast("发送失败")
@@ -127,11 +127,11 @@ class DemoSmartPagingLiveFragment :
     override fun onLoadMore(refreshLayout: RefreshLayout) {
         // Demo：底部上拉 = 从 Room 重新拉分页（本地数据不会丢）
         mViewModel.refreshData()
-        adapter.refresh()
+        adapter?.refresh()
     }
 
     override fun onRefresh(refreshLayout: RefreshLayout) {
-        onLoadMore(refreshLayout)
+        refreshLayout?.let { onLoadMore(it) }
     }
 
     override fun onItemClick(view: View?, item: LocalChatMessage, position: Int) {
@@ -149,7 +149,7 @@ class DemoSmartPagingLiveFragment :
                 mViewModel.deleteMessage(item) { result ->
                     if (result is RequestResult.Success) {
                         mViewModel.refreshData()
-                        adapter.refresh()
+                        adapter?.refresh()
                         showToast("已删除")
                     } else {
                         showToast("删除失败")

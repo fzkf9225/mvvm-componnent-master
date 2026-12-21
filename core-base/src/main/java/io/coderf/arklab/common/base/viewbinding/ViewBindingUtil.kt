@@ -1,182 +1,170 @@
-package io.coderf.arklab.common.base.viewbinding;
+package io.coderf.arklab.common.base.viewbinding
 
-import android.view.LayoutInflater;
-import android.view.View;
-import android.view.ViewGroup;
-
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.viewbinding.ViewBinding;
-
-import java.lang.reflect.Method;
-import java.lang.reflect.ParameterizedType;
-import java.lang.reflect.Type;
-import java.util.concurrent.ConcurrentHashMap;
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.viewbinding.ViewBinding
+import java.lang.reflect.Method
+import java.lang.reflect.ParameterizedType
+import java.lang.reflect.Type
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * ViewBinding 反射工具。
- * <p>
- * 官方没有 {@code DataBindingUtil} 式统一入口。本工具：
- * <ul>
- *   <li>从子类泛型实参解析具体 {@code XxxBinding}（无需再写 {@code getBindingClass()}）</li>
- *   <li>调用并缓存生成类的 {@code inflate} / {@code bind}</li>
- * </ul>
- * 注意：{@code binding} 在 inflate 之前为 null，不能用 {@code binding.getClass()}。
- * </p>
+ *
+ * 官方没有 DataBindingUtil 式统一入口。本工具从子类泛型实参解析具体 Binding，
+ * 并缓存生成类的 inflate / bind。binding 在 inflate 之前为 null，不能用 binding 的 class。
  *
  * @author fz
- * @since 2.2.0
+ * @version 1.0
+ * @since 1.0
+ * @created 2026/12/21 17:56
  */
-public final class ViewBindingUtil {
+object ViewBindingUtil {
 
-    private static final ConcurrentHashMap<Class<?>, Class<? extends ViewBinding>> BINDING_CLASS =
-            new ConcurrentHashMap<>();
-    private static final ConcurrentHashMap<Class<?>, Method> INFLATE =
-            new ConcurrentHashMap<>();
-    private static final ConcurrentHashMap<Class<?>, Method> BIND =
-            new ConcurrentHashMap<>();
-
-    private ViewBindingUtil() {
-    }
+    private val BINDING_CLASS = ConcurrentHashMap<Class<*>, Class<out ViewBinding>>()
+    private val INFLATE = ConcurrentHashMap<Class<*>, Method>()
+    private val BIND = ConcurrentHashMap<Class<*>, Method>()
 
     /**
      * 从宿主类继承链上的泛型实参解析 ViewBinding 类型。
-     * <p>
-     * 要求业务类写成 {@code extends BaseVbActivity<XxxVM, ActivityXxxBinding>}，
-     * Binding 必须是具体生成类，不能停在 {@code VB extends ViewBinding}。
-     * </p>
+     *
+     * 要求业务类写成 `BaseVbActivity<XxxVM, ActivityXxxBinding>`，
+     * Binding 必须是具体生成类，不能停在 `VB : ViewBinding`。
      */
-    @NonNull
-    @SuppressWarnings("unchecked")
-    public static <VB extends ViewBinding> Class<VB> resolveBindingClass(@NonNull Object host) {
-        Class<?> hostClass = host.getClass();
-        Class<? extends ViewBinding> cached = BINDING_CLASS.get(hostClass);
+    @JvmStatic
+    @Suppress("UNCHECKED_CAST")
+    fun <VB : ViewBinding> resolveBindingClass(host: Any): Class<VB> {
+        val hostClass = host.javaClass
+        val cached = BINDING_CLASS[hostClass]
         if (cached != null) {
-            return (Class<VB>) cached;
+            return cached as Class<VB>
         }
-        Class<? extends ViewBinding> found = findBindingClass(hostClass);
-        Class<? extends ViewBinding> raced = BINDING_CLASS.putIfAbsent(hostClass, found);
-        return (Class<VB>) (raced != null ? raced : found);
+        val found = findBindingClass(hostClass)
+        val raced = BINDING_CLASS.putIfAbsent(hostClass, found)
+        return (raced ?: found) as Class<VB>
     }
 
-    @NonNull
-    private static Class<? extends ViewBinding> findBindingClass(@NonNull Class<?> start) {
-        Class<?> clazz = start;
-        while (clazz != null && clazz != Object.class) {
-            Type superType = clazz.getGenericSuperclass();
-            clazz = clazz.getSuperclass();
-            if (!(superType instanceof ParameterizedType)) {
-                continue;
+    private fun findBindingClass(start: Class<*>): Class<out ViewBinding> {
+        var clazz: Class<*>? = start
+        while (clazz != null && clazz != Any::class.java) {
+            val superType = clazz.genericSuperclass
+            clazz = clazz.superclass
+            if (superType !is ParameterizedType) {
+                continue
             }
-            for (Type arg : ((ParameterizedType) superType).getActualTypeArguments()) {
-                Class<?> raw = rawClass(arg);
+            for (arg in superType.actualTypeArguments) {
+                val raw = rawClass(arg)
                 if (raw != null
-                        && ViewBinding.class.isAssignableFrom(raw)
-                        && raw != ViewBinding.class) {
-                    @SuppressWarnings("unchecked")
-                    Class<? extends ViewBinding> bindingClass = (Class<? extends ViewBinding>) raw;
-                    return bindingClass;
+                    && ViewBinding::class.java.isAssignableFrom(raw)
+                    && raw != ViewBinding::class.java
+                ) {
+                    @Suppress("UNCHECKED_CAST")
+                    return raw as Class<out ViewBinding>
                 }
             }
         }
-        throw new IllegalStateException(
-                "Cannot resolve ViewBinding from generics of " + start.getName()
-                        + ". Write a concrete XxxBinding on the superclass, e.g. "
-                        + "BaseVbActivity<XxxViewModel, ActivityXxxBinding>. "
-                        + "Or override getBindingClass().");
+        throw IllegalStateException(
+            "Cannot resolve ViewBinding from generics of " + start.name
+                    + ". Write a concrete XxxBinding on the superclass, e.g. "
+                    + "BaseVbActivity<XxxViewModel, ActivityXxxBinding>. "
+                    + "Or override getBindingClass()."
+        )
     }
 
-    @Nullable
-    private static Class<?> rawClass(@Nullable Type type) {
-        if (type instanceof Class<?>) {
-            return (Class<?>) type;
+    private fun rawClass(type: Type?): Class<*>? {
+        if (type is Class<*>) {
+            return type
         }
-        if (type instanceof ParameterizedType) {
-            Type raw = ((ParameterizedType) type).getRawType();
-            if (raw instanceof Class<?>) {
-                return (Class<?>) raw;
+        if (type is ParameterizedType) {
+            val raw = type.rawType
+            if (raw is Class<*>) {
+                return raw
             }
         }
-        return null;
+        return null
     }
 
-    /**
-     * 按宿主泛型解析 Binding 类并 inflate。
-     */
-    @NonNull
-    public static <VB extends ViewBinding> VB inflate(
-            @NonNull Object host,
-            @NonNull LayoutInflater inflater,
-            @Nullable ViewGroup parent,
-            boolean attachToParent) {
-        return inflate(resolveBindingClass(host), inflater, parent, attachToParent);
+    /** 按宿主泛型解析 Binding 类并 inflate。 */
+    @JvmStatic
+    fun <VB : ViewBinding> inflate(
+        host: Any,
+        inflater: LayoutInflater,
+        parent: ViewGroup?,
+        attachToParent: Boolean
+    ): VB {
+        return inflate(resolveBindingClass(host), inflater, parent, attachToParent)
     }
 
-    /**
-     * 等价于 {@code XxxBinding.inflate(inflater, parent, attachToParent)}。
-     */
-    @NonNull
-    @SuppressWarnings("unchecked")
-    public static <VB extends ViewBinding> VB inflate(
-            @NonNull Class<VB> bindingClass,
-            @NonNull LayoutInflater inflater,
-            @Nullable ViewGroup parent,
-            boolean attachToParent) {
-        try {
-            Method method = INFLATE.computeIfAbsent(bindingClass, ViewBindingUtil::resolveInflate);
-            return (VB) method.invoke(null, inflater, parent, attachToParent);
-        } catch (RuntimeException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IllegalStateException(
-                    "ViewBinding.inflate failed: " + bindingClass.getName(), e);
+    /** 等价于 `XxxBinding.inflate(inflater, parent, attachToParent)`。 */
+    @JvmStatic
+    @Suppress("UNCHECKED_CAST")
+    fun <VB : ViewBinding> inflate(
+        bindingClass: Class<VB>,
+        inflater: LayoutInflater,
+        parent: ViewGroup?,
+        attachToParent: Boolean
+    ): VB {
+        return try {
+            val method = INFLATE.computeIfAbsent(bindingClass) { resolveInflate(it) }
+            method.invoke(null, inflater, parent, attachToParent) as VB
+        } catch (e: RuntimeException) {
+            throw e
+        } catch (e: Exception) {
+            throw IllegalStateException(
+                "ViewBinding.inflate failed: " + bindingClass.name, e
+            )
         }
     }
 
-    /**
-     * 等价于 {@code XxxBinding.bind(root)}（已有根 View 时）。
-     */
-    @NonNull
-    @SuppressWarnings("unchecked")
-    public static <VB extends ViewBinding> VB bind(
-            @NonNull Class<VB> bindingClass,
-            @NonNull View root) {
-        try {
-            Method method = BIND.computeIfAbsent(bindingClass, ViewBindingUtil::resolveBind);
-            return (VB) method.invoke(null, root);
-        } catch (RuntimeException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IllegalStateException(
-                    "ViewBinding.bind failed: " + bindingClass.getName(), e);
+    /** 等价于 `XxxBinding.bind(root)`（已有根 View 时）。 */
+    @JvmStatic
+    @Suppress("UNCHECKED_CAST")
+    fun <VB : ViewBinding> bind(
+        bindingClass: Class<VB>,
+        root: View
+    ): VB {
+        return try {
+            val method = BIND.computeIfAbsent(bindingClass) { resolveBind(it) }
+            method.invoke(null, root) as VB
+        } catch (e: RuntimeException) {
+            throw e
+        } catch (e: Exception) {
+            throw IllegalStateException(
+                "ViewBinding.bind failed: " + bindingClass.name, e
+            )
         }
     }
 
-    @NonNull
-    private static Method resolveInflate(@NonNull Class<?> bindingClass) {
-        try {
-            Method method = bindingClass.getMethod(
-                    "inflate", LayoutInflater.class, ViewGroup.class, boolean.class);
-            method.setAccessible(true);
-            return method;
-        } catch (NoSuchMethodException e) {
-            throw new IllegalArgumentException(
-                    bindingClass.getName()
-                            + " has no inflate(LayoutInflater, ViewGroup, boolean). "
-                            + "Is it a generated ViewBinding?",
-                    e);
+    private fun resolveInflate(bindingClass: Class<*>): Method {
+        return try {
+            val method = bindingClass.getMethod(
+                "inflate",
+                LayoutInflater::class.java,
+                ViewGroup::class.java,
+                Boolean::class.javaPrimitiveType
+            )
+            method.isAccessible = true
+            method
+        } catch (e: NoSuchMethodException) {
+            throw IllegalArgumentException(
+                bindingClass.name
+                        + " has no inflate(LayoutInflater, ViewGroup, boolean). "
+                        + "Is it a generated ViewBinding?",
+                e
+            )
         }
     }
 
-    @NonNull
-    private static Method resolveBind(@NonNull Class<?> bindingClass) {
-        try {
-            Method method = bindingClass.getMethod("bind", View.class);
-            method.setAccessible(true);
-            return method;
-        } catch (NoSuchMethodException e) {
-            throw new IllegalArgumentException(
-                    bindingClass.getName() + " has no bind(View).", e);
+    private fun resolveBind(bindingClass: Class<*>): Method {
+        return try {
+            val method = bindingClass.getMethod("bind", View::class.java)
+            method.isAccessible = true
+            method
+        } catch (e: NoSuchMethodException) {
+            throw IllegalArgumentException(
+                bindingClass.name + " has no bind(View).", e
+            )
         }
     }
 }

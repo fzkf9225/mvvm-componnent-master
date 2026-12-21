@@ -1,60 +1,46 @@
-package io.coderf.arklab.common.base;
+package io.coderf.arklab.common.base
 
-import android.os.Bundle;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.view.ViewGroup;
-
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.databinding.DataBindingUtil;
-import androidx.databinding.ViewDataBinding;
-
-import io.coderf.arklab.common.base.host.BaseHostFragment;
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.databinding.DataBindingUtil
+import androidx.databinding.ViewDataBinding
+import io.coderf.arklab.common.base.host.BaseHostFragment
 
 /**
- * Fragment MVVM 基类（DataBinding 轨），生命周期约定与 {@link BaseActivity} 对齐。
- * <p>
- * 宿主能力在 {@link BaseHostFragment}；本类仅负责正文 {@link ViewDataBinding} 安装。
- * ViewBinding 页请用 {@link io.coderf.arklab.common.base.viewbinding.BaseVbFragment}。
- * </p>
+ * Fragment MVVM 基类（DataBinding 轨），生命周期约定与 [BaseActivity] 对齐。
  *
- * @see BaseStatefulFragment
- * @see io.coderf.arklab.common.base.viewbinding.BaseVbFragment
+ * 宿主能力在 [BaseHostFragment]；本类仅负责正文 [ViewDataBinding] 安装。
+ * ViewBinding 页请用 [io.coderf.arklab.common.base.viewbinding.BaseVbFragment]。
  *
  * @author fz
- * @version 1.2
  * @since 1.0
- * @updated 2026/11/30 Host 拆分
  */
-public abstract class BaseFragment<VM extends BaseViewModel, VDB extends ViewDataBinding>
-        extends BaseHostFragment<VM> {
+abstract class BaseFragment<VM : BaseViewModel, VDB : ViewDataBinding> :
+    BaseHostFragment<VM>() {
 
-    /** 正文布局 DataBinding。 */
-    protected VDB binding;
+    /** 正文布局 DataBinding。inflate 之后、[onDestroyView] 之前可用。 */
+    protected var binding: VDB? = null
 
-    @NonNull
-    @Override
-    protected View inflateContent(@NonNull LayoutInflater inflater,
-                                  @Nullable ViewGroup container,
-                                  @Nullable Bundle savedInstanceState) {
-        binding = DataBindingUtil.inflate(inflater, getLayoutId(), container, false);
-        binding.setLifecycleOwner(getViewLifecycleOwner());
-        return binding.getRoot();
+    override fun inflateContent(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val b = DataBindingUtil.inflate<VDB>(inflater, getLayoutId(), container, false)
+        b.lifecycleOwner = viewLifecycleOwner
+        binding = b
+        return b.root
     }
 
-    @NonNull
-    @Override
-    protected View getContentRoot() {
-        return binding.getRoot();
+    override fun getContentRoot(): View {
+        return checkNotNull(binding) { "binding is null" }.root
     }
 
-    @Override
-    public void onDestroyView() {
-        super.onDestroyView();
-        if (binding != null) {
-            binding.unbind();
-            binding = null;
-        }
+    override fun onDestroyView() {
+        super.onDestroyView()
+        binding?.unbind()
+        binding = null
     }
 }

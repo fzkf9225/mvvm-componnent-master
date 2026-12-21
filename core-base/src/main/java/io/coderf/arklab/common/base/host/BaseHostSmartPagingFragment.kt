@@ -1,447 +1,460 @@
-package io.coderf.arklab.common.base.host;
+package io.coderf.arklab.common.base.host
 
-import android.os.Bundle;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.view.ViewGroup;
-
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.lifecycle.Observer;
-import androidx.paging.CombinedLoadStates;
-import androidx.paging.LoadState;
-import androidx.paging.PagingData;
-import androidx.recyclerview.widget.ConcatAdapter;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
-
-import com.scwang.smart.refresh.layout.SmartRefreshLayout;
-import com.scwang.smart.refresh.layout.api.RefreshLayout;
-import com.scwang.smart.refresh.layout.constant.RefreshState;
-import com.scwang.smart.refresh.layout.listener.OnRefreshListener;
-
-import io.coderf.arklab.common.R;
-import io.coderf.arklab.common.adapter.PagingFooterAdapter;
-import io.coderf.arklab.common.listener.PagingAdapterListener;
-import io.coderf.arklab.common.utils.theme.ThemeAttrs;
-import io.coderf.arklab.common.viewmodel.BasePagingViewModel;
-import io.coderf.arklab.common.widget.empty.EmptyLayout;
-import io.coderf.arklab.common.widget.recyclerview.RecycleViewDivider;
-import io.coderf.arklab.core.utils.DensityUtil;
-import kotlin.Unit;
-import kotlin.jvm.functions.Function1;
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.lifecycle.Observer
+import androidx.paging.CombinedLoadStates
+import androidx.paging.LoadState
+import androidx.paging.PagingData
+import androidx.recyclerview.widget.ConcatAdapter
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.scwang.smart.refresh.layout.SmartRefreshLayout
+import com.scwang.smart.refresh.layout.api.RefreshLayout
+import com.scwang.smart.refresh.layout.constant.RefreshState
+import com.scwang.smart.refresh.layout.listener.OnRefreshListener
+import io.coderf.arklab.common.R
+import io.coderf.arklab.common.adapter.PagingFooterAdapter
+import io.coderf.arklab.common.listener.PagingAdapterListener
+import io.coderf.arklab.common.utils.theme.ThemeAttrs
+import io.coderf.arklab.common.viewmodel.BasePagingViewModel
+import io.coderf.arklab.common.widget.empty.EmptyLayout
+import io.coderf.arklab.common.widget.recyclerview.RecycleViewDivider
+import io.coderf.arklab.core.request.AppError
+import io.coderf.arklab.core.utils.DensityUtil
 
 /**
  * SmartRefresh + Paging3 列表 Host：无 DataBinding / ViewBinding 类型依赖。
- * <p>
- * 默认壳 {@link R.layout#base_smart_paging}（普通布局）。自定义壳请去掉 {@code <layout>}，
- * 或重写 {@link #inflateContent}。
- * </p>
+ *
+ * 默认壳 [R.layout.base_smart_paging]（普通布局）。自定义壳请去掉 `<layout>`，
+ * 或重写 [inflateContent]。
+ *
+ * 列表控件在 [initView] 之后可用。
  *
  * @author fz
  * @since 1.8
  */
-public abstract class BaseHostSmartPagingFragment<VM extends BasePagingViewModel, T>
-        extends BaseHostFragment<VM>
-        implements PagingAdapterListener<T>, EmptyLayout.OnEmptyLayoutClickListener, OnRefreshListener {
+abstract class BaseHostSmartPagingFragment<VM : BasePagingViewModel, T : Any> :
+    BaseHostFragment<VM>(),
+    PagingAdapterListener<T>,
+    EmptyLayout.OnEmptyLayoutClickListener,
+    OnRefreshListener {
 
-    protected RecyclerView mRecyclerView;
-    protected EmptyLayout emptyLayout;
-    protected SmartRefreshLayout refreshLayout;
-    public BaseHostPagingAdapter<T, ?> adapter;
+    /** 列表 RecyclerView；[initView] 之后可用。 */
+    protected var mRecyclerView: RecyclerView? = null
 
-    @Nullable
-    private View contentRoot;
+    /** 空态布局；[initView] 之后可用。 */
+    protected var emptyLayout: EmptyLayout? = null
 
-    private PagingFooterAdapter pagingFooter;
-    private boolean noMoreHintWatchInstalled;
-    private boolean noMoreHintSyncPosted;
-    private int noMoreHintMeasureRetries;
+    /** 下拉刷新布局；[initView] 之后可用。 */
+    protected var refreshLayout: SmartRefreshLayout? = null
 
-    @Override
-    protected int getLayoutId() {
-        return R.layout.base_smart_paging;
+    /** 分页 Adapter；[initView] 之后可用。 */
+    var adapter: BaseHostPagingAdapter<T, *>? = null
+
+    private var contentRoot: View? = null
+
+    private var pagingFooter: PagingFooterAdapter? = null
+    private var noMoreHintWatchInstalled = false
+    private var noMoreHintSyncPosted = false
+    private var noMoreHintMeasureRetries = 0
+
+    override fun getLayoutId(): Int = R.layout.base_smart_paging
+
+    override fun inflateContent(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val root = inflater.inflate(getLayoutId(), container, false)
+        contentRoot = root
+        return root
     }
 
-    @NonNull
-    @Override
-    protected View inflateContent(@NonNull LayoutInflater inflater,
-                                  @Nullable ViewGroup container,
-                                  @Nullable Bundle savedInstanceState) {
-        contentRoot = inflater.inflate(getLayoutId(), container, false);
-        return contentRoot;
-    }
-
-    @NonNull
-    @Override
-    protected View getContentRoot() {
-        if (contentRoot == null) {
-            throw new IllegalStateException("contentRoot is null; inflateContent not called");
-        }
-        return contentRoot;
+    override fun getContentRoot(): View {
+        return contentRoot
+            ?: throw IllegalStateException("contentRoot is null; inflateContent not called")
     }
 
     /** 供 VB 子类在自定义 inflate 后登记 root。 */
-    protected void setContentRoot(@NonNull View root) {
-        this.contentRoot = root;
+    protected open fun setContentRoot(root: View) {
+        this.contentRoot = root
     }
 
-    @Override
-    protected void initData(Bundle bundle) {
+    override fun initData(bundle: Bundle?) {
+        // default no-op
     }
 
-    @Override
-    protected void initView(Bundle savedInstanceState) {
-        View root = getContentRoot();
-        mRecyclerView = root.findViewById(R.id.mRecyclerview);
-        emptyLayout = root.findViewById(R.id.mEmptyLayout);
-        refreshLayout = root.findViewById(R.id.smartFreshLayout);
-        applyEmptyLayoutLoadingConfig();
-        adapter = getRecyclerAdapter();
-        getRecyclerView().setLayoutManager(createLayoutManager());
+    override fun initView(savedInstanceState: Bundle?) {
+        val root = getContentRoot()
+        val rv = root.findViewById<RecyclerView>(R.id.mRecyclerview)
+        val empty = root.findViewById<EmptyLayout>(R.id.mEmptyLayout)
+        val refresh = root.findViewById<SmartRefreshLayout>(R.id.smartFreshLayout)
+        mRecyclerView = rv
+        emptyLayout = empty
+        refreshLayout = refresh
+        applyEmptyLayoutLoadingConfig()
+        val ad = getRecyclerAdapter()
+        adapter = ad
+        rv.layoutManager = createLayoutManager()
         if (!hideRecycleViewDivider()) {
-            getRecyclerView().addItemDecoration(createDivider());
+            rv.addItemDecoration(createDivider())
         }
-        adapter.setOnAdapterListener(this);
-        mRecyclerView.setAdapter(createdHeaderFootAdapter());
-        installNoMoreHintWatch();
+        ad.setOnAdapterListener(this)
+        rv.adapter = createdHeaderFootAdapter()
+        installNoMoreHintWatch()
 
-        emptyLayout.setOnEmptyLayoutClickListener(this);
-        refreshLayout.setOnRefreshListener(this);
-        adapter.addLoadStateListener(loadStateListener);
-        setViewState(EmptyLayout.State.NETWORK_LOADING);
+        empty.setOnEmptyLayoutClickListener(this)
+        refresh.setOnRefreshListener(this)
+        ad.addLoadStateListener(loadStateListener)
+        setViewState(EmptyLayout.State.NETWORK_LOADING)
     }
 
-    protected ConcatAdapter createdHeaderFootAdapter() {
-        PagingFooterAdapter footer = new PagingFooterAdapter(
-                () -> adapter.retry(), adapter, emptyLayout.getConfig());
-        footer.setLoadMoreEnabled(mViewModel.isLoadMoreEnabled());
-        footer.setHideEndHintUntilOverflow(hideNoMoreHintWhenNotFullScreen());
-        pagingFooter = footer;
-        RecyclerView.Adapter<? extends RecyclerView.ViewHolder> header = adapter.getPagingHeaderAdapter();
-        ConcatAdapter mainWithFooter = adapter.withLoadStateFooter(footer);
-        if (header != null) {
-            ConcatAdapter.Config config = new ConcatAdapter.Config.Builder()
-                    .setIsolateViewTypes(true)
-                    .build();
-            return new ConcatAdapter(config, header, mainWithFooter);
+    protected open fun createdHeaderFootAdapter(): ConcatAdapter {
+        val ad = requireNotNull(adapter) { "adapter is null" }
+        val empty = requireNotNull(emptyLayout) { "emptyLayout is null" }
+        val footer = PagingFooterAdapter(
+            { ad.retry() },
+            ad,
+            empty.config
+        )
+        footer.setLoadMoreEnabled(mViewModel.isLoadMoreEnabled)
+        footer.setHideEndHintUntilOverflow(hideNoMoreHintWhenNotFullScreen())
+        pagingFooter = footer
+        val header = ad.pagingHeaderAdapter
+        val mainWithFooter = ad.withLoadStateFooter(footer)
+        return if (header != null) {
+            val config = ConcatAdapter.Config.Builder()
+                .setIsolateViewTypes(true)
+                .build()
+            ConcatAdapter(config, header, mainWithFooter)
+        } else {
+            mainWithFooter
         }
-        return mainWithFooter;
     }
 
-    protected Function1<CombinedLoadStates, Unit> loadStateListener = loadStates -> {
-        LoadState refresh = loadStates.getRefresh();
-        if (refresh instanceof LoadState.Loading) {
-            if (pagingFooter != null) {
-                pagingFooter.setContentOverflows(false);
+    protected open val loadStateListener: (CombinedLoadStates) -> Unit = { loadStates ->
+        when (val refresh = loadStates.refresh) {
+            is LoadState.Loading -> {
+                pagingFooter?.setContentOverflows(false)
             }
-        } else if (refresh instanceof LoadState.NotLoading) {
-            refreshLayout.finishRefresh();
-            if (adapter.getContentItemCount() == 0) {
-                setViewState(EmptyLayout.State.NO_DATA);
-            } else {
-                setViewState(EmptyLayout.State.HIDE_LAYOUT);
+            is LoadState.NotLoading -> {
+                refreshLayout?.finishRefresh()
+                val ad = adapter
+                if (ad != null && ad.contentItemCount == 0) {
+                    setViewState(EmptyLayout.State.NO_DATA)
+                } else {
+                    setViewState(EmptyLayout.State.HIDE_LAYOUT)
+                }
             }
-        } else if (refresh instanceof LoadState.Error) {
-            refreshLayout.finishRefresh(false);
-            if (shouldShowEmptyLayoutOnRefreshError()) {
-                setViewState(EmptyLayout.State.LOADING_ERROR);
+            is LoadState.Error -> {
+                refreshLayout?.finishRefresh(false)
+                if (shouldShowEmptyLayoutOnRefreshError()) {
+                    setViewState(EmptyLayout.State.LOADING_ERROR)
+                }
             }
         }
-        scheduleNoMoreHintSync();
-        return null;
-    };
-
-    protected boolean shouldShowEmptyLayoutOnRefreshError() {
-        return adapter != null
-                && adapter.getContentItemCount() == 0
-                && isInitialLoadingVisible();
+        scheduleNoMoreHintSync()
     }
 
-    protected boolean isInitialLoadingVisible() {
-        return emptyLayout != null && emptyLayout.isLoading();
+    protected open fun shouldShowEmptyLayoutOnRefreshError(): Boolean {
+        val ad = adapter
+        return ad != null && ad.contentItemCount == 0 && isInitialLoadingVisible()
     }
 
-    protected boolean enableSkeletonLoading() {
-        return false;
+    protected open fun isInitialLoadingVisible(): Boolean {
+        return emptyLayout?.isLoading == true
     }
 
-    protected void applyEmptyLayoutLoadingConfig() {
-        if (emptyLayout != null && enableSkeletonLoading()) {
-            emptyLayout.setSkeletonLoadingEnabled(true);
-            configureEmptyLayoutSkeleton(emptyLayout);
+    protected open fun enableSkeletonLoading(): Boolean = false
+
+    protected open fun applyEmptyLayoutLoadingConfig() {
+        val layout = emptyLayout ?: return
+        if (enableSkeletonLoading()) {
+            layout.isSkeletonLoadingEnabled = true
+            configureEmptyLayoutSkeleton(layout)
         }
     }
 
-    protected void configureEmptyLayoutSkeleton(@NonNull EmptyLayout layout) {
-        layout.setSkeletonRowCount(6);
+    protected open fun configureEmptyLayoutSkeleton(layout: EmptyLayout) {
+        layout.setSkeletonRowCount(6)
     }
 
-    protected final Observer<? super PagingData<T>> observer = pagingData -> {
-        if (pagingData == null || adapter == null || getView() == null) {
-            return;
+    protected val observer: Observer<PagingData<T>?> = Observer { pagingData ->
+        val ad = adapter
+        if (pagingData == null || ad == null || view == null) {
+            return@Observer
         }
-        adapter.submitData(getViewLifecycleOwner().getLifecycle(), pagingData);
-    };
-
-    protected RecyclerView getRecyclerView() {
-        return mRecyclerView;
+        ad.submitData(viewLifecycleOwner.lifecycle, pagingData)
     }
 
-    protected RecyclerView.LayoutManager createLayoutManager() {
-        return new LinearLayoutManager(getActivity());
+    /** 列表 RecyclerView；[initView] 之后可用。 */
+    protected open val recyclerView: RecyclerView?
+        get() = mRecyclerView
+
+    protected open fun createLayoutManager(): RecyclerView.LayoutManager {
+        return LinearLayoutManager(activity)
     }
 
-    protected RecyclerView.ItemDecoration createDivider() {
-        return new RecycleViewDivider(requireContext(),
-                LinearLayoutManager.VERTICAL,
-                DensityUtil.dp2px(requireActivity(), 1),
-                ThemeAttrs.outlineVariant(requireActivity()));
+    protected open fun createDivider(): RecyclerView.ItemDecoration {
+        return RecycleViewDivider(
+            requireContext(),
+            LinearLayoutManager.VERTICAL,
+            DensityUtil.dp2px(requireActivity(), 1f),
+            ThemeAttrs.outlineVariant(requireActivity())
+        )
     }
 
-    protected boolean hideRecycleViewDivider() {
-        return false;
+    protected open fun hideRecycleViewDivider(): Boolean = false
+
+    protected open fun hideNoMoreHintWhenNotFullScreen(): Boolean = true
+
+    private val noMoreHintLayoutListener =
+        View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> scheduleNoMoreHintSync() }
+
+    private val noMoreHintDataObserver = object : RecyclerView.AdapterDataObserver() {
+        override fun onChanged() {
+            scheduleNoMoreHintSync()
+        }
+
+        override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
+            scheduleNoMoreHintSync()
+        }
+
+        override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) {
+            scheduleNoMoreHintSync()
+        }
     }
 
-    protected boolean hideNoMoreHintWhenNotFullScreen() {
-        return true;
+    private val noMoreHintSync = Runnable {
+        noMoreHintSyncPosted = false
+        syncNoMoreHintWithViewport()
     }
 
-    private final View.OnLayoutChangeListener noMoreHintLayoutListener =
-            (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> scheduleNoMoreHintSync();
-
-    private final RecyclerView.AdapterDataObserver noMoreHintDataObserver = new RecyclerView.AdapterDataObserver() {
-        @Override
-        public void onChanged() {
-            scheduleNoMoreHintSync();
+    private fun installNoMoreHintWatch() {
+        val footer = pagingFooter
+        val rv = mRecyclerView
+        val ad = adapter
+        if (noMoreHintWatchInstalled || footer == null || rv == null || ad == null) {
+            return
         }
-
-        @Override
-        public void onItemRangeInserted(int positionStart, int itemCount) {
-            scheduleNoMoreHintSync();
+        if (!footer.isHideEndHintUntilOverflow) {
+            return
         }
-
-        @Override
-        public void onItemRangeRemoved(int positionStart, int itemCount) {
-            scheduleNoMoreHintSync();
-        }
-    };
-
-    private final Runnable noMoreHintSync = () -> {
-        noMoreHintSyncPosted = false;
-        syncNoMoreHintWithViewport();
-    };
-
-    private void installNoMoreHintWatch() {
-        if (noMoreHintWatchInstalled || pagingFooter == null || mRecyclerView == null || adapter == null) {
-            return;
-        }
-        if (!pagingFooter.isHideEndHintUntilOverflow()) {
-            return;
-        }
-        mRecyclerView.addOnLayoutChangeListener(noMoreHintLayoutListener);
-        adapter.registerAdapterDataObserver(noMoreHintDataObserver);
-        noMoreHintWatchInstalled = true;
+        rv.addOnLayoutChangeListener(noMoreHintLayoutListener)
+        ad.registerAdapterDataObserver(noMoreHintDataObserver)
+        noMoreHintWatchInstalled = true
     }
 
-    private void removeNoMoreHintWatch() {
-        if (mRecyclerView != null) {
-            mRecyclerView.removeOnLayoutChangeListener(noMoreHintLayoutListener);
-            mRecyclerView.removeCallbacks(noMoreHintSync);
+    private fun removeNoMoreHintWatch() {
+        mRecyclerView?.removeOnLayoutChangeListener(noMoreHintLayoutListener)
+        mRecyclerView?.removeCallbacks(noMoreHintSync)
+        val ad = adapter
+        if (noMoreHintWatchInstalled && ad != null) {
+            ad.unregisterAdapterDataObserver(noMoreHintDataObserver)
         }
-        if (noMoreHintWatchInstalled && adapter != null) {
-            adapter.unregisterAdapterDataObserver(noMoreHintDataObserver);
-        }
-        noMoreHintWatchInstalled = false;
-        noMoreHintSyncPosted = false;
-        noMoreHintMeasureRetries = 0;
+        noMoreHintWatchInstalled = false
+        noMoreHintSyncPosted = false
+        noMoreHintMeasureRetries = 0
     }
 
-    private void scheduleNoMoreHintSync() {
-        if (pagingFooter == null || !pagingFooter.isHideEndHintUntilOverflow() || mRecyclerView == null) {
-            return;
+    private fun scheduleNoMoreHintSync() {
+        val footer = pagingFooter
+        val rv = mRecyclerView
+        if (footer == null || !footer.isHideEndHintUntilOverflow || rv == null) {
+            return
         }
         if (noMoreHintSyncPosted) {
-            return;
+            return
         }
-        noMoreHintSyncPosted = true;
-        mRecyclerView.post(noMoreHintSync);
+        noMoreHintSyncPosted = true
+        rv.post(noMoreHintSync)
     }
 
-    private void syncNoMoreHintWithViewport() {
-        RecyclerView rv = mRecyclerView;
-        PagingFooterAdapter footer = pagingFooter;
-        if (rv == null || footer == null || !footer.isHideEndHintUntilOverflow()) {
-            return;
+    private fun syncNoMoreHintWithViewport() {
+        val rv = mRecyclerView ?: return
+        val footer = pagingFooter
+        if (footer == null || !footer.isHideEndHintUntilOverflow) {
+            return
         }
-        if (rv.getVisibility() != View.VISIBLE || !rv.isLaidOut() || rv.getHeight() == 0) {
-            return;
+        if (rv.visibility != View.VISIBLE || !rv.isLaidOut || rv.height == 0) {
+            return
         }
-        LoadState state = footer.getLoadState();
-        if (!(state instanceof LoadState.NotLoading) || !state.getEndOfPaginationReached()) {
-            return;
+        val state = footer.loadState
+        if (state !is LoadState.NotLoading || !state.endOfPaginationReached) {
+            return
         }
-        if (footer.getItemCount() > 0 && visibleEndHintSize(rv, scrollsVertically(rv)) < 0
-                && noMoreHintMeasureRetries < 2) {
-            noMoreHintMeasureRetries++;
-            scheduleNoMoreHintSync();
-            return;
+        if (footer.itemCount > 0 &&
+            visibleEndHintSize(rv, scrollsVertically(rv)) < 0 &&
+            noMoreHintMeasureRetries < 2
+        ) {
+            noMoreHintMeasureRetries++
+            scheduleNoMoreHintSync()
+            return
         }
-        noMoreHintMeasureRetries = 0;
-        footer.setContentOverflows(contentOverflowsWithoutEndHint(rv));
+        noMoreHintMeasureRetries = 0
+        footer.setContentOverflows(contentOverflowsWithoutEndHint(rv))
     }
 
-    private boolean scrollsVertically(@NonNull RecyclerView rv) {
-        RecyclerView.LayoutManager layoutManager = rv.getLayoutManager();
-        return layoutManager == null || layoutManager.canScrollVertically();
+    private fun scrollsVertically(rv: RecyclerView): Boolean {
+        val layoutManager = rv.layoutManager
+        return layoutManager == null || layoutManager.canScrollVertically()
     }
 
-    private boolean canScrollContent(@NonNull RecyclerView rv, boolean vertical) {
-        return vertical
-                ? rv.canScrollVertically(1) || rv.canScrollVertically(-1)
-                : rv.canScrollHorizontally(1) || rv.canScrollHorizontally(-1);
-    }
-
-    private boolean contentOverflowsWithoutEndHint(@NonNull RecyclerView rv) {
-        boolean vertical = scrollsVertically(rv);
-        if (pagingFooter == null || pagingFooter.getItemCount() == 0) {
-            return canScrollContent(rv, vertical);
+    private fun canScrollContent(rv: RecyclerView, vertical: Boolean): Boolean {
+        return if (vertical) {
+            rv.canScrollVertically(1) || rv.canScrollVertically(-1)
+        } else {
+            rv.canScrollHorizontally(1) || rv.canScrollHorizontally(-1)
         }
-        int hintSize = visibleEndHintSize(rv, vertical);
+    }
+
+    private fun contentOverflowsWithoutEndHint(rv: RecyclerView): Boolean {
+        val vertical = scrollsVertically(rv)
+        val footer = pagingFooter
+        if (footer == null || footer.itemCount == 0) {
+            return canScrollContent(rv, vertical)
+        }
+        val hintSize = visibleEndHintSize(rv, vertical)
         if (hintSize < 0) {
-            return canScrollContent(rv, vertical);
+            return canScrollContent(rv, vertical)
         }
-        if (vertical) {
-            return rv.computeVerticalScrollRange() - hintSize > rv.computeVerticalScrollExtent();
+        return if (vertical) {
+            rv.computeVerticalScrollRange() - hintSize > rv.computeVerticalScrollExtent()
+        } else {
+            rv.computeHorizontalScrollRange() - hintSize > rv.computeHorizontalScrollExtent()
         }
-        return rv.computeHorizontalScrollRange() - hintSize > rv.computeHorizontalScrollExtent();
     }
 
-    private int visibleEndHintSize(@NonNull RecyclerView rv, boolean vertical) {
-        RecyclerView.Adapter<?> root = rv.getAdapter();
-        if (!(root instanceof ConcatAdapter) || pagingFooter == null) {
-            return 0;
+    private fun visibleEndHintSize(rv: RecyclerView, vertical: Boolean): Int {
+        val root = rv.adapter
+        val footer = pagingFooter
+        if (root !is ConcatAdapter || footer == null) {
+            return 0
         }
-        int position = adapterPositionOf(pagingFooter, (ConcatAdapter) root, 0);
+        val position = adapterPositionOf(footer, root, 0)
         if (position == RecyclerView.NO_POSITION) {
-            return 0;
+            return 0
         }
-        RecyclerView.ViewHolder holder = rv.findViewHolderForAdapterPosition(position);
-        if (holder == null) {
-            return -1;
-        }
-        return vertical ? holder.itemView.getHeight() : holder.itemView.getWidth();
+        val holder = rv.findViewHolderForAdapterPosition(position) ?: return -1
+        return if (vertical) holder.itemView.height else holder.itemView.width
     }
 
-    private int adapterPositionOf(RecyclerView.Adapter<?> target, ConcatAdapter concat, int offset) {
-        for (RecyclerView.Adapter<? extends RecyclerView.ViewHolder> child : concat.getAdapters()) {
-            if (child == target) {
-                return offset;
+    private fun adapterPositionOf(
+        target: RecyclerView.Adapter<*>,
+        concat: ConcatAdapter,
+        startOffset: Int
+    ): Int {
+        var offset = startOffset
+        for (child in concat.adapters) {
+            if (child === target) {
+                return offset
             }
-            if (child instanceof ConcatAdapter) {
-                int nested = adapterPositionOf(target, (ConcatAdapter) child, offset);
+            if (child is ConcatAdapter) {
+                val nested = adapterPositionOf(target, child, offset)
                 if (nested != RecyclerView.NO_POSITION) {
-                    return nested;
+                    return nested
                 }
             }
-            offset += child.getItemCount();
+            offset += child.itemCount
         }
-        return RecyclerView.NO_POSITION;
+        return RecyclerView.NO_POSITION
     }
 
-    protected abstract BaseHostPagingAdapter<T, ?> getRecyclerAdapter();
+    protected abstract fun getRecyclerAdapter(): BaseHostPagingAdapter<T, *>
 
-    @Override
-    public void onAuthSuccess(Bundle bundle) {
-        super.onAuthSuccess(bundle);
-        setViewState(EmptyLayout.State.NETWORK_LOADING);
-        adapter.refresh();
+    override fun onAuthSuccess(data: Bundle?) {
+        super.onAuthSuccess(data)
+        setViewState(EmptyLayout.State.NETWORK_LOADING)
+        adapter?.refresh()
     }
 
-    @Override
-    public void onItemClick(View view, T item, int position) {
+    override fun onItemClick(view: View?, item: T, position: Int) {
+        // default no-op
     }
 
-    @Override
-    public void onItemLongClick(View view, T item, int position) {
+    override fun onItemLongClick(view: View?, item: T, position: Int) {
+        // default no-op
     }
 
-    @Override
-    public void showError(io.coderf.arklab.core.request.AppError error) {
-        if (error instanceof io.coderf.arklab.core.request.AppError.Business) {
+    override fun showError(error: AppError) {
+        if (error is AppError.Business) {
             try {
-                boolean refreshError = refreshLayout.getState() == RefreshState.Refreshing
-                        || isInitialLoadingVisible()
-                        || refreshLayout.getState() == RefreshState.Loading;
+                val refresh = refreshLayout
+                val refreshError = refresh != null && (
+                        refresh.state == RefreshState.Refreshing ||
+                                isInitialLoadingVisible() ||
+                                refresh.state == RefreshState.Loading
+                        )
                 if (refreshError && shouldShowEmptyLayoutOnRefreshError()) {
-                    setViewState(EmptyLayout.State.LOADING_ERROR);
+                    setViewState(EmptyLayout.State.LOADING_ERROR)
                 }
-                onRefreshFinish(false);
-            } catch (Exception e) {
-                e.printStackTrace();
+                onRefreshFinish(false)
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
         }
-        super.showError(error);
+        super.showError(error)
     }
 
-    public EmptyLayout.State getEmptyType() {
-        return emptyLayout.getCurrentState();
-    }
+    /** 当前空态。 */
+    open val emptyType: EmptyLayout.State
+        get() = emptyLayout?.currentState ?: EmptyLayout.State.NETWORK_LOADING
 
-    protected void setViewState(EmptyLayout.State emptyType) {
-        if (emptyLayout == null || getRecyclerView() == null) {
-            return;
-        }
-        emptyLayout.setState(emptyType);
-        if (emptyType == EmptyLayout.State.LOADING_ERROR
-                || emptyType == EmptyLayout.State.NO_DATA) {
-            getRecyclerView().setVisibility(View.GONE);
-        } else if (emptyType == EmptyLayout.State.NETWORK_LOADING) {
-            emptyLayout.setVisibility(View.VISIBLE);
-            getRecyclerView().setVisibility(View.GONE);
-        } else if (emptyType == EmptyLayout.State.NETWORK_LOADING_REFRESH) {
-            emptyLayout.setVisibility(View.VISIBLE);
-        } else if (emptyType == EmptyLayout.State.HIDE_LAYOUT) {
-            emptyLayout.setVisibility(View.GONE);
-            getRecyclerView().setVisibility(View.VISIBLE);
-        }
-    }
-
-    protected void onRefreshFinish(boolean isSuccess) {
-        if (refreshLayout != null) {
-            refreshLayout.finishRefresh(isSuccess);
+    protected open fun setViewState(emptyType: EmptyLayout.State) {
+        val layout = emptyLayout ?: return
+        val rv = mRecyclerView ?: return
+        layout.setState(emptyType)
+        when (emptyType) {
+            EmptyLayout.State.LOADING_ERROR, EmptyLayout.State.NO_DATA -> {
+                rv.visibility = View.GONE
+            }
+            EmptyLayout.State.NETWORK_LOADING -> {
+                layout.visibility = View.VISIBLE
+                rv.visibility = View.GONE
+            }
+            EmptyLayout.State.NETWORK_LOADING_REFRESH -> {
+                layout.visibility = View.VISIBLE
+            }
+            EmptyLayout.State.HIDE_LAYOUT -> {
+                layout.visibility = View.GONE
+                rv.visibility = View.VISIBLE
+            }
+            else -> Unit
         }
     }
 
-    @Override
-    public void onEmptyLayoutClick(View v) {
-        setViewState(EmptyLayout.State.NETWORK_LOADING_REFRESH);
-        mViewModel.refreshData();
-        adapter.refresh();
+    protected open fun onRefreshFinish(isSuccess: Boolean) {
+        refreshLayout?.finishRefresh(isSuccess)
     }
 
-    @Override
-    public void onRefresh(@NonNull RefreshLayout refreshLayout) {
-        mViewModel.refreshData();
-        adapter.refresh();
+    override fun onEmptyLayoutClick(v: View) {
+        setViewState(EmptyLayout.State.NETWORK_LOADING_REFRESH)
+        mViewModel.refreshData()
+        adapter?.refresh()
     }
 
-    @Override
-    public void onDestroyView() {
-        removeNoMoreHintWatch();
-        if (adapter != null) {
-            adapter.removeLoadStateListener(loadStateListener);
-        }
-        pagingFooter = null;
-        contentRoot = null;
-        super.onDestroyView();
+    override fun onRefresh(refreshLayout: RefreshLayout) {
+        mViewModel.refreshData()
+        adapter?.refresh()
     }
 
-    @Override
-    public void onDestroy() {
-        super.onDestroy();
-        if (adapter != null) {
-            adapter.removeLoadStateListener(loadStateListener);
-        }
+    override fun onDestroyView() {
+        removeNoMoreHintWatch()
+        adapter?.removeLoadStateListener(loadStateListener)
+        pagingFooter = null
+        contentRoot = null
+        mRecyclerView = null
+        emptyLayout = null
+        this.refreshLayout = null
+        adapter = null
+        super.onDestroyView()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        adapter?.removeLoadStateListener(loadStateListener)
     }
 }

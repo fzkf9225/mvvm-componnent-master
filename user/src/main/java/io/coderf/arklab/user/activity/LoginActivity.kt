@@ -20,7 +20,6 @@ import io.coderf.arklab.common.api.Config
 import io.coderf.arklab.common.api.ConstantsHelper
 import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
 import io.coderf.arklab.common.base.BaseResponse
-import io.coderf.arklab.common.inter.ErrorService
 import io.coderf.arklab.common.utils.common.KeyBoardUtil
 import io.coderf.arklab.common.utils.common.RxView
 import io.coderf.arklab.common.widget.dialog.ConfirmDialog
@@ -34,7 +33,6 @@ import io.coderf.arklab.user.domain.model.PostLoginRoute
 import io.coderf.arklab.user.ui.LoginAgreementMarkup
 import io.coderf.arklab.user.viewmodel.LoginViewModel
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * 登录，登录方式：账号密码登录
@@ -52,9 +50,6 @@ private var bundle: Bundle? = null
     companion object {
         const val NOT_SUPPORT_LOGIN = "notSupportLogin"
     }
-
-    @Inject
-    lateinit var errorService: ErrorService
 
     override fun setTitleBar(): String {
         return "登录"
@@ -227,7 +222,7 @@ private var bundle: Bundle? = null
 
     private fun navigateToMain() {
         showToast("登录成功！")
-        errorService.toMain(this, null)
+        errorService?.toMain(this, null)
     }
 
     override fun showError(error: io.coderf.arklab.core.request.AppError) {

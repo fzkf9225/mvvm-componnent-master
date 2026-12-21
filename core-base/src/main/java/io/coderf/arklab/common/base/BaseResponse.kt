@@ -1,79 +1,61 @@
-package io.coderf.arklab.common.base;
+package io.coderf.arklab.common.base
 
-import androidx.annotation.NonNull;
-
-import com.google.gson.annotations.SerializedName;
-
+import com.google.gson.annotations.SerializedName
 
 /**
- * BaseResponse 类。
+ * 通用接口响应包装。
  *
+ * @param T data 类型
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @created 2026/12/21 17:56
  */
-public class BaseResponse<T>{
-    public BaseResponse() {
+class BaseResponse<T> {
+
+    constructor()
+
+    /**
+     * @param code 错误标识
+     * @param msg 错误信息
+     */
+    constructor(code: String?, msg: String?) {
+        this.code = code
+        this.message = msg
     }
 
-    public BaseResponse(String code, String msg) {
-        this.code = code;
-        this.message = msg;
-    }
-
-    public BaseResponse(String code, String message, T data) {
-        this.code = code;
-        this.message = message;
-        this.data = data;
+    /**
+     * @param code 错误标识
+     * @param message 错误信息
+     * @param data 业务数据
+     */
+    constructor(code: String?, message: String?, data: T?) {
+        this.code = code
+        this.message = message
+        this.data = data
     }
 
     /**
      * 类型：Number  必有字段  备注：错误标识,根据该字段判断服务器操作是否成功
      */
-    @SerializedName(value = "code", alternate = {"error"})
-    private String code;
+    @SerializedName(value = "code", alternate = ["error"])
+    var code: String? = null
+
     /**
      * 类型：String  必有字段  备注：错误信息
      */
-    @SerializedName(value = "message", alternate = {"msg", "error_description"})
-    private String message;
+    @SerializedName(value = "message", alternate = ["msg", "error_description"])
+    var message: String? = null
 
+    /** 业务数据。 */
     @SerializedName("data")
-    private T data;
+    var data: T? = null
 
-    public String getCode() {
-        return code;
-    }
-
-    public void setCode(String code) {
-        this.code = code;
-    }
-
-    public String getMessage() {
-        return message;
-    }
-
-    public void setMessage(String message) {
-        this.message = message;
-    }
-
-    public T getData() {
-        return data;
-    }
-
-    public void setData(T data) {
-        this.data = data;
-    }
-
-    @NonNull
-    @Override
-    public String toString() {
+    override fun toString(): String {
         return "BaseResponse{" +
                 "code='" + code + '\'' +
                 ", message='" + message + '\'' +
                 ", data=" + data +
-                '}';
+                '}'
     }
-
 }

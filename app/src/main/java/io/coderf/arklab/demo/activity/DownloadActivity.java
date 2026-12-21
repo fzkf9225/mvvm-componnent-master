@@ -40,26 +40,26 @@ public class DownloadActivity extends BaseVbActivity<DownloadViewModel, Activity
 
     @Override
     public void initView(Bundle savedInstanceState) {
-        mViewModel.getToast().observe(this, msg -> {
+        getMViewModel().getToast().observe(this, msg -> {
             if (!TextUtils.isEmpty(msg)) {
                 showToast(msg);
             }
         });
 
-        binding.buttonDownload.setOnClickListener(v -> {
-            String url = binding.editUrl.getText().toString().trim();
+        getBinding().buttonDownload.setOnClickListener(v -> {
+            String url = getBinding().editUrl.getText().toString().trim();
             if (TextUtils.isEmpty(url)) {
                 return;
             }
             // 权限由 DownloadClient 内部 awaitStoragePermission 处理
-            mViewModel.download(this, url);
+            getMViewModel().download(this, url);
         });
 
-        binding.buttonUpdate.setOnClickListener(v -> {
-            if (TextUtils.isEmpty(Objects.requireNonNull(binding.editApk.getText()).toString().trim())) {
+        getBinding().buttonUpdate.setOnClickListener(v -> {
+            if (TextUtils.isEmpty(Objects.requireNonNull(getBinding().editApk.getText()).toString().trim())) {
                 return;
             }
-            UpdateConfig updateConfig = new UpdateConfig.Builder(this, binding.editApk.getText().toString().trim())
+            UpdateConfig updateConfig = new UpdateConfig.Builder(this, getBinding().editApk.getText().toString().trim())
                     .setSaveFileName("app_v2.0.apk")
                     .setUpdateMessage("1. 修复已知问题\n2. 优化用户体验")
                     .setCurrentVersionName("1.0.0")
@@ -89,13 +89,13 @@ public class DownloadActivity extends BaseVbActivity<DownloadViewModel, Activity
             UpdateManager.getInstance().checkUpdateInfo(updateConfig);
         });
 
-        binding.buttonMulti.setOnClickListener(v -> {
-            String raw = binding.editMulti.getText().toString().trim();
+        getBinding().buttonMulti.setOnClickListener(v -> {
+            String raw = getBinding().editMulti.getText().toString().trim();
             if (TextUtils.isEmpty(raw)) {
                 return;
             }
             List<String> urlList = Arrays.asList(raw.split(";"));
-            mViewModel.downloadBatch(this, urlList);
+            getMViewModel().downloadBatch(this, urlList);
         });
     }
 
@@ -106,6 +106,6 @@ public class DownloadActivity extends BaseVbActivity<DownloadViewModel, Activity
         } else {
             useCase = bundle.getParcelable("args");
         }
-        toolbarBind.getToolbarConfig().setTitle(useCase.getName());
+        getToolbarBind().getToolbarConfig().setTitle(useCase.getName());
     }
 }

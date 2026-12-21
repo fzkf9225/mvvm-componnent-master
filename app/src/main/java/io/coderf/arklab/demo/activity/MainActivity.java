@@ -47,9 +47,9 @@ public class MainActivity extends BaseVbActivity<MainViewModel, ActivityMainBind
     @Override
     public void initView(Bundle savedInstanceState) {
         // FragmentContainerView + StateNavHostFragment：hide/show 保活 tab Fragment
-        NavHostFragment navHostFragment = binding.navHostFragmentActivityMain.getFragment();
+        NavHostFragment navHostFragment = getBinding().navHostFragmentActivityMain.getFragment();
         NavController navController = navHostFragment.getNavController();
-        StateNavigationUI.setupWithNavController(binding.navView, navController);
+        StateNavigationUI.setupWithNavController(getBinding().navView, navController);
     }
 
     @Override

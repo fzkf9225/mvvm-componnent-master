@@ -33,7 +33,7 @@ private UseCase useCase;
 
     {
         // Edge-to-Edge 下用 IME inset 顶起底部输入栏（勿依赖 Manifest adjustResize）
-        imeInsetPolicy = ImeAdjustEnabled.INSTANCE;
+        setImeInsetPolicy(ImeAdjustEnabled.INSTANCE);
     }
 
     @Override
@@ -43,8 +43,8 @@ private UseCase useCase;
 
     @Override
     public void initView(Bundle savedInstanceState) {
-        binding.btnSend.setOnClickListener(v -> sendFromComposer());
-        binding.etMessage.setOnEditorActionListener((v, actionId, event) -> {
+        getBinding().btnSend.setOnClickListener(v -> sendFromComposer());
+        getBinding().etMessage.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEND) {
                 sendFromComposer();
                 return true;
@@ -60,14 +60,14 @@ private UseCase useCase;
         } else {
             useCase = bundle.getParcelable("args");
         }
-        if (useCase != null && toolbarBind != null && toolbarBind.getToolbarConfig() != null) {
-            toolbarBind.getToolbarConfig().setTitle(useCase.getName());
+        if (useCase != null && getToolbarBind() != null && getToolbarBind().getToolbarConfig() != null) {
+            getToolbarBind().getToolbarConfig().setTitle(useCase.getName());
         }
     }
 
     private void sendFromComposer() {
-        String text = binding.etMessage.getText() != null
-                ? binding.etMessage.getText().toString()
+        String text = getBinding().etMessage.getText() != null
+                ? getBinding().etMessage.getText().toString()
                 : "";
         if (TextUtils.isEmpty(text.trim())) {
             return;
@@ -77,14 +77,14 @@ private UseCase useCase;
             return;
         }
         fragment.sendLocalMessage(text);
-        binding.etMessage.setText("");
+        getBinding().etMessage.setText("");
         hideKeyboard();
     }
 
     private void hideKeyboard() {
         InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-        if (imm != null && binding.etMessage.getWindowToken() != null) {
-            imm.hideSoftInputFromWindow(binding.etMessage.getWindowToken(), 0);
+        if (imm != null && getBinding().etMessage.getWindowToken() != null) {
+            imm.hideSoftInputFromWindow(getBinding().etMessage.getWindowToken(), 0);
         }
     }
 

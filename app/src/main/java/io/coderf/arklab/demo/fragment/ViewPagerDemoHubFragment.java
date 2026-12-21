@@ -43,28 +43,28 @@ private TabLayoutDemoConfig config;
     }
 
     private void bindNavigation() {
-        binding.btnMaterialTab.setOnClickListener(v ->
+        getBinding().btnMaterialTab.setOnClickListener(v ->
                 Navigation.findNavController(v).navigate(R.id.action_hub_to_material_tab));
-        binding.btnStyledTab.setOnClickListener(v ->
+        getBinding().btnStyledTab.setOnClickListener(v ->
                 Navigation.findNavController(v).navigate(R.id.action_hub_to_styled_tab));
-        binding.btnIndicatorTab.setOnClickListener(v ->
+        getBinding().btnIndicatorTab.setOnClickListener(v ->
                 Navigation.findNavController(v).navigate(R.id.action_hub_to_indicator_tab));
     }
 
     private void bindStyledConfig() {
-        binding.seekStyledSelectedSize.setValue(spToProgress(config.styledSelectedTextSizeSp));
-        binding.seekStyledUnselectedSize.setValue(spToProgress(config.styledUnselectedTextSizeSp));
-        binding.seekStyledCornerRadius.setValue(config.styledCornerRadiusDp - 8);
-        binding.switchStyledSelectedBold.setChecked(config.styledSelectedBold);
+        getBinding().seekStyledSelectedSize.setValue(spToProgress(config.styledSelectedTextSizeSp));
+        getBinding().seekStyledUnselectedSize.setValue(spToProgress(config.styledUnselectedTextSizeSp));
+        getBinding().seekStyledCornerRadius.setValue(config.styledCornerRadiusDp - 8);
+        getBinding().switchStyledSelectedBold.setChecked(config.styledSelectedBold);
         bindColorChips(
-                binding.chipsStyledSelectedColor,
+                getBinding().chipsStyledSelectedColor,
                 config.styledSelectedColorIndex,
                 index -> {
                     config.styledSelectedColorIndex = index;
                     updateStyledLabels();
                 });
         bindColorChips(
-                binding.chipsStyledUnselectedColor,
+                getBinding().chipsStyledUnselectedColor,
                 config.styledUnselectedColorIndex,
                 index -> {
                     config.styledUnselectedColorIndex = index;
@@ -72,45 +72,45 @@ private TabLayoutDemoConfig config;
                 });
         updateStyledLabels();
 
-        binding.seekStyledSelectedSize.addOnChangeListener((slider, value, fromUser) -> {
+        getBinding().seekStyledSelectedSize.addOnChangeListener((slider, value, fromUser) -> {
             config.styledSelectedTextSizeSp = progressToSp(Math.round(value));
             updateStyledLabels();
         });
-        binding.seekStyledUnselectedSize.addOnChangeListener((slider, value, fromUser) -> {
+        getBinding().seekStyledUnselectedSize.addOnChangeListener((slider, value, fromUser) -> {
             config.styledUnselectedTextSizeSp = progressToSp(Math.round(value));
             updateStyledLabels();
         });
-        binding.seekStyledCornerRadius.addOnChangeListener((slider, value, fromUser) -> {
+        getBinding().seekStyledCornerRadius.addOnChangeListener((slider, value, fromUser) -> {
             config.styledCornerRadiusDp = Math.round(value) + 8;
             updateStyledLabels();
         });
-        binding.switchStyledSelectedBold.setOnCheckedChangeListener((buttonView, isChecked) ->
+        getBinding().switchStyledSelectedBold.setOnCheckedChangeListener((buttonView, isChecked) ->
                 config.styledSelectedBold = isChecked);
     }
 
     private void bindIndicatorConfig() {
-        binding.seekIndicatorWidth.setValue(config.indicatorWidthDp - 8);
-        binding.seekIndicatorHeight.setValue(config.indicatorHeightDp - 2);
-        binding.seekIndicatorCornerRadius.setValue(config.indicatorCornerRadiusDp);
-        binding.seekIndicatorSelectedSize.setValue(spToProgress(config.indicatorSelectedTextSizeSp));
-        binding.seekIndicatorUnselectedSize.setValue(spToProgress(config.indicatorUnselectedTextSizeSp));
-        binding.switchIndicatorSelectedBold.setChecked(config.indicatorSelectedBold);
+        getBinding().seekIndicatorWidth.setValue(config.indicatorWidthDp - 8);
+        getBinding().seekIndicatorHeight.setValue(config.indicatorHeightDp - 2);
+        getBinding().seekIndicatorCornerRadius.setValue(config.indicatorCornerRadiusDp);
+        getBinding().seekIndicatorSelectedSize.setValue(spToProgress(config.indicatorSelectedTextSizeSp));
+        getBinding().seekIndicatorUnselectedSize.setValue(spToProgress(config.indicatorUnselectedTextSizeSp));
+        getBinding().switchIndicatorSelectedBold.setChecked(config.indicatorSelectedBold);
         bindColorChips(
-                binding.chipsIndicatorSelectedColor,
+                getBinding().chipsIndicatorSelectedColor,
                 config.indicatorSelectedColorIndex,
                 index -> {
                     config.indicatorSelectedColorIndex = index;
                     updateIndicatorLabels();
                 });
         bindColorChips(
-                binding.chipsIndicatorUnselectedColor,
+                getBinding().chipsIndicatorUnselectedColor,
                 config.indicatorUnselectedColorIndex,
                 index -> {
                     config.indicatorUnselectedColorIndex = index;
                     updateIndicatorLabels();
                 });
         bindColorChips(
-                binding.chipsIndicatorBarColor,
+                getBinding().chipsIndicatorBarColor,
                 config.indicatorBarColorIndex,
                 index -> {
                     config.indicatorBarColorIndex = index;
@@ -118,27 +118,27 @@ private TabLayoutDemoConfig config;
                 });
         updateIndicatorLabels();
 
-        binding.seekIndicatorWidth.addOnChangeListener((slider, value, fromUser) -> {
+        getBinding().seekIndicatorWidth.addOnChangeListener((slider, value, fromUser) -> {
             config.indicatorWidthDp = Math.round(value) + 8;
             updateIndicatorLabels();
         });
-        binding.seekIndicatorHeight.addOnChangeListener((slider, value, fromUser) -> {
+        getBinding().seekIndicatorHeight.addOnChangeListener((slider, value, fromUser) -> {
             config.indicatorHeightDp = Math.round(value) + 2;
             updateIndicatorLabels();
         });
-        binding.seekIndicatorCornerRadius.addOnChangeListener((slider, value, fromUser) -> {
+        getBinding().seekIndicatorCornerRadius.addOnChangeListener((slider, value, fromUser) -> {
             config.indicatorCornerRadiusDp = Math.round(value);
             updateIndicatorLabels();
         });
-        binding.seekIndicatorSelectedSize.addOnChangeListener((slider, value, fromUser) -> {
+        getBinding().seekIndicatorSelectedSize.addOnChangeListener((slider, value, fromUser) -> {
             config.indicatorSelectedTextSizeSp = progressToSp(Math.round(value));
             updateIndicatorLabels();
         });
-        binding.seekIndicatorUnselectedSize.addOnChangeListener((slider, value, fromUser) -> {
+        getBinding().seekIndicatorUnselectedSize.addOnChangeListener((slider, value, fromUser) -> {
             config.indicatorUnselectedTextSizeSp = progressToSp(Math.round(value));
             updateIndicatorLabels();
         });
-        binding.switchIndicatorSelectedBold.setOnCheckedChangeListener((buttonView, isChecked) ->
+        getBinding().switchIndicatorSelectedBold.setOnCheckedChangeListener((buttonView, isChecked) ->
                 config.indicatorSelectedBold = isChecked);
     }
 
@@ -180,17 +180,17 @@ private TabLayoutDemoConfig config;
     }
 
     private void updateStyledLabels() {
-        binding.tvStyledSelectedSize.setText("选中字号：" + formatSp(config.styledSelectedTextSizeSp));
-        binding.tvStyledUnselectedSize.setText("未选中字号：" + formatSp(config.styledUnselectedTextSizeSp));
-        binding.tvStyledCornerRadius.setText("圆角半径：" + config.styledCornerRadiusDp + "dp");
+        getBinding().tvStyledSelectedSize.setText("选中字号：" + formatSp(config.styledSelectedTextSizeSp));
+        getBinding().tvStyledUnselectedSize.setText("未选中字号：" + formatSp(config.styledUnselectedTextSizeSp));
+        getBinding().tvStyledCornerRadius.setText("圆角半径：" + config.styledCornerRadiusDp + "dp");
     }
 
     private void updateIndicatorLabels() {
-        binding.tvIndicatorWidth.setText("指示条宽度：" + config.indicatorWidthDp + "dp");
-        binding.tvIndicatorHeight.setText("指示条高度：" + config.indicatorHeightDp + "dp");
-        binding.tvIndicatorCornerRadius.setText("指示条圆角：" + config.indicatorCornerRadiusDp + "dp");
-        binding.tvIndicatorSelectedSize.setText("选中字号：" + formatSp(config.indicatorSelectedTextSizeSp));
-        binding.tvIndicatorUnselectedSize.setText("未选中字号：" + formatSp(config.indicatorUnselectedTextSizeSp));
+        getBinding().tvIndicatorWidth.setText("指示条宽度：" + config.indicatorWidthDp + "dp");
+        getBinding().tvIndicatorHeight.setText("指示条高度：" + config.indicatorHeightDp + "dp");
+        getBinding().tvIndicatorCornerRadius.setText("指示条圆角：" + config.indicatorCornerRadiusDp + "dp");
+        getBinding().tvIndicatorSelectedSize.setText("选中字号：" + formatSp(config.indicatorSelectedTextSizeSp));
+        getBinding().tvIndicatorUnselectedSize.setText("未选中字号：" + formatSp(config.indicatorUnselectedTextSizeSp));
     }
 
     private static int spToProgress(float sp) {

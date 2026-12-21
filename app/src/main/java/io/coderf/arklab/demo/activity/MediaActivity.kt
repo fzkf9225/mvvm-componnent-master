@@ -622,12 +622,12 @@ class MediaActivity :
         return uriList.map { it.toString() }
     }
 
-    override fun initData(bundle: Bundle) {
+    override fun initData(bundle: Bundle?) {
         useCase = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            bundle.getParcelable("args", UseCase::class.java)
+            bundle?.getParcelable("args", UseCase::class.java)
         } else {
             @Suppress("DEPRECATION")
-            bundle.getParcelable("args")
+            bundle?.getParcelable("args")
         }
         toolbarBind?.toolbarConfig?.setTitle(useCase?.name)
     }

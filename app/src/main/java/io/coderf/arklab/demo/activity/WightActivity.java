@@ -86,36 +86,36 @@ public class WightActivity extends BaseStatefulActivity<WightViewModel, Activity
     @Override
     public void initView(Bundle savedInstanceState) {
 //        applyScrollTopInsetUnderToolbar();
-        binding.setImageUrl(imageUrl);
+        getBinding().setImageUrl(imageUrl);
         initAutoTextViewDemo();
         initMarqueeTextViewDemo();
-        binding.starBar.setOnStarChangeListener(mark -> binding.tvStarBar.setText(String.valueOf(mark)));
+        getBinding().starBar.setOnStarChangeListener(mark -> getBinding().tvStarBar.setText(String.valueOf(mark)));
         List<BannerBean> bannerData = Arrays.asList(
                 new BannerBean("https://img1.baidu.com/it/u=805676447,2282344960&fm=253&fmt=auto&app=120&f=JPEG?w=1280&h=800"),
                 new BannerBean("https://n.sinaimg.cn/translate/125/w690h1035/20180414/Rb2D-fzcyxmu4457695.jpg"),
                 new BannerBean("https://bkimg.cdn.bcebos.com/pic/21a4462309f7905298220197bda2c0ca7bcb0a467f42"),
                 new BannerBean(R.mipmap.ic_launcher));
-        initBannerDemo(binding.customBannerPicture, bannerData, BannerView.IndicatorStyle.DOT);
-        initBannerDemo(binding.customBannerText, bannerData, BannerView.IndicatorStyle.TEXT);
-        initBannerDemo(binding.customBannerTextCenter, bannerData, BannerView.IndicatorStyle.TEXT);
-        binding.customBannerTextCenter.setOnBannerItemClickListener((bannerView, item, position) -> {
+        initBannerDemo(getBinding().customBannerPicture, bannerData, BannerView.IndicatorStyle.DOT);
+        initBannerDemo(getBinding().customBannerText, bannerData, BannerView.IndicatorStyle.TEXT);
+        initBannerDemo(getBinding().customBannerTextCenter, bannerData, BannerView.IndicatorStyle.TEXT);
+        getBinding().customBannerTextCenter.setOnBannerItemClickListener((bannerView, item, position) -> {
             showToast("Banner 自定义点击：第 " + (position + 1) + " 项");
             return true;
         });
         initInputWidgetDemo();
         initTitleBarDemo();
         initBottomNavDemo();
-        binding.cornersImageView.setOnClickListener(v -> new PreviewPhotoDialog(this)
+        getBinding().cornersImageView.setOnClickListener(v -> new PreviewPhotoDialog(this)
                 .createImageInfo(imageUrl)
                 .currentPosition(0)
                 .show());
-        binding.imageCode.setImageBitmap(Code.getInstance().createBitmap());
-        binding.imageCode.setOnClickListener(v -> binding.imageCode.setImageBitmap(Code.getInstance().createBitmap()));
-        RxView.setOnClickListener(binding.cornerButton, 3000, "你点的太快了", view -> showToast(DateUtil.getDateTimeFromMillis(System.currentTimeMillis())));
-        binding.numberFormatEditText.addTextChangedListener(new NumberTextWatcher(binding.numberFormatEditText, false));
+        getBinding().imageCode.setImageBitmap(Code.getInstance().createBitmap());
+        getBinding().imageCode.setOnClickListener(v -> getBinding().imageCode.setImageBitmap(Code.getInstance().createBitmap()));
+        RxView.setOnClickListener(getBinding().cornerButton, 3000, "你点的太快了", view -> showToast(DateUtil.getDateTimeFromMillis(System.currentTimeMillis())));
+        getBinding().numberFormatEditText.addTextChangedListener(new NumberTextWatcher(getBinding().numberFormatEditText, false));
 
-        binding.circleProgressBar.setProgress(80);
-        binding.horizontalProgressBar.setProgress(80);
+        getBinding().circleProgressBar.setProgress(80);
+        getBinding().horizontalProgressBar.setProgress(80);
         List<AttachmentBean> attachmentBeanList = new ArrayList<>();
         AttachmentBean attachmentBean1 = new AttachmentBean();
         attachmentBean1.setPath("https://img1.baidu.com/it/u=805676447,2282344960&fm=253&fmt=auto&app=120&f=JPEG?w=1280&h=800");
@@ -155,14 +155,14 @@ public class WightActivity extends BaseStatefulActivity<WightViewModel, Activity
 
         imageShowAdapter = new ImageShowAdapter();
         imageShowAdapter.setList(attachmentBeanList);
-        binding.mRecyclerviewImage.setAdapter(imageShowAdapter);
-        binding.mRecyclerviewImage.setLayoutManager(new FullyGridLayoutManager(this, 4) {
+        getBinding().mRecyclerviewImage.setAdapter(imageShowAdapter);
+        getBinding().mRecyclerviewImage.setLayoutManager(new FullyGridLayoutManager(this, 4) {
             @Override
             public boolean canScrollVertically() {
                 return false;
             }
         });
-        binding.mRecyclerviewImage.addItemDecoration(new GridSpacingItemDecoration(DensityUtil.dp2px(this, 8)));
+        getBinding().mRecyclerviewImage.addItemDecoration(new GridSpacingItemDecoration(DensityUtil.dp2px(this, 8)));
 
         List<AttachmentBean> videoList = new ArrayList<>();
         AttachmentBean attachmentBean8 = new AttachmentBean();
@@ -172,48 +172,48 @@ public class WightActivity extends BaseStatefulActivity<WightViewModel, Activity
         videoList.add(attachmentBean8);
         videoShowAdapter = new VideoShowAdapter();
         videoShowAdapter.setList(videoList);
-        binding.mRecyclerviewVideo.setAdapter(videoShowAdapter);
-        binding.mRecyclerviewVideo.setLayoutManager(new FullyGridLayoutManager(this, 4) {
+        getBinding().mRecyclerviewVideo.setAdapter(videoShowAdapter);
+        getBinding().mRecyclerviewVideo.setLayoutManager(new FullyGridLayoutManager(this, 4) {
             @Override
             public boolean canScrollVertically() {
                 return false;
             }
         });
-        binding.mRecyclerviewVideo.addItemDecoration(new GridSpacingItemDecoration(DensityUtil.dp2px(this, 8)));
+        getBinding().mRecyclerviewVideo.addItemDecoration(new GridSpacingItemDecoration(DensityUtil.dp2px(this, 8)));
         //单选日历
-        binding.calendarViewSingle.bindLifecycle(getLifecycle());
+        getBinding().calendarViewSingle.bindLifecycle(getLifecycle());
         ShapeDrawable shapeDrawable = new ShapeDrawable(new OvalShape());
         int width = DensityUtil.dp2px(this, 4f); // 宽度
         int height = DensityUtil.dp2px(this, 4f); // 高度
         shapeDrawable.setBounds(0, 0, width, height);
         shapeDrawable.getPaint().setColor(ContextCompat.getColor(this, io.coderf.arklab.common.R.color.theme_green));
-        binding.calendarViewSingle.registerOnPageChangeCallback((calendarData, pos) -> {
+        getBinding().calendarViewSingle.registerOnPageChangeCallback((calendarData, pos) -> {
             calendarData.getCalendarDataList().forEach(item -> item.setDrawable(shapeDrawable));
-            binding.calendarViewSingle.notifyAllMonthsChanged();
-            binding.tvCalendarViewSingle.setText(calendarData.getYear() + "-" + NumberUtil.formatMonthOrDay(calendarData.getMonth()) + "（单选模式）");
+            getBinding().calendarViewSingle.notifyAllMonthsChanged();
+            getBinding().tvCalendarViewSingle.setText(calendarData.getYear() + "-" + NumberUtil.formatMonthOrDay(calendarData.getMonth()) + "（单选模式）");
         });
-        binding.calendarViewSingle.setOnSelectedChangedListener((startDate, endDate) -> showToast(startDate));
+        getBinding().calendarViewSingle.setOnSelectedChangedListener((startDate, endDate) -> showToast(startDate));
         //多选日历
-        binding.calendarViewMulti.bindLifecycle(getLifecycle());
-        binding.calendarViewMulti.registerOnPageChangeCallback((calendarData, pos) -> {
-            binding.calendarViewMulti.notifyAllMonthsChanged();
-            binding.tvCalendarViewMulti.setText(calendarData.getYear() + "-" + NumberUtil.formatMonthOrDay(calendarData.getMonth()) + "（区间模式）");
+        getBinding().calendarViewMulti.bindLifecycle(getLifecycle());
+        getBinding().calendarViewMulti.registerOnPageChangeCallback((calendarData, pos) -> {
+            getBinding().calendarViewMulti.notifyAllMonthsChanged();
+            getBinding().tvCalendarViewMulti.setText(calendarData.getYear() + "-" + NumberUtil.formatMonthOrDay(calendarData.getMonth()) + "（区间模式）");
         });
-        binding.calendarViewMulti.setOnSelectedChangedListener((startDate, endDate) -> showToast(startDate + "~" + endDate));
+        getBinding().calendarViewMulti.setOnSelectedChangedListener((startDate, endDate) -> showToast(startDate + "~" + endDate));
         Glide.with(this)
                 .load("https://img1.baidu.com/it/u=805676447,2282344960&fm=253&fmt=auto&app=120&f=JPEG?w=1280&h=800")
-                .into(binding.circleShapeableImageView);
+                .into(getBinding().circleShapeableImageView);
         Glide.with(this)
                 .load("https://n.sinaimg.cn/translate/125/w690h1035/20180414/Rb2D-fzcyxmu4457695.jpg")
-                .into(binding.roundedShapeableImageView);
-//        binding.customBannerPicture.setOnViewPagerSelectedListener(position -> LogUtil.show(TAG, "当前选中页：" + position));
-        binding.gridMenuView.bindLifecycle(this, getSupportFragmentManager());
-        binding.gridMenuView.setDrawableResCurrent(DrawableUtil.createCircleDrawable(
+                .into(getBinding().roundedShapeableImageView);
+//        getBinding().customBannerPicture.setOnViewPagerSelectedListener(position -> LogUtil.show(TAG, "当前选中页：" + position));
+        getBinding().gridMenuView.bindLifecycle(this, getSupportFragmentManager());
+        getBinding().gridMenuView.setDrawableResCurrent(DrawableUtil.createCircleDrawable(
                 ContextCompat.getColor(this, io.coderf.arklab.common.R.color.theme_green),
                 DensityUtil.dp2px(this, 5f)
         ));
-        binding.gridMenuView.setOnMenuClickListener(menuClickListener);
-        binding.iconDotTextView.setDotText("66");
+        getBinding().gridMenuView.setOnMenuClickListener(menuClickListener);
+        getBinding().iconDotTextView.setDotText("66");
     }
 
     private void initBannerDemo(BannerView<BannerBean> bannerView, List<BannerBean> bannerData, int indicatorStyle) {
@@ -222,7 +222,7 @@ public class WightActivity extends BaseStatefulActivity<WightViewModel, Activity
     }
 
     private void initAutoTextViewDemo() {
-        binding.autoTextView
+        getBinding().autoTextView
                 .setAnimDuration(800)
                 .setFlipInterval(2500)
                 .setFlipUp(true)
@@ -236,7 +236,7 @@ public class WightActivity extends BaseStatefulActivity<WightViewModel, Activity
     }
 
     private void initMarqueeTextViewDemo() {
-        binding.marqueeTextView
+        getBinding().marqueeTextView
                 .setMarqueeText("这是 MarqueeTextView 单行横向滚动演示，文字超出宽度后会自动滚动，可配置速度、圆角、背景色与描边")
                 .setScrollSpeed(50f)
                 .setScrollDirection(MarqueeTextView.DIRECTION_LEFT)
@@ -245,18 +245,18 @@ public class WightActivity extends BaseStatefulActivity<WightViewModel, Activity
     }
 
     private void initInputWidgetDemo() {
-        binding.clearableEditText.setOnClearListener(() -> showToast("ClearableEditText 已清除"));
+        getBinding().clearableEditText.setOnClearListener(() -> showToast("ClearableEditText 已清除"));
     }
 
     private void initTitleBarDemo() {
-        binding.demoTitleBar.setOnBackClickListener(() -> showToast("TitleBar 返回点击"));
-        binding.demoTitleBar.setOnRightClickListener(() -> showToast("TitleBar 保存点击"));
+        getBinding().demoTitleBar.setOnBackClickListener(() -> showToast("TitleBar 返回点击"));
+        getBinding().demoTitleBar.setOnRightClickListener(() -> showToast("TitleBar 保存点击"));
     }
 
     private void initBottomNavDemo() {
         int themeColor = ThemeAttrs.primary(this);
         int normalColor = ContextCompat.getColor(this, io.coderf.arklab.common.R.color.gray);
-        binding.demoBottomNavBar
+        getBinding().demoBottomNavBar
                 .setNavItems(Arrays.asList(
                         new BottomNavBar.NavItem(R.id.demo_nav_home, R.mipmap.ic_launcher, "首页"),
                         new BottomNavBar.NavItem(R.id.demo_nav_category, R.mipmap.ic_launcher, "分类"),
@@ -328,10 +328,10 @@ public class WightActivity extends BaseStatefulActivity<WightViewModel, Activity
         if(initPadding){
             return;
         }
-        View scroll = binding.scrollContent;
+        View scroll = getBinding().scrollContent;
         scroll.post(()->{
             int top = ScreenUtil.getStatusBarHeight(this)
-                    + toolbarBind.getToolbarConfig().getHeight()
+                    + getToolbarBind().getToolbarConfig().getHeight()
                     + scroll.getPaddingTop();
             scroll.setPadding(scroll.getPaddingLeft(), top, scroll.getPaddingRight(), scroll.getPaddingBottom());
         });
@@ -345,7 +345,7 @@ public class WightActivity extends BaseStatefulActivity<WightViewModel, Activity
         } else {
             useCase = bundle.getParcelable("args");
         }
-        toolbarBind.getToolbarConfig().setTitle(useCase.getName());
+        getToolbarBind().getToolbarConfig().setTitle(useCase.getName());
         List<UseCase> useCaseList = UseCaseEnum.toUseCaseList();
         List<GridMenuBean> gridMenuBeanList = useCaseList.stream().map(item -> {
             GridMenuBean gridMenuBean = new GridMenuBean(0, R.mipmap.ic_launcher, item.getName(), item.getDescribe(), item.getClx().getName());
@@ -354,7 +354,7 @@ public class WightActivity extends BaseStatefulActivity<WightViewModel, Activity
             }
             return gridMenuBean;
         }).collect(Collectors.toList());
-        binding.gridMenuView.initData(gridMenuBeanList);
+        getBinding().gridMenuView.initData(gridMenuBeanList);
     }
 
 

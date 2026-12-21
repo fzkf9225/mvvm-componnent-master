@@ -159,7 +159,7 @@ open class WebViewActivity :
         return ToolbarConfig.findToolbarTitleView(toolbar)
     }
 
-    override fun initData(bundle: Bundle) {
+    override fun initData(bundle: Bundle?) {
         val config = mViewModel.applyBundle(bundle)
 
         if (config.hasToolbar) {

@@ -1,58 +1,49 @@
-package io.coderf.arklab.common.base.viewbinding;
+package io.coderf.arklab.common.base.viewbinding
 
-import android.content.Intent;
-import android.os.Bundle;
-import android.view.WindowManager;
-
-import androidx.annotation.NonNull;
-import androidx.viewbinding.ViewBinding;
-
-import io.coderf.arklab.common.base.BaseViewModel;
-import io.coderf.arklab.core.ui.delegate.FirstCreateOnlyInitData;
+import android.content.Intent
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.viewbinding.ViewBinding
+import io.coderf.arklab.common.base.BaseViewModel
+import io.coderf.arklab.core.ui.delegate.FirstCreateOnlyInitData
 
 /**
- * ViewBinding 轨的状态感知 Activity：仅首次 {@code initData}、处理 {@code onNewIntent}。
- * 对齐 {@link io.coderf.arklab.common.base.BaseStatefulActivity}。
+ * ViewBinding 轨的状态感知 Activity：仅首次 initData、处理 onNewIntent。
+ * 对齐 [io.coderf.arklab.common.base.BaseStatefulActivity]。
  *
  * @author fz
  * @since 1.8
  */
-public abstract class BaseVbStatefulActivity<VM extends BaseViewModel, VB extends ViewBinding>
-        extends BaseVbActivity<VM, VB> {
+abstract class BaseVbStatefulActivity<VM : BaseViewModel, VB : ViewBinding> :
+    BaseVbActivity<VM, VB>() {
 
-    {
-        initDataPolicy = FirstCreateOnlyInitData.INSTANCE;
+    init {
+        initDataPolicy = FirstCreateOnlyInitData
     }
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    override fun onCreate(savedInstanceState: Bundle?) {
         if (applySecureWindow()) {
-            getWindow().setFlags(
-                    WindowManager.LayoutParams.FLAG_SECURE,
-                    WindowManager.LayoutParams.FLAG_SECURE
-            );
+            window.setFlags(
+                WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE
+            )
         }
-        super.onCreate(savedInstanceState);
+        super.onCreate(savedInstanceState)
     }
 
-    protected boolean applySecureWindow() {
-        return false;
-    }
+    protected open fun applySecureWindow(): Boolean = false
 
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
         if (reloadDataOnNewIntent()) {
-            onPageIntentUpdated(intent);
+            onPageIntentUpdated(intent)
         }
     }
 
-    protected boolean reloadDataOnNewIntent() {
-        return true;
-    }
+    protected open fun reloadDataOnNewIntent(): Boolean = true
 
-    protected void onPageIntentUpdated(@NonNull Intent intent) {
-        initData(resolvePageArguments());
+    protected open fun onPageIntentUpdated(intent: Intent) {
+        initData(resolvePageArguments())
     }
 }

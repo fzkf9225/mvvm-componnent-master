@@ -49,14 +49,14 @@ private ImageAddAdapter imageAddAdapter;
         imageAddAdapter.setImageViewAddListener(this);
         imageAddAdapter.setImageViewClearListener(this);
         imageAddAdapter.setBgColor(Color.WHITE);
-        binding.feedBackRecyclerView.setLayoutManager(new FullyGridLayoutManager(this, 4) {
+        getBinding().feedBackRecyclerView.setLayoutManager(new FullyGridLayoutManager(this, 4) {
             @Override
             public boolean canScrollVertically() {
                 return false;
             }
         });
-        binding.feedBackRecyclerView.setAdapter(imageAddAdapter);
-        binding.feedBackBtn.setOnClickListener(v -> {
+        getBinding().feedBackRecyclerView.setAdapter(imageAddAdapter);
+        getBinding().feedBackBtn.setOnClickListener(v -> {
             List<Uri> uris = AttachmentUtil.toUriList(imageAddAdapter.getList());
             mediaGateway.compressImages(uris, compressed -> {
                 // 压缩完成回调；业务可在此上传

@@ -36,7 +36,7 @@ class RoomSmartPagingFragment : BaseSmartPagingFragment<DemoRoomPagingViewModel,
     private val editLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == Activity.RESULT_OK) {
-                onRefresh(refreshLayout)
+                refreshLayout?.let { onRefresh(it) }
             }
         }
 
@@ -48,12 +48,12 @@ class RoomSmartPagingFragment : BaseSmartPagingFragment<DemoRoomPagingViewModel,
         super.initData(bundle)
         viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                mViewModel.dataFlow.collect { pagingData ->
-                    adapter.submitData(viewLifecycleOwner.lifecycle, pagingData)
+                mViewModel.dataFlow?.collect { pagingData ->
+                    adapter?.submitData(viewLifecycleOwner.lifecycle, pagingData)
                 }
             }
         }
-        onRefresh(refreshLayout)
+        refreshLayout?.let { onRefresh(it) }
     }
 
     override fun onItemClick(view: View?, item: Person, position: Int) {
@@ -67,13 +67,13 @@ class RoomSmartPagingFragment : BaseSmartPagingFragment<DemoRoomPagingViewModel,
 
     fun searcher(keywords: String?) {
         mViewModel.setKeywords(keywords)
-        // 与下拉刷新同一入口：refreshData() 换新 Pager + adapter.refresh()
-        onRefresh(refreshLayout)
+        // 与下拉刷新同一入口：refreshData() 换新 Pager + adapter?.refresh()
+        refreshLayout?.let { onRefresh(it) }
     }
 
     /** 新增/编辑成功后刷新，复用基类 onRefresh 链路 */
     fun refreshList() {
-        onRefresh(refreshLayout)
+        refreshLayout?.let { onRefresh(it) }
     }
 
     override fun onItemLongClick(view: View?, item: Person, position: Int) {
@@ -85,7 +85,7 @@ class RoomSmartPagingFragment : BaseSmartPagingFragment<DemoRoomPagingViewModel,
                 mViewModel.deletePerson(item) { result ->
                     if (result is RequestResult.Success) {
                         LogUtil.logger(ApiRetrofit.TAG, "删除成功")
-                        onRefresh(refreshLayout)
+                        refreshLayout?.let { onRefresh(it) }
                     } else if (result is RequestResult.Error) {
                         LogUtil.logger(ApiRetrofit.TAG, "删除失败：${result.error}")
                     }

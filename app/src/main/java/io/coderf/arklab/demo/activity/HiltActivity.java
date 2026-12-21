@@ -46,8 +46,8 @@ public class HiltActivity extends BaseActivity<TestHiltViewModel, ActivityHiltBi
 
     @Override
     public void initView(Bundle savedInstanceState) {
-        binding.setHiltViewModel(mViewModel);
-        binding.setActivityInjectInfo(
+        getBinding().setHiltViewModel(getMViewModel());
+        getBinding().setActivityInjectInfo(
                 "Activity @Inject\n"
                         + "@Named(env_dev)=" + activityDevEnv + "\n"
                         + "ErrorService=" + (injectedErrorService != null ? injectedErrorService.getClass().getSimpleName() : "null")

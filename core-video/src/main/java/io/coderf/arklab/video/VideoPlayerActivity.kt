@@ -63,7 +63,7 @@ open class VideoPlayerActivity :
         }
     }
 
-    override fun initData(bundle: Bundle) {
+    override fun initData(bundle: Bundle?) {
         val launch = VideoPlayLaunchConfig.fromBundle(bundle)
         val playerConfig = resolvePlayerConfig(launch)
         val videoPath = resolveVideoPath(launch)

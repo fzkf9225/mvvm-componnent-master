@@ -33,7 +33,7 @@ public class DialogActivity extends BaseActivity<DialogViewModel, ActivityDialog
 
     @Override
     public void initView(Bundle savedInstanceState) {
-        binding.setDialogViewModel(mViewModel);
+        getBinding().setDialogViewModel(getMViewModel());
     }
 
     @Override
@@ -43,6 +43,6 @@ public class DialogActivity extends BaseActivity<DialogViewModel, ActivityDialog
         } else {
             useCase = bundle.getParcelable("args");
         }
-        toolbarBind.getToolbarConfig().setTitle(useCase.getName());
+        getToolbarBind().getToolbarConfig().setTitle(useCase.getName());
     }
 }

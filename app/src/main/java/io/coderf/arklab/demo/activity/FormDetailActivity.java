@@ -48,14 +48,14 @@ public class FormDetailActivity extends BaseActivity<EmptyViewModel, ActivityFor
     public void initView(Bundle savedInstanceState) {
         setupConfigPanel();
         fillDemoAttachments();
-        binding.setData(new FormBean("1", "我是测试标题", "2024-11-12 14:53:07",
+        getBinding().setData(new FormBean("1", "我是测试标题", "2024-11-12 14:53:07",
                 "支付宝称，因系统消息库出现局部故障，导致部分用户的支付功能受到影响。该故障不会影响用户的资金安全，截止到上午10点50分故障已经修复。对于给用户带来的不便，支付宝深表歉意。", htmlText));
-        binding.formScreenImage.setImages(imageList);
-        binding.formScreenVideo.setVideos(videoList);
+        getBinding().formScreenImage.setImages(imageList);
+        getBinding().formScreenVideo.setVideos(videoList);
         imageVideoList.addAll(imageList);
         imageVideoList.addAll(videoList);
-        binding.formImageVideo.setMedia(imageVideoList);
-        binding.formScreenFile.setFiles(imageVideoList);
+        getBinding().formImageVideo.setMedia(imageVideoList);
+        getBinding().formScreenFile.setFiles(imageVideoList);
     }
 
     @Override
@@ -64,7 +64,7 @@ public class FormDetailActivity extends BaseActivity<EmptyViewModel, ActivityFor
     }
 
     private void setupConfigPanel() {
-        binding.chipLabelAlign.setOnCheckedStateChangeListener((group, checkedIds) -> {
+        getBinding().chipLabelAlign.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds.isEmpty()) {
                 return;
             }
@@ -73,10 +73,10 @@ public class FormDetailActivity extends BaseActivity<EmptyViewModel, ActivityFor
                     : LabelAlignEnum.LEFT.value;
             applyFormAlign(align, currentTextAlign());
             boolean left = align == LabelAlignEnum.LEFT.value;
-            binding.chipTextLeft.setEnabled(left);
-            binding.chipTextRight.setEnabled(left);
+            getBinding().chipTextLeft.setEnabled(left);
+            getBinding().chipTextRight.setEnabled(left);
         });
-        binding.chipTextAlign.setOnCheckedStateChangeListener((group, checkedIds) -> {
+        getBinding().chipTextAlign.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds.isEmpty()) {
                 return;
             }
@@ -85,7 +85,7 @@ public class FormDetailActivity extends BaseActivity<EmptyViewModel, ActivityFor
     }
 
     private void applyFormAlign(int labelAlign, int textAlign) {
-        applyFormAlignRecursive(binding.formContainer, labelAlign, textAlign);
+        applyFormAlignRecursive(getBinding().formContainer, labelAlign, textAlign);
     }
 
     private void applyFormAlignRecursive(ViewGroup parent, int labelAlign, int textAlign) {
@@ -100,11 +100,11 @@ public class FormDetailActivity extends BaseActivity<EmptyViewModel, ActivityFor
     }
 
     private int currentLabelAlign() {
-        return binding.chipAlignTop.isChecked() ? LabelAlignEnum.TOP.value : LabelAlignEnum.LEFT.value;
+        return getBinding().chipAlignTop.isChecked() ? LabelAlignEnum.TOP.value : LabelAlignEnum.LEFT.value;
     }
 
     private int currentTextAlign() {
-        return binding.chipTextLeft.isChecked() ? TextAlignEnum.LEFT.value : TextAlignEnum.RIGHT.value;
+        return getBinding().chipTextLeft.isChecked() ? TextAlignEnum.LEFT.value : TextAlignEnum.RIGHT.value;
     }
 
     private void fillDemoAttachments() {

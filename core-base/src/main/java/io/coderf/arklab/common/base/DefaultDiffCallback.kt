@@ -1,29 +1,24 @@
-package io.coderf.arklab.common.base;
+package io.coderf.arklab.common.base
 
-import androidx.annotation.NonNull;
-import androidx.recyclerview.widget.DiffUtil;
-
-import java.util.Objects;
-
-import io.coderf.arklab.common.bean.base.BasePagingBean;
+import androidx.recyclerview.widget.DiffUtil
+import io.coderf.arklab.common.bean.base.BasePagingBean
+import java.util.Objects
 
 /**
- * 必须继承BasePagingBean类，不然会报错
+ * 分页 Diff 默认实现。必须继承 [BasePagingBean]，否则无法按 id 比较。
  *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @created 2024/10/14 13:31
+ * @created 2026/12/21 17:56
  */
-public class DefaultDiffCallback<T extends BasePagingBean> extends DiffUtil.ItemCallback<T>{
-    @Override
-    public boolean areItemsTheSame(@NonNull T oldItem, @NonNull T newItem) {
-        return Objects.equals(oldItem.getId(), newItem.getId());
+class DefaultDiffCallback<T : BasePagingBean> : DiffUtil.ItemCallback<T>() {
+
+    override fun areItemsTheSame(oldItem: T, newItem: T): Boolean {
+        return Objects.equals(oldItem.id, newItem.id)
     }
 
-    @Override
-    public boolean areContentsTheSame(@NonNull T oldItem, @NonNull T newItem) {
-        return Objects.equals(oldItem, newItem);
+    override fun areContentsTheSame(oldItem: T, newItem: T): Boolean {
+        return Objects.equals(oldItem, newItem)
     }
 }
-

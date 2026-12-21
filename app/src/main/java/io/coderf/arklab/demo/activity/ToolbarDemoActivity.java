@@ -36,19 +36,19 @@ private ToolbarDemoAdapter adapter;
         adapter = new ToolbarDemoAdapter();
         adapter.setList(buildEntries());
         adapter.setOnItemClickListener(this);
-        binding.demoList.setAdapter(adapter);
+        getBinding().demoList.setAdapter(adapter);
     }
 
     @Override
     public void initData(Bundle bundle) {
-        if (bundle == null || toolbarBind == null) {
+        if (bundle == null || getToolbarBind() == null) {
             return;
         }
         UseCase useCase = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 ? bundle.getParcelable("args", UseCase.class)
                 : bundle.getParcelable("args");
         if (useCase != null) {
-            toolbarBind.getToolbarConfig().setTitle(useCase.getName());
+            getToolbarBind().getToolbarConfig().setTitle(useCase.getName());
         }
     }
 

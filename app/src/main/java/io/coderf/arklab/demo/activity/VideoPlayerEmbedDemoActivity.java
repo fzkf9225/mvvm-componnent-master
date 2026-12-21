@@ -53,7 +53,7 @@ private static final String DEMO_URL =
             useCase = bundle.getParcelable("args");
         }
         if (useCase != null) {
-            toolbarBind.getToolbarConfig().setTitle(useCase.getName());
+            getToolbarBind().getToolbarConfig().setTitle(useCase.getName());
         }
         VideoPlayerConfig config = VideoPlayerConfig.embedDefaults()
             .setCornerRadiusDp(12f)
@@ -62,14 +62,14 @@ private static final String DEMO_URL =
                 new VideoPlayerClarityOption("流畅", DEMO_URL, "节省流量")
             ));
         VideoPlayerViewHelper.setupPlayer(
-            binding.embedVideoPlayer, DEMO_URL, false, "嵌入播放 Demo", DEMO_URL, config);
-        controller = new VideoPlayerController(this, binding.embedVideoPlayer, config);
+            getBinding().embedVideoPlayer, DEMO_URL, false, "嵌入播放 Demo", DEMO_URL, config);
+        controller = new VideoPlayerController(this, getBinding().embedVideoPlayer, config);
         controller.attach(this::finish, () -> {
             createdToolbarConfig().applyStatusBar();
             applyToolbarHeight();
         });
         controller.bindLifecycle(this);
         controller.bindBackPressed(getOnBackPressedDispatcher(), this);
-        VideoPlayerViewHelper.startPlay(binding.embedVideoPlayer);
+        VideoPlayerViewHelper.startPlay(getBinding().embedVideoPlayer);
     }
 }

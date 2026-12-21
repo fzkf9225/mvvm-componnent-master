@@ -1,38 +1,32 @@
-package io.coderf.arklab.common.base;
+package io.coderf.arklab.common.base
 
-import android.view.LayoutInflater;
-import android.view.ViewGroup;
-
-import androidx.annotation.NonNull;
-import androidx.databinding.DataBindingUtil;
-import androidx.recyclerview.widget.DiffUtil;
-import androidx.viewbinding.ViewBinding;
-
-import io.coderf.arklab.common.base.host.BaseHostPagingAdapter;
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.databinding.DataBindingUtil
+import androidx.recyclerview.widget.DiffUtil
+import androidx.viewbinding.ViewBinding
+import io.coderf.arklab.common.base.host.BaseHostPagingAdapter
 
 /**
- * DataBinding Paging 基类。item 布局需保留 {@code <layout>}。
- * ViewBinding item 请用 {@link io.coderf.arklab.common.base.viewbinding.BaseVbPagingAdapter}。
+ * DataBinding Paging 基类。item 布局需保留 `<layout>`。
+ * ViewBinding item 请用 [io.coderf.arklab.common.base.viewbinding.BaseVbPagingAdapter]。
  *
  * @author fz
- * @version 1.3
  * @since 1.0
- * @updated 2026/11/30 Host 抽层
  */
-public abstract class BasePagingAdapter<T, VDB extends ViewBinding>
-        extends BaseHostPagingAdapter<T, VDB> {
+abstract class BasePagingAdapter<T : Any, VDB : ViewBinding>(
+    diffCallback: DiffUtil.ItemCallback<T>
+) : BaseHostPagingAdapter<T, VDB>(diffCallback) {
 
-    public BasePagingAdapter(@NonNull DiffUtil.ItemCallback<T> diffCallback) {
-        super(diffCallback);
+    @Suppress("UNCHECKED_CAST")
+    override fun inflateItemBinding(parent: ViewGroup, viewType: Int): VDB {
+        return DataBindingUtil.inflate(
+            LayoutInflater.from(parent.context),
+            getLayoutId(),
+            parent,
+            false
+        ) as VDB
     }
 
-    @NonNull
-    @Override
-    @SuppressWarnings("unchecked")
-    protected VDB inflateItemBinding(@NonNull ViewGroup parent, int viewType) {
-        return (VDB) DataBindingUtil.inflate(
-                LayoutInflater.from(parent.getContext()), getLayoutId(), parent, false);
-    }
-
-    protected abstract int getLayoutId();
+    protected abstract fun getLayoutId(): Int
 }

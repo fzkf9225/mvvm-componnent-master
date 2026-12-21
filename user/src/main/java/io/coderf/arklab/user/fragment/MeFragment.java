@@ -48,18 +48,18 @@ public class MeFragment extends BaseFragment<EmptyViewModel, MeFragmentBinding> 
     protected void initView(Bundle savedInstanceState) {
         ThemeUtils.setupStatusBarAuto(requireActivity(),
                 ThemeAttrs.primary(requireContext()));
-        binding.imagePersonalCenter.setOnClickListener(v -> startActivity(PersonalCenterActivity.class));
-        binding.tvUserName.setOnClickListener(v -> {
+        getBinding().imagePersonalCenter.setOnClickListener(v -> startActivity(PersonalCenterActivity.class));
+        getBinding().tvUserName.setOnClickListener(v -> {
             if (UserAccountHelper.isLogin()) {
                 return;
             }
-            userRouterService.toLogin(requireContext(), authManager.getLoginLauncher());
+            userRouterService.toLogin(requireContext(), getAuthManager().getLoginLauncher());
         });
-        binding.tvSetting.setOnClickListener(v -> startActivity(SettingActivity.class));
-        binding.tvModifyPassword.setOnClickListener(v -> startActivity(ModifyPasswordActivity.class));
-        binding.headImg.setOnClickListener(v -> {
+        getBinding().tvSetting.setOnClickListener(v -> startActivity(SettingActivity.class));
+        getBinding().tvModifyPassword.setOnClickListener(v -> startActivity(ModifyPasswordActivity.class));
+        getBinding().headImg.setOnClickListener(v -> {
             if (!UserAccountHelper.isLogin()) {
-                userRouterService.toLogin(requireContext(), authManager.getLoginLauncher());
+                userRouterService.toLogin(requireContext(), getAuthManager().getLoginLauncher());
             } else {
                 mediaGateway.pickImages(1, uris -> {
                     // 头像上传等业务回调
@@ -82,9 +82,9 @@ public class MeFragment extends BaseFragment<EmptyViewModel, MeFragmentBinding> 
 
     private void bindUserHeader() {
         if (UserAccountHelper.isLogin()) {
-            binding.setUser(UserAccountHelper.getUser());
+            getBinding().setUser(UserAccountHelper.getUser());
         } else {
-            binding.setUser(null);
+            getBinding().setUser(null);
         }
     }
 }

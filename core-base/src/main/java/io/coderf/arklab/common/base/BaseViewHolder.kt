@@ -105,7 +105,7 @@ open class BaseViewHolder<VB : ViewBinding>(itemView: View) : RecyclerView.ViewH
         bindPagingItemClicksTyped(adapter as BaseHostPagingAdapter<Any, VB>)
     }
 
-    private fun <T> bindPagingItemClicksTyped(adapter: BaseHostPagingAdapter<T, VB>) {
+    private fun <T : Any> bindPagingItemClicksTyped(adapter: BaseHostPagingAdapter<T, VB>) {
         itemView.setOnClickListener { v ->
             val listener = adapter.onPagingAdapterListener ?: return@setOnClickListener
             val pagingPos = bindingAdapterPosition

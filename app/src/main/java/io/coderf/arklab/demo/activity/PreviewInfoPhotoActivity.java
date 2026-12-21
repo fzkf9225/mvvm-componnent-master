@@ -39,17 +39,17 @@ private UseCase useCase;
 
     @Override
     public void initView(Bundle savedInstanceState) {
-        binding.btnDefault.setOnClickListener(v -> showDefault());
-        binding.btnLocationOff.setOnClickListener(v -> showLocationOff());
-        binding.btnLocationCallback.setOnClickListener(v -> showLocationCallback());
-        binding.btnLocationSelectable.setOnClickListener(v -> showLocationSelectable());
-        binding.btnTextStyle.setOnClickListener(v -> showCustomTextStyle());
-        binding.btnCustomIcon.setOnClickListener(v -> showCustomIcon());
-        binding.btnViewAllCallback.setOnClickListener(v -> showViewAllCallback());
-        binding.btnInfoLineOff.setOnClickListener(v -> showInfoLineOff());
-        binding.btnCircleBgOff.setOnClickListener(v -> showCircleBgOff());
-        binding.btnSingle.setOnClickListener(v -> showSingle());
-        binding.btnOldPreview.setOnClickListener(v -> showOldPreview());
+        getBinding().btnDefault.setOnClickListener(v -> showDefault());
+        getBinding().btnLocationOff.setOnClickListener(v -> showLocationOff());
+        getBinding().btnLocationCallback.setOnClickListener(v -> showLocationCallback());
+        getBinding().btnLocationSelectable.setOnClickListener(v -> showLocationSelectable());
+        getBinding().btnTextStyle.setOnClickListener(v -> showCustomTextStyle());
+        getBinding().btnCustomIcon.setOnClickListener(v -> showCustomIcon());
+        getBinding().btnViewAllCallback.setOnClickListener(v -> showViewAllCallback());
+        getBinding().btnInfoLineOff.setOnClickListener(v -> showInfoLineOff());
+        getBinding().btnCircleBgOff.setOnClickListener(v -> showCircleBgOff());
+        getBinding().btnSingle.setOnClickListener(v -> showSingle());
+        getBinding().btnOldPreview.setOnClickListener(v -> showOldPreview());
     }
 
     @Override
@@ -63,7 +63,7 @@ private UseCase useCase;
             useCase = bundle.getParcelable("args");
         }
         if (useCase != null) {
-            toolbarBind.getToolbarConfig().setTitle(useCase.getName());
+            getToolbarBind().getToolbarConfig().setTitle(useCase.getName());
         }
     }
 

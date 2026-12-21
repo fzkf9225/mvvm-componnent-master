@@ -34,8 +34,8 @@ public class SettingActivity extends BaseActivity<SettingViewModel, SettingBindi
 
     @Override
     public void initView(Bundle savedInstanceState) {
-        binding.versionName.setValue("v" + AppManager.getAppManager().getVersion(this));
-        binding.setSetViewModel(mViewModel);
+        getBinding().versionName.setValue("v" + AppManager.getAppManager().getVersion(this));
+        getBinding().setSetViewModel(getMViewModel());
     }
 
     @Override
@@ -50,12 +50,12 @@ public class SettingActivity extends BaseActivity<SettingViewModel, SettingBindi
     }
 
     private void refreshPermissionStatus() {
-        binding.tvSettingNotice.setValue(
-                mViewModel.permissionStatusText(this, mViewModel.isNotificationEnabled(this)));
-        binding.tvSettingBattery.setValue(
-                mViewModel.permissionStatusText(this, mViewModel.isIgnoringBatteryOptimizations(this)));
-        binding.tvSettingOverlay.setValue(
-                mViewModel.permissionStatusText(this, mViewModel.canDrawOverlays(this)));
+        getBinding().tvSettingNotice.setValue(
+                getMViewModel().permissionStatusText(this, getMViewModel().isNotificationEnabled(this)));
+        getBinding().tvSettingBattery.setValue(
+                getMViewModel().permissionStatusText(this, getMViewModel().isIgnoringBatteryOptimizations(this)));
+        getBinding().tvSettingOverlay.setValue(
+                getMViewModel().permissionStatusText(this, getMViewModel().canDrawOverlays(this)));
     }
 
 }

@@ -1,538 +1,516 @@
-package io.coderf.arklab.common.base.host;
+package io.coderf.arklab.common.base.host
 
-import android.content.Intent;
-import android.content.res.Configuration;
-import android.os.Bundle;
-import android.view.MotionEvent;
-import android.view.View;
-import android.view.ViewGroup;
-
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.annotation.MenuRes;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.annotation.StringRes;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.coordinatorlayout.widget.CoordinatorLayout;
-import androidx.lifecycle.ViewModelProvider;
-
-import com.google.android.material.appbar.MaterialToolbar;
-
-import javax.inject.Inject;
-
-import io.coderf.arklab.common.R;
-import io.coderf.arklab.common.api.AppManager;
-import io.coderf.arklab.common.api.Config;
-import io.coderf.arklab.common.base.BaseViewModel;
-import io.coderf.arklab.common.base.NetworkRequestUiBinder;
-import io.coderf.arklab.common.base.RequestErrorPresenter;
-import io.coderf.arklab.common.bean.base.ToolbarConfig;
-import io.coderf.arklab.common.helper.AuthManager;
-import io.coderf.arklab.common.helper.LoadingDelegate;
-import io.coderf.arklab.common.helper.ViewModelHelper;
-import io.coderf.arklab.common.inter.ErrorService;
-import io.coderf.arklab.common.toolbar.ActivityToolbarShell;
-import io.coderf.arklab.common.utils.theme.EdgeToEdgeHelper;
-import io.coderf.arklab.common.utils.theme.ThemeUtils;
-import io.coderf.arklab.core.request.AppError;
-import io.coderf.arklab.core.request.LoadingCancelPolicy;
-import io.coderf.arklab.core.request.LoadingTicket;
-import io.coderf.arklab.core.request.RequestUi;
-import io.coderf.arklab.core.ui.delegate.AlwaysInitData;
-import io.coderf.arklab.core.ui.delegate.EdgeToEdgeDisabled;
-import io.coderf.arklab.core.ui.delegate.EdgeToEdgeEnabled;
-import io.coderf.arklab.core.ui.delegate.EdgeToEdgePolicy;
-import io.coderf.arklab.core.ui.delegate.HideKeyboardOnTouchOutsideDelegate;
-import io.coderf.arklab.core.ui.delegate.HideKeyboardOnTouchOutsidePolicy;
-import io.coderf.arklab.core.ui.delegate.ImeAdjustDisabled;
-import io.coderf.arklab.core.ui.delegate.ImeInsetPolicy;
-import io.coderf.arklab.core.ui.delegate.ImmersiveBarPolicy;
-import io.coderf.arklab.core.ui.delegate.ImmersiveBarsVisible;
-import io.coderf.arklab.core.ui.delegate.InitDataPolicy;
-import io.coderf.arklab.core.ui.delegate.PageArguments;
-import io.coderf.arklab.core.ui.delegate.PageArgumentsResolver;
-import io.coderf.arklab.core.ui.delegate.ToolbarDelegate;
-import io.coderf.arklab.core.ui.delegate.UiSafety;
-import io.coderf.arklab.core.ui.delegate.UiSafetyChecker;
+import android.content.Intent
+import android.content.res.Configuration
+import android.os.Bundle
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.result.ActivityResultLauncher
+import androidx.annotation.MenuRes
+import androidx.annotation.StringRes
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.Toolbar
+import androidx.coordinatorlayout.widget.CoordinatorLayout
+import androidx.lifecycle.ViewModelProvider
+import com.google.android.material.appbar.MaterialToolbar
+import io.coderf.arklab.common.R
+import io.coderf.arklab.common.api.AppManager
+import io.coderf.arklab.common.api.Config
+import io.coderf.arklab.common.base.BaseViewModel
+import io.coderf.arklab.common.base.NetworkRequestUiBinder
+import io.coderf.arklab.common.base.RequestErrorPresenter
+import io.coderf.arklab.common.bean.base.ToolbarConfig
+import io.coderf.arklab.common.helper.AuthManager
+import io.coderf.arklab.common.helper.LoadingDelegate
+import io.coderf.arklab.common.helper.ViewModelHelper
+import io.coderf.arklab.common.inter.ErrorService
+import io.coderf.arklab.common.toolbar.ActivityToolbarShell
+import io.coderf.arklab.common.utils.theme.EdgeToEdgeHelper
+import io.coderf.arklab.common.utils.theme.ThemeUtils
+import io.coderf.arklab.core.request.AppError
+import io.coderf.arklab.core.request.LoadingCancelPolicy
+import io.coderf.arklab.core.request.LoadingTicket
+import io.coderf.arklab.core.request.RequestUi
+import io.coderf.arklab.core.ui.delegate.AlwaysInitData
+import io.coderf.arklab.core.ui.delegate.EdgeToEdgeDisabled
+import io.coderf.arklab.core.ui.delegate.EdgeToEdgeEnabled
+import io.coderf.arklab.core.ui.delegate.EdgeToEdgePolicy
+import io.coderf.arklab.core.ui.delegate.HideKeyboardOnTouchOutsideDelegate
+import io.coderf.arklab.core.ui.delegate.HideKeyboardOnTouchOutsidePolicy
+import io.coderf.arklab.core.ui.delegate.ImeAdjustDisabled
+import io.coderf.arklab.core.ui.delegate.ImeInsetPolicy
+import io.coderf.arklab.core.ui.delegate.ImmersiveBarPolicy
+import io.coderf.arklab.core.ui.delegate.ImmersiveBarsVisible
+import io.coderf.arklab.core.ui.delegate.InitDataPolicy
+import io.coderf.arklab.core.ui.delegate.PageArguments
+import io.coderf.arklab.core.ui.delegate.PageArgumentsResolver
+import io.coderf.arklab.core.ui.delegate.ToolbarDelegate
+import io.coderf.arklab.core.ui.delegate.UiSafety
+import io.coderf.arklab.core.ui.delegate.UiSafetyChecker
+import javax.inject.Inject
 
 /**
  * Activity 宿主基类：Auth / Loading / RequestUi / Policy / Toolbar 外壳。
- * <p>
- * 不依赖 DataBinding / ViewBinding 类型；正文由子类 {@link #attachContentTo(ViewGroup)} /
- * {@link #attachContentAsRoot()} 安装。
- * </p>
  *
- * @param <VM> ViewModel 类型
+ * 不依赖 DataBinding / ViewBinding 类型；正文由子类 [attachContentTo] /
+ * [attachContentAsRoot] 安装。
+ *
+ * 以 Kotlin 调用为基准：[mViewModel] 在 [createViewModel] 之后可用，页面内直接 `mViewModel.xxx`。
+ *
+ * @param VM ViewModel 类型
  * @author fz
  * @since 1.8
  */
-public abstract class BaseHostActivity<VM extends BaseViewModel> extends AppCompatActivity
-        implements RequestUi, AuthManager.AuthCallback {
+abstract class BaseHostActivity<VM : BaseViewModel> : AppCompatActivity(),
+    RequestUi,
+    AuthManager.AuthCallback {
 
-    protected String TAG = this.getClass().getSimpleName();
+    /** 日志 TAG，默认取当前类简单名。 */
+    protected var TAG: String = this.javaClass.simpleName
 
-    protected VM mViewModel;
+    /** 页面 ViewModel。[createViewModel] 之后可用。 */
+    protected lateinit var mViewModel: VM
 
     /**
-     * Toolbar 外壳。历史字段名 {@code toolbarBind} 保留；类型由 DataBinding 生成类
-     * 调整为 {@link ActivityToolbarShell}（仍提供 {@code getToolbarConfig()} / {@code mainBar} 等）。
+     * Toolbar 外壳。历史字段名 `toolbarBind` 保留；类型为 [ActivityToolbarShell]
+     *（仍提供 [ActivityToolbarShell.getToolbarConfig] / mainBar 等）。
      */
-    @Nullable
-    protected ActivityToolbarShell toolbarBind;
+    protected var toolbarBind: ActivityToolbarShell? = null
 
+    /** Hilt 注入的错误处理；Dagger 需要可注入字段，故保留 [JvmField]。 */
+    @JvmField
     @Inject
-    public ErrorService errorService;
+    var errorService: ErrorService? = null
 
-    protected AuthManager authManager;
+    protected var authManager: AuthManager? = null
 
-    @Nullable
-    protected LoadingDelegate loadingDelegate;
+    protected var loadingDelegate: LoadingDelegate? = null
 
-    @Nullable
-    protected ToolbarDelegate toolbarDelegate;
+    private var toolbarDelegate: ToolbarDelegate? = null
 
-    @NonNull
-    protected InitDataPolicy initDataPolicy = AlwaysInitData.INSTANCE;
+    protected var initDataPolicy: InitDataPolicy = AlwaysInitData
 
-    @Nullable
-    protected PageArgumentsResolver pageArgumentsResolver;
+    protected var pageArgumentsResolver: PageArgumentsResolver? = null
 
-    @Nullable
-    protected UiSafetyChecker uiSafetyChecker;
+    protected var uiSafetyChecker: UiSafetyChecker? = null
 
-    @Nullable
-    protected HideKeyboardOnTouchOutsidePolicy hideKeyboardOnTouchOutsidePolicy;
+    protected var hideKeyboardOnTouchOutsidePolicy: HideKeyboardOnTouchOutsidePolicy? = null
 
-    @Nullable
-    protected EdgeToEdgePolicy edgeToEdgePolicy;
+    protected var edgeToEdgePolicy: EdgeToEdgePolicy? = null
 
-    @NonNull
-    protected ImeInsetPolicy imeInsetPolicy = ImeAdjustDisabled.INSTANCE;
+    protected var imeInsetPolicy: ImeInsetPolicy = ImeAdjustDisabled
 
-    @NonNull
-    protected ImmersiveBarPolicy immersiveBarPolicy = ImmersiveBarsVisible.INSTANCE;
+    protected var immersiveBarPolicy: ImmersiveBarPolicy = ImmersiveBarsVisible
 
     /** 正文布局资源；ViewBinding 子类可忽略并用 inflate 回调。 */
-    protected abstract int getLayoutId();
+    protected abstract fun getLayoutId(): Int
 
-    /**
-     * 有 Toolbar 外壳时：将正文挂到 {@code container}（通常 {@code attach=true} inflate）。
-     */
-    protected abstract void attachContentTo(@NonNull ViewGroup container);
+    /** 有 Toolbar 外壳时：将正文挂到 [container]（通常 attach=true inflate）。 */
+    protected abstract fun attachContentTo(container: ViewGroup)
 
-    /**
-     * 无 Toolbar 外壳时：正文作为 Activity content。
-     */
-    protected abstract void attachContentAsRoot();
+    /** 无 Toolbar 外壳时：正文作为 Activity content。 */
+    protected abstract fun attachContentAsRoot()
 
     /** 正文根 View（Edge-to-Edge inset 等）。 */
-    @NonNull
-    protected abstract View getContentRoot();
+    protected abstract fun getContentRoot(): View
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    override fun onCreate(savedInstanceState: Bundle?) {
         if (shouldApplyEdgeToEdge()) {
-            EdgeToEdgeHelper.enable(this);
+            EdgeToEdgeHelper.enable(this)
         }
-        super.onCreate(savedInstanceState);
+        super.onCreate(savedInstanceState)
 
-        AppManager.getAppManager().addActivity(this);
+        AppManager.getAppManager().addActivity(this)
 
-        ensureDelegates();
-        createAuthManager();
-        createUIController();
+        ensureDelegates()
+        createAuthManager()
+        createUIController()
 
-        initToolbar();
-        createViewModel();
-        initView(savedInstanceState);
+        initToolbar()
+        createViewModel()
+        initView(savedInstanceState)
         if (shouldRunInitData(savedInstanceState)) {
-            initData(resolvePageArguments());
+            initData(resolvePageArguments())
         }
-        applyHideStatusBarIfNeeded();
+        applyHideStatusBarIfNeeded()
     }
 
-    protected void ensureDelegates() {
+    protected open fun ensureDelegates() {
         if (pageArgumentsResolver == null) {
-            pageArgumentsResolver = PageArguments.fromActivity(this);
+            pageArgumentsResolver = PageArguments.fromActivity(this)
         }
         if (uiSafetyChecker == null) {
-            uiSafetyChecker = UiSafety.forActivity(this);
+            uiSafetyChecker = UiSafety.forActivity(this)
         }
         if (hideKeyboardOnTouchOutsidePolicy == null) {
-            hideKeyboardOnTouchOutsidePolicy = () -> Config.getInstance().isHideKeyboardOnTouchOutside();
+            hideKeyboardOnTouchOutsidePolicy = HideKeyboardOnTouchOutsidePolicy {
+                Config.getInstance().isHideKeyboardOnTouchOutside
+            }
         }
-        ensureEdgeToEdgePolicy();
+        ensureEdgeToEdgePolicy()
     }
 
-    private void ensureEdgeToEdgePolicy() {
+    private fun ensureEdgeToEdgePolicy() {
         if (edgeToEdgePolicy == null) {
-            edgeToEdgePolicy = Config.getInstance().isEdgeToEdgeEnabled()
-                    ? EdgeToEdgeEnabled.INSTANCE
-                    : EdgeToEdgeDisabled.INSTANCE;
+            edgeToEdgePolicy = if (Config.getInstance().isEdgeToEdgeEnabled) {
+                EdgeToEdgeEnabled
+            } else {
+                EdgeToEdgeDisabled
+            }
         }
     }
 
-    protected boolean shouldRunInitData(@Nullable Bundle savedInstanceState) {
-        return initDataPolicy.shouldRunInitData(savedInstanceState);
+    protected open fun shouldRunInitData(savedInstanceState: Bundle?): Boolean {
+        return initDataPolicy.shouldRunInitData(savedInstanceState)
     }
 
-    @NonNull
-    protected Bundle resolvePageArguments() {
-        ensureDelegates();
-        return pageArgumentsResolver.resolve();
+    protected open fun resolvePageArguments(): Bundle {
+        ensureDelegates()
+        return requireNotNull(pageArgumentsResolver) { "pageArgumentsResolver is null" }.resolve()
     }
 
-    protected final boolean isFirstCreation(@Nullable Bundle savedInstanceState) {
-        return savedInstanceState == null;
+    protected fun isFirstCreation(savedInstanceState: Bundle?): Boolean {
+        return savedInstanceState == null
     }
 
-    protected boolean isUiSafe() {
-        ensureDelegates();
-        return uiSafetyChecker.isUiSafe();
+    protected open fun isUiSafe(): Boolean {
+        ensureDelegates()
+        return requireNotNull(uiSafetyChecker) { "uiSafetyChecker is null" }.isUiSafe()
     }
 
-    protected void createAuthManager() {
+    protected open fun createAuthManager() {
         if (authManager == null) {
-            boolean unify = errorService == null || errorService.unifyHandling();
-            authManager = new AuthManager(this, unify);
+            val service = errorService
+            val unify = service == null || service.unifyHandling()
+            authManager = AuthManager(this, unify)
         }
-        authManager.setLoginCallback(this);
+        requireNotNull(authManager) { "authManager is null" }.setLoginCallback(this)
     }
 
-    protected void createUIController() {
+    protected open fun createUIController() {
         if (loadingDelegate == null) {
-            ensureDelegates();
-            loadingDelegate = new LoadingDelegate(this, getLifecycle(), uiSafetyChecker);
+            ensureDelegates()
+            loadingDelegate = LoadingDelegate(
+                this,
+                lifecycle,
+                requireNotNull(uiSafetyChecker) { "uiSafetyChecker is null" }
+            )
         }
-        loadingDelegate.setOnLoadingCancelListener(this::onLoadingCancelled);
+        requireNotNull(loadingDelegate) { "loadingDelegate is null" }
+            .setOnLoadingCancelListener { policy -> onLoadingCancelled(policy) }
     }
 
-    protected void onLoadingCancelled(@NonNull LoadingCancelPolicy policy) {
-        if (mViewModel != null) {
-            mViewModel.cancelUiRequests();
-        } else if (loadingDelegate != null) {
-            loadingDelegate.hideLoading();
+    protected open fun onLoadingCancelled(policy: LoadingCancelPolicy) {
+        if (::mViewModel.isInitialized) {
+            mViewModel.cancelUiRequests()
+        } else {
+            loadingDelegate?.hideLoading()
         }
-        if (policy != null && policy.shouldExitOnCancel() && isUiSafe()) {
-            finishAfterLoadingCancel();
+        if (policy.shouldExitOnCancel() && isUiSafe()) {
+            finishAfterLoadingCancel()
         }
     }
 
-    protected void finishAfterLoadingCancel() {
-        finish();
+    protected open fun finishAfterLoadingCancel() {
+        finish()
     }
 
-    @NonNull
-    protected ToolbarDelegate getToolbarDelegate() {
+    protected open fun getToolbarDelegate(): ToolbarDelegate {
         if (toolbarDelegate == null) {
-            toolbarDelegate = new ToolbarDelegate(this);
+            toolbarDelegate = ToolbarDelegate(this)
         }
-        return toolbarDelegate;
+        return requireNotNull(toolbarDelegate) { "toolbarDelegate is null" }
     }
 
-    protected boolean hideKeyboardOnTouchOutside() {
-        ensureDelegates();
-        return hideKeyboardOnTouchOutsidePolicy.isEnabled();
+    protected open fun hideKeyboardOnTouchOutside(): Boolean {
+        ensureDelegates()
+        return requireNotNull(hideKeyboardOnTouchOutsidePolicy) {
+            "hideKeyboardOnTouchOutsidePolicy is null"
+        }.isEnabled()
     }
 
-    @Override
-    public boolean dispatchTouchEvent(MotionEvent ev) {
-        ensureDelegates();
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        ensureDelegates()
         if (hideKeyboardOnTouchOutside()) {
-            HideKeyboardOnTouchOutsideDelegate.handleTouch(this, ev);
+            HideKeyboardOnTouchOutsideDelegate.handleTouch(this, ev)
         }
-        return super.dispatchTouchEvent(ev);
+        return super.dispatchTouchEvent(ev)
     }
 
-    protected void initToolbar() {
+    protected open fun initToolbar() {
         if (hasToolBar()) {
-            toolbarBind = ActivityToolbarShell.install(this);
-            toolbarBind.setOnConfigChangedListener(() -> {
-                applyToolbarHeight();
-                applyContentUnderToolbarIfNeeded();
-            });
-            ToolbarConfig config = createdToolbarConfig();
-            toolbarBind.setToolbarConfig(config);
-            attachContentTo(toolbarBind.mainContainer);
-            applyToolbarHeight();
-            applyContentUnderToolbarIfNeeded();
+            val shell = ActivityToolbarShell.install(this)
+            toolbarBind = shell
+            shell.setOnConfigChangedListener {
+                applyToolbarHeight()
+                applyContentUnderToolbarIfNeeded()
+            }
+            val config = createdToolbarConfig()
+            shell.setToolbarConfig(config)
+            attachContentTo(shell.mainContainer)
+            applyToolbarHeight()
+            applyContentUnderToolbarIfNeeded()
             if (shouldApplyEdgeToEdge()) {
                 EdgeToEdgeHelper.applyNavigationBarInsets(
-                        toolbarBind.mainContainer, shouldAdjustBottomForIme());
+                    shell.mainContainer,
+                    shouldAdjustBottomForIme()
+                )
             }
-            toolbarBind.mainBar.setNavigationOnClickListener(
-                    v -> getOnBackPressedDispatcher().onBackPressed());
+            shell.mainBar.setNavigationOnClickListener {
+                onBackPressedDispatcher.onBackPressed()
+            }
         } else {
-            createdToolbarConfig();
-            attachContentAsRoot();
+            createdToolbarConfig()
+            attachContentAsRoot()
             if (shouldApplyEdgeToEdge()) {
-                boolean adjustForIme = shouldAdjustBottomForIme();
+                val adjustForIme = shouldAdjustBottomForIme()
                 if (enableImmersionBar()) {
-                    EdgeToEdgeHelper.applyNavigationBarInsets(getContentRoot(), adjustForIme);
+                    EdgeToEdgeHelper.applyNavigationBarInsets(getContentRoot(), adjustForIme)
                 } else {
-                    EdgeToEdgeHelper.applySystemBarInsets(getContentRoot(), adjustForIme);
+                    EdgeToEdgeHelper.applySystemBarInsets(getContentRoot(), adjustForIme)
                 }
             }
         }
     }
 
-    protected boolean shouldApplyEdgeToEdge() {
-        ensureEdgeToEdgePolicy();
-        EdgeToEdgePolicy policy = edgeToEdgePolicy;
-        return policy != null && policy.shouldApply();
+    protected open fun shouldApplyEdgeToEdge(): Boolean {
+        ensureEdgeToEdgePolicy()
+        val policy = edgeToEdgePolicy
+        return policy != null && policy.shouldApply()
     }
 
-    protected boolean shouldAdjustBottomForIme() {
-        return imeInsetPolicy.shouldAdjustBottomForIme();
+    protected open fun shouldAdjustBottomForIme(): Boolean {
+        return imeInsetPolicy.shouldAdjustBottomForIme()
     }
 
-    protected void applyToolbarHeight() {
-        if (!hasToolBar() || toolbarBind == null || toolbarBind.getToolbarConfig() == null) {
-            return;
+    protected open fun applyToolbarHeight() {
+        val shell = toolbarBind
+        if (!hasToolBar() || shell == null || shell.toolbarConfig == null) {
+            return
         }
-        ToolbarConfig toolbarConfig = toolbarBind.getToolbarConfig();
-        int height = toolbarConfig.getHeight();
-        boolean customHeight = toolbarConfig.hasCustomHeight();
+        val toolbarConfig = shell.toolbarConfig ?: return
+        val height = toolbarConfig.height
+        val customHeight = toolbarConfig.hasCustomHeight()
         if (shouldApplyEdgeToEdge()) {
-            EdgeToEdgeHelper.applyToolbarInsets(toolbarBind.mainBar, height, customHeight,
-                    toolbarConfig.isKeepStatusBarHeight());
+            EdgeToEdgeHelper.applyToolbarInsets(
+                shell.mainBar,
+                height,
+                customHeight,
+                toolbarConfig.isKeepStatusBarHeight
+            )
         } else {
-            EdgeToEdgeHelper.applyToolbarHeight(toolbarBind.mainBar, height, customHeight);
+            EdgeToEdgeHelper.applyToolbarHeight(shell.mainBar, height, customHeight)
         }
     }
 
-    protected void applyContentUnderToolbarIfNeeded() {
-        if (!hasToolBar() || toolbarBind == null) {
-            return;
+    protected open fun applyContentUnderToolbarIfNeeded() {
+        val shell = toolbarBind
+        if (!hasToolBar() || shell == null) {
+            return
         }
-        ToolbarConfig toolbarConfig = toolbarBind.getToolbarConfig();
-        if (toolbarConfig == null || !toolbarConfig.isContentUnderToolbar()) {
-            return;
+        val toolbarConfig = shell.toolbarConfig ?: return
+        if (!toolbarConfig.isContentUnderToolbar) {
+            return
         }
-        ViewGroup.LayoutParams lp = toolbarBind.mainContainer.getLayoutParams();
-        if (lp instanceof CoordinatorLayout.LayoutParams) {
-            ((CoordinatorLayout.LayoutParams) lp).setBehavior(null);
-            toolbarBind.mainContainer.setLayoutParams(lp);
+        val lp = shell.mainContainer.layoutParams
+        if (lp is CoordinatorLayout.LayoutParams) {
+            lp.behavior = null
+            shell.mainContainer.layoutParams = lp
         }
-        toolbarBind.appBar.bringToFront();
+        shell.appBar.bringToFront()
     }
 
-    @Nullable
-    public MaterialToolbar getToolbar() {
-        return toolbarBind != null ? toolbarBind.mainBar : null;
+    /** 当前 MaterialToolbar；无外壳时为 null。 */
+    open val toolbar: MaterialToolbar?
+        get() = toolbarBind?.mainBar
+
+    /** 便捷访问当前 ToolbarConfig（无外壳时为 null）。 */
+    open val toolbarConfig: ToolbarConfig?
+        get() = toolbarBind?.toolbarConfig
+
+    protected open fun inflateToolbarMenu(
+        @MenuRes menuRes: Int,
+        listener: Toolbar.OnMenuItemClickListener?
+    ) {
+        val toolbar = toolbar ?: return
+        toolbar.menu.clear()
+        toolbar.inflateMenu(menuRes)
+        toolbar.setOnMenuItemClickListener(listener)
+    }
+
+    open fun createdToolbarConfig(): ToolbarConfig {
+        return ToolbarConfig(this)
+            .setEnableImmersionBar(enableImmersionBar())
+            .setTitle(setTitleBar())
+            .setBgColor(R.color.cardSurface)
+            .applyStatusBar()
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    open fun createViewModel() {
+        if (!::mViewModel.isInitialized) {
+            val modelClass = ViewModelHelper.resolveViewModelClass(javaClass)
+            mViewModel = ViewModelProvider(this)[modelClass] as VM
+        }
+        bindNetworkRequestUi()
+    }
+
+    protected open fun bindNetworkRequestUi() {
+        NetworkRequestUiBinder.bind(this, mViewModel.networkRequestUiHost, this)
+    }
+
+    override fun onAuthSuccess(data: Bundle?) {
+        // default no-op
+    }
+
+    override fun onAuthFail(resultCode: Int, data: Bundle?) {
+        // default no-op
+    }
+
+    protected open fun hasToolBar(): Boolean = true
+
+    protected open fun enableImmersionBar(): Boolean = false
+
+    protected open fun shouldHideStatusBar(): Boolean {
+        return immersiveBarPolicy.shouldHideSystemBars()
+    }
+
+    protected open fun applyHideStatusBarIfNeeded() {
+        if (shouldHideStatusBar()) {
+            ThemeUtils.applyHideSystemBarsImmersive(this)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyHideStatusBarIfNeeded()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            applyHideStatusBarIfNeeded()
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyHideStatusBarIfNeeded()
     }
 
     /**
-     * 便捷访问当前 ToolbarConfig（无外壳时为 null）。
+     * 标题栏文案；无标题时可返回 null。
      */
-    @Nullable
-    public ToolbarConfig getToolbarConfig() {
-        return toolbarBind != null ? toolbarBind.getToolbarConfig() : null;
+    abstract fun setTitleBar(): String?
+
+    abstract fun initView(savedInstanceState: Bundle?)
+
+    /**
+     * 页面数据初始化。
+     */
+    abstract fun initData(bundle: Bundle?)
+
+    override fun onDestroy() {
+        loadingDelegate?.hideLoading()
+        toolbarBind?.release()
+        super.onDestroy()
+        AppManager.getAppManager().removeActivity(this)
+        authManager?.unregister()
     }
 
-    protected void inflateToolbarMenu(@MenuRes int menuRes,
-                                      @Nullable MaterialToolbar.OnMenuItemClickListener listener) {
-        MaterialToolbar toolbar = getToolbar();
-        if (toolbar == null) {
-            return;
+    override fun showLoading(message: String, enableDynamicEllipsis: Boolean) {
+        showLoading(message, enableDynamicEllipsis, LoadingCancelPolicy.None)
+    }
+
+    override fun showLoading(
+        message: String,
+        enableDynamicEllipsis: Boolean,
+        cancelPolicy: LoadingCancelPolicy
+    ) {
+        loadingDelegate?.showLoading(message, enableDynamicEllipsis, cancelPolicy)
+    }
+
+    override fun refreshLoading(message: String) {
+        loadingDelegate?.refreshLoading(message)
+    }
+
+    override fun hideLoading() {
+        loadingDelegate?.hideLoading()
+    }
+
+    override fun openLoading(
+        message: String,
+        enableDynamicEllipsis: Boolean,
+        cancelPolicy: LoadingCancelPolicy
+    ): LoadingTicket {
+        showLoading(message, enableDynamicEllipsis, cancelPolicy)
+        return LoadingTicket.NONE
+    }
+
+    override fun closeLoading(ticket: LoadingTicket) {
+        hideLoading()
+    }
+
+    override fun refreshLoading(ticket: LoadingTicket, message: String) {
+        refreshLoading(message)
+    }
+
+    open fun showToast(msg: String?) {
+        if (msg == null) return
+        loadingDelegate?.showToast(msg)
+    }
+
+    open fun showToast(@StringRes strRes: Int) {
+        loadingDelegate?.showToast(strRes)
+    }
+
+    override fun showError(error: AppError) {
+        if (!isUiSafe()) {
+            return
         }
-        toolbar.getMenu().clear();
-        toolbar.inflateMenu(menuRes);
-        toolbar.setOnMenuItemClickListener(listener);
+        RequestErrorPresenter.show(error, this, errorService, authManager) { msg -> showToast(msg) }
     }
 
-    public ToolbarConfig createdToolbarConfig() {
-        return new ToolbarConfig(this)
-                .setEnableImmersionBar(enableImmersionBar())
-                .setTitle(setTitleBar())
-                .setBgColor(R.color.cardSurface)
-                .applyStatusBar();
+    override fun onBusinessCode(code: String, message: String) {
+        showError(AppError.Business(code, message, null))
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    public void createViewModel() {
-        if (mViewModel == null) {
-            Class modelClass = ViewModelHelper.resolveViewModelClass(getClass());
-            mViewModel = (VM) new ViewModelProvider(this).get(modelClass);
-        }
-        bindNetworkRequestUi();
+    open fun startActivity(toClx: Class<*>) {
+        startActivity(toClx, null)
     }
 
-    protected void bindNetworkRequestUi() {
-        if (mViewModel == null) {
-            return;
-        }
-        NetworkRequestUiBinder.bind(this, mViewModel.getNetworkRequestUiHost(), this);
-    }
-
-    @Override
-    public void onAuthSuccess(@Nullable Bundle data) {
-    }
-
-    @Override
-    public void onAuthFail(int resultCode, @Nullable Bundle data) {
-    }
-
-    protected boolean hasToolBar() {
-        return true;
-    }
-
-    protected boolean enableImmersionBar() {
-        return false;
-    }
-
-    protected boolean shouldHideStatusBar() {
-        return immersiveBarPolicy.shouldHideSystemBars();
-    }
-
-    protected void applyHideStatusBarIfNeeded() {
-        if (shouldHideStatusBar()) {
-            ThemeUtils.applyHideSystemBarsImmersive(this);
-        }
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        applyHideStatusBarIfNeeded();
-    }
-
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) {
-            applyHideStatusBarIfNeeded();
-        }
-    }
-
-    @Override
-    public void onConfigurationChanged(@NonNull Configuration newConfig) {
-        super.onConfigurationChanged(newConfig);
-        applyHideStatusBarIfNeeded();
-    }
-
-    public abstract String setTitleBar();
-
-    public abstract void initView(Bundle savedInstanceState);
-
-    public abstract void initData(Bundle bundle);
-
-    @Override
-    protected void onDestroy() {
-        if (loadingDelegate != null) {
-            loadingDelegate.hideLoading();
-        }
-        if (toolbarBind != null) {
-            toolbarBind.release();
-        }
-        super.onDestroy();
-        AppManager.getAppManager().removeActivity(this);
-        if (authManager != null) {
-            authManager.unregister();
-        }
-    }
-
-    @Override
-    public void showLoading(String dialogMessage, boolean enableDynamicEllipsis) {
-        showLoading(dialogMessage, enableDynamicEllipsis, LoadingCancelPolicy.None);
-    }
-
-    @Override
-    public void showLoading(String dialogMessage, boolean enableDynamicEllipsis,
-                            @NonNull LoadingCancelPolicy cancelPolicy) {
-        LoadingCancelPolicy policy = cancelPolicy != null ? cancelPolicy : LoadingCancelPolicy.None;
-        if (loadingDelegate == null) {
-            return;
-        }
-        loadingDelegate.showLoading(dialogMessage, enableDynamicEllipsis, policy);
-    }
-
-    @Override
-    public void refreshLoading(String dialogMessage) {
-        if (loadingDelegate == null) {
-            return;
-        }
-        loadingDelegate.refreshLoading(dialogMessage);
-    }
-
-    @Override
-    public void hideLoading() {
-        if (loadingDelegate == null) {
-            return;
-        }
-        loadingDelegate.hideLoading();
-    }
-
-    @NonNull
-    @Override
-    public LoadingTicket openLoading(@Nullable String message, boolean enableDynamicEllipsis,
-                                     @NonNull LoadingCancelPolicy cancelPolicy) {
-        showLoading(message, enableDynamicEllipsis, cancelPolicy);
-        return LoadingTicket.NONE;
-    }
-
-    @Override
-    public void closeLoading(@NonNull LoadingTicket ticket) {
-        hideLoading();
-    }
-
-    @Override
-    public void refreshLoading(@NonNull LoadingTicket ticket, @NonNull String message) {
-        refreshLoading(message);
-    }
-
-    public void showToast(String msg) {
-        if (loadingDelegate == null) {
-            return;
-        }
-        loadingDelegate.showToast(msg);
-    }
-
-    public void showToast(@StringRes int strRes) {
-        if (loadingDelegate == null) {
-            return;
-        }
-        loadingDelegate.showToast(strRes);
-    }
-
-    @Override
-    public void showError(AppError error) {
-        if (error == null || !isUiSafe()) {
-            return;
-        }
-        RequestErrorPresenter.show(error, this, errorService, authManager, this::showToast);
-    }
-
-    @Override
-    public void onBusinessCode(String code, String message) {
-        showError(new AppError.Business(code != null ? code : "", message != null ? message : "", null));
-    }
-
-    public void startActivity(Class<?> toClx) {
-        startActivity(toClx, null);
-    }
-
-    public void startActivity(Class<?> toClx, Bundle bundle) {
-        Intent intent = new Intent(this, toClx);
+    open fun startActivity(toClx: Class<*>, bundle: Bundle?) {
+        val intent = Intent(this, toClx)
         if (bundle != null) {
-            intent.putExtras(bundle);
+            intent.putExtras(bundle)
         }
-        startActivity(intent);
+        startActivity(intent)
     }
 
-    public void startForResult(ActivityResultLauncher<Intent> activityResultLauncher, Class<?> toClx) {
-        startForResult(activityResultLauncher, toClx, null);
+    open fun startForResult(
+        activityResultLauncher: ActivityResultLauncher<Intent>,
+        toClx: Class<*>
+    ) {
+        startForResult(activityResultLauncher, toClx, null)
     }
 
-    public void startForResult(ActivityResultLauncher<Intent> activityResultLauncher, Class<?> toClx, Bundle bundle) {
-        Intent intent = new Intent(this, toClx);
+    open fun startForResult(
+        activityResultLauncher: ActivityResultLauncher<Intent>,
+        toClx: Class<*>,
+        bundle: Bundle?
+    ) {
+        val intent = Intent(this, toClx)
         if (bundle != null) {
-            intent.putExtras(bundle);
+            intent.putExtras(bundle)
         }
-        activityResultLauncher.launch(intent);
+        activityResultLauncher.launch(intent)
     }
 
-    public void startForResult(ActivityResultLauncher<Intent> activityResultLauncher, Intent intent) {
-        activityResultLauncher.launch(intent);
+    open fun startForResult(
+        activityResultLauncher: ActivityResultLauncher<Intent>,
+        intent: Intent
+    ) {
+        activityResultLauncher.launch(intent)
     }
 }
