@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.webkit.WebViewClient
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.coderf.arklab.common.base.BaseViewModel
-import io.coderf.arklab.webview.WebViewConfig
 import io.coderf.arklab.webview.error.WebViewErrorPages
 import javax.inject.Inject
 

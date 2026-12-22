@@ -10,6 +10,7 @@ import androidx.paging.cachedIn
 import io.coderf.arklab.common.viewmodel.BasePagingViewModel
 import io.coderf.arklab.core.bean.PagingQuery
 import io.coderf.arklab.core.request.AppError
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
@@ -79,6 +80,7 @@ abstract class NetworkFlowPagingViewModel<
      * 类型为 [Flow]（非 [StateFlow]）：每次 [refreshData] 换新的 [PagingData] 上游，
      * 并由 [cachedIn] 在 [viewModelScope] 内缓存，页面重进可继续消费。
      */
+    @OptIn(ExperimentalCoroutinesApi::class)
     val dataFlow: Flow<PagingData<T>> = refreshGeneration
         .filter { it >= 0 }
         .flatMapLatest { createPagingData() }
@@ -151,7 +153,7 @@ abstract class NetworkFlowPagingViewModel<
      * 下拉刷新 / 筛选变更后由页面或 [updatePagingQuery] 调用。
      */
     override fun refreshData() {
-        refreshGeneration.value = refreshGeneration.value + 1
+        refreshGeneration.value += 1
     }
 
     /**

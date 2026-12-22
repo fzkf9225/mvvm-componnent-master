@@ -73,7 +73,8 @@ class NetworkRequestUiHost : RequestUi {
     }
 
     /** 当前遮罩引用计数（并发 Loading 会话数）。 */
-    fun getLoadingRefCount(): Int = snapshot.value.sessions.size
+    val loadingRefCount: Int
+        get() = snapshot.value.sessions.size
 
     override fun showLoading(message: String, enableDynamicEllipsis: Boolean) {
         showLoading(message, enableDynamicEllipsis, LoadingCancelPolicy.None)

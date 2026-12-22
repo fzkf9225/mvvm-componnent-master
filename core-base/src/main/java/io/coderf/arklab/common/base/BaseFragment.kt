@@ -34,9 +34,8 @@ abstract class BaseFragment<VM : BaseViewModel, VDB : ViewDataBinding> :
         return b.root
     }
 
-    override fun getContentRoot(): View {
-        return checkNotNull(binding) { "binding is null" }.root
-    }
+    override fun getContentRoot(): View =
+        checkNotNull(binding) { "binding is null" }.root
 
     override fun onDestroyView() {
         super.onDestroyView()

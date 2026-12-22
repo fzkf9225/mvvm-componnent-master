@@ -34,16 +34,8 @@ object ViewBindingUtil {
      */
     @JvmStatic
     @Suppress("UNCHECKED_CAST")
-    fun <VB : ViewBinding> resolveBindingClass(host: Any): Class<VB> {
-        val hostClass = host.javaClass
-        val cached = BINDING_CLASS[hostClass]
-        if (cached != null) {
-            return cached as Class<VB>
-        }
-        val found = findBindingClass(hostClass)
-        val raced = BINDING_CLASS.putIfAbsent(hostClass, found)
-        return (raced ?: found) as Class<VB>
-    }
+    fun <VB : ViewBinding> resolveBindingClass(host: Any): Class<VB> =
+        BINDING_CLASS.computeIfAbsent(host.javaClass, ::findBindingClass) as Class<VB>
 
     private fun findBindingClass(start: Class<*>): Class<out ViewBinding> {
         var clazz: Class<*>? = start
@@ -53,36 +45,26 @@ object ViewBindingUtil {
             if (superType !is ParameterizedType) {
                 continue
             }
-            for (arg in superType.actualTypeArguments) {
-                val raw = rawClass(arg)
-                if (raw != null
-                    && ViewBinding::class.java.isAssignableFrom(raw)
-                    && raw != ViewBinding::class.java
-                ) {
+            superType.actualTypeArguments.forEach { arg ->
+                val raw = rawClass(arg) ?: return@forEach
+                if (ViewBinding::class.java.isAssignableFrom(raw) && raw != ViewBinding::class.java) {
                     @Suppress("UNCHECKED_CAST")
                     return raw as Class<out ViewBinding>
                 }
             }
         }
         throw IllegalStateException(
-            "Cannot resolve ViewBinding from generics of " + start.name
-                    + ". Write a concrete XxxBinding on the superclass, e.g. "
-                    + "BaseVbActivity<XxxViewModel, ActivityXxxBinding>. "
-                    + "Or override getBindingClass()."
+            "Cannot resolve ViewBinding from generics of ${start.name}. " +
+                "Write a concrete XxxBinding on the superclass, e.g. " +
+                "BaseVbActivity<XxxViewModel, ActivityXxxBinding>. " +
+                "Or override getBindingClass()."
         )
     }
 
-    private fun rawClass(type: Type?): Class<*>? {
-        if (type is Class<*>) {
-            return type
-        }
-        if (type is ParameterizedType) {
-            val raw = type.rawType
-            if (raw is Class<*>) {
-                return raw
-            }
-        }
-        return null
+    private fun rawClass(type: Type?): Class<*>? = when (type) {
+        is Class<*> -> type
+        is ParameterizedType -> type.rawType as? Class<*>
+        else -> null
     }
 
     /** 按宿主泛型解析 Binding 类并 inflate。 */
@@ -92,9 +74,7 @@ object ViewBindingUtil {
         inflater: LayoutInflater,
         parent: ViewGroup?,
         attachToParent: Boolean
-    ): VB {
-        return inflate(resolveBindingClass(host), inflater, parent, attachToParent)
-    }
+    ): VB = inflate(resolveBindingClass(host), inflater, parent, attachToParent)
 
     /** 等价于 `XxxBinding.inflate(inflater, parent, attachToParent)`。 */
     @JvmStatic
@@ -104,17 +84,15 @@ object ViewBindingUtil {
         inflater: LayoutInflater,
         parent: ViewGroup?,
         attachToParent: Boolean
-    ): VB {
-        return try {
-            val method = INFLATE.computeIfAbsent(bindingClass) { resolveInflate(it) }
-            method.invoke(null, inflater, parent, attachToParent) as VB
-        } catch (e: RuntimeException) {
-            throw e
-        } catch (e: Exception) {
-            throw IllegalStateException(
-                "ViewBinding.inflate failed: " + bindingClass.name, e
-            )
-        }
+    ): VB = try {
+        val method = INFLATE.computeIfAbsent(bindingClass, ::resolveInflate)
+        method.invoke(null, inflater, parent, attachToParent) as VB
+    } catch (e: RuntimeException) {
+        throw e
+    } catch (e: Exception) {
+        throw IllegalStateException(
+            "ViewBinding.inflate failed: ${bindingClass.name}", e
+        )
     }
 
     /** 等价于 `XxxBinding.bind(root)`（已有根 View 时）。 */
@@ -123,17 +101,15 @@ object ViewBindingUtil {
     fun <VB : ViewBinding> bind(
         bindingClass: Class<VB>,
         root: View
-    ): VB {
-        return try {
-            val method = BIND.computeIfAbsent(bindingClass) { resolveBind(it) }
-            method.invoke(null, root) as VB
-        } catch (e: RuntimeException) {
-            throw e
-        } catch (e: Exception) {
-            throw IllegalStateException(
-                "ViewBinding.bind failed: " + bindingClass.name, e
-            )
-        }
+    ): VB = try {
+        val method = BIND.computeIfAbsent(bindingClass, ::resolveBind)
+        method.invoke(null, root) as VB
+    } catch (e: RuntimeException) {
+        throw e
+    } catch (e: Exception) {
+        throw IllegalStateException(
+            "ViewBinding.bind failed: ${bindingClass.name}", e
+        )
     }
 
     private fun resolveInflate(bindingClass: Class<*>): Method {
@@ -148,9 +124,8 @@ object ViewBindingUtil {
             method
         } catch (e: NoSuchMethodException) {
             throw IllegalArgumentException(
-                bindingClass.name
-                        + " has no inflate(LayoutInflater, ViewGroup, boolean). "
-                        + "Is it a generated ViewBinding?",
+                "${bindingClass.name} has no inflate(LayoutInflater, ViewGroup, boolean). " +
+                    "Is it a generated ViewBinding?",
                 e
             )
         }
@@ -163,7 +138,7 @@ object ViewBindingUtil {
             method
         } catch (e: NoSuchMethodException) {
             throw IllegalArgumentException(
-                bindingClass.name + " has no bind(View).", e
+                "${bindingClass.name} has no bind(View).", e
             )
         }
     }

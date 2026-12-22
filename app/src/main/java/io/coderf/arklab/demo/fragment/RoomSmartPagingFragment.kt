@@ -48,7 +48,7 @@ class RoomSmartPagingFragment : BaseSmartPagingFragment<DemoRoomPagingViewModel,
         super.initData(bundle)
         viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                mViewModel.dataFlow?.collect { pagingData ->
+                mViewModel.dataFlow.collect { pagingData ->
                     adapter?.submitData(viewLifecycleOwner.lifecycle, pagingData)
                 }
             }
@@ -56,11 +56,12 @@ class RoomSmartPagingFragment : BaseSmartPagingFragment<DemoRoomPagingViewModel,
         refreshLayout?.let { onRefresh(it) }
     }
 
-    override fun onItemClick(view: View?, item: Person, position: Int) {
+    override fun onItemClick(view: View?, item: Person?, position: Int) {
         super.onItemClick(view, item, position)
-        LogUtil.logger(ApiRetrofit.TAG, "点击编辑：$position,${item.name}")
+        val data = item ?: return
+        LogUtil.logger(ApiRetrofit.TAG, "点击编辑：$position,${data.name}")
         val intent = Intent(requireContext(), VerifyActivity::class.java).apply {
-            putExtra(VerifyActivity.EXTRA_PERSON_ID, item.id)
+            putExtra(VerifyActivity.EXTRA_PERSON_ID, data.id)
         }
         editLauncher.launch(intent)
     }
@@ -76,13 +77,14 @@ class RoomSmartPagingFragment : BaseSmartPagingFragment<DemoRoomPagingViewModel,
         refreshLayout?.let { onRefresh(it) }
     }
 
-    override fun onItemLongClick(view: View?, item: Person, position: Int) {
+    override fun onItemLongClick(view: View?, item: Person?, position: Int) {
         super.onItemLongClick(view, item, position)
+        val data = item ?: return
         ConfirmDialog(requireContext())
             .setPositiveText("确认删除")
             .setMessage("是否确认删除此行？")
             .setOnPositiveClickListener {
-                mViewModel.deletePerson(item) { result ->
+                mViewModel.deletePerson(data) { result ->
                     if (result is RequestResult.Success) {
                         LogUtil.logger(ApiRetrofit.TAG, "删除成功")
                         refreshLayout?.let { onRefresh(it) }

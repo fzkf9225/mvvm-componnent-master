@@ -1,4 +1,4 @@
-package io.coderf.arklab.common.base
+package io.coderf.arklab.common.base.host
 
 import android.app.Activity
 import android.app.Application
@@ -16,7 +16,7 @@ import androidx.lifecycle.AndroidViewModel
  * @since 1.0
  * @created 2026/12/21 17:56
  */
-open class BaseViewViewModel(application: Application) : AndroidViewModel(application) {
+open class BaseHostViewModel(application: Application) : AndroidViewModel(application) {
 
     /** 日志 TAG，默认取当前类简单名。 */
     protected val TAG: String = this.javaClass.simpleName
@@ -28,24 +28,14 @@ open class BaseViewViewModel(application: Application) : AndroidViewModel(applic
      * @param toClx 目标 Activity
      * @param extras 可选页面参数
      */
-    fun startActivity(context: Context, toClx: Class<*>, extras: Bundle?) {
-        val intent = Intent(context, toClx)
-        if (extras != null) {
-            intent.putExtras(extras)
-        }
-        if (context !is Activity) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    @JvmOverloads
+    fun startActivity(context: Context, toClx: Class<*>, extras: Bundle? = null) {
+        val intent = Intent(context, toClx).apply {
+            extras?.let(::putExtras)
+            if (context !is Activity) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
         }
         context.startActivity(intent)
-    }
-
-    /**
-     * 启动页面，无额外参数。
-     *
-     * @param context 启动上下文
-     * @param toClx 目标 Activity
-     */
-    fun startActivity(context: Context, toClx: Class<*>) {
-        startActivity(context, toClx, null)
     }
 }

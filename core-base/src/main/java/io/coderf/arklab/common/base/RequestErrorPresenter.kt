@@ -5,7 +5,6 @@ import io.coderf.arklab.common.helper.AuthManager
 import io.coderf.arklab.common.inter.ErrorService
 import io.coderf.arklab.core.request.AppError
 import io.coderf.arklab.core.request.AppError.Business
-import java.util.function.Consumer
 
 /**
  * Activity 与 Fragment 共用的请求错误渲染。
@@ -22,13 +21,12 @@ import java.util.function.Consumer
  * @updated 2026/11/26
  */
 internal object RequestErrorPresenter {
-    @JvmStatic
     fun show(
         error: AppError,
         context: Context,
         errorService: ErrorService?,
         authManager: AuthManager?,
-        toast: Consumer<String?>
+        toast: (String?) -> Unit
     ) {
         if (error is Business && errorService != null) {
             if (errorService.isLoginPast(error.code)) {
@@ -45,6 +43,6 @@ internal object RequestErrorPresenter {
         }
         error.message
             .takeIf { it.isNotEmpty() }
-            ?.let(toast::accept)
+            ?.let(toast)
     }
 }

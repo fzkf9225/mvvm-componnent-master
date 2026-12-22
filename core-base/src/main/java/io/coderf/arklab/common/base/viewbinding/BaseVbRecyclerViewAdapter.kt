@@ -22,25 +22,20 @@ abstract class BaseVbRecyclerViewAdapter<T, VB : ViewBinding> :
      */
     constructor(list: List<T>?) : super(list)
 
-    protected open fun getBindingClass(): Class<VB> {
-        return ViewBindingUtil.resolveBindingClass(this)
-    }
+    protected open fun getBindingClass(): Class<VB> =
+        ViewBindingUtil.resolveBindingClass(this)
 
     protected open fun inflateBinding(
         inflater: LayoutInflater,
         parent: ViewGroup,
         attachToParent: Boolean
-    ): VB {
-        return ViewBindingUtil.inflate(getBindingClass(), inflater, parent, attachToParent)
-    }
+    ): VB = ViewBindingUtil.inflate(getBindingClass(), inflater, parent, attachToParent)
 
-    override fun inflateItemBinding(parent: ViewGroup, viewType: Int): VB {
-        return inflateBinding(LayoutInflater.from(parent.context), parent, false)
-    }
+    override fun inflateItemBinding(parent: ViewGroup, viewType: Int): VB =
+        inflateBinding(LayoutInflater.from(parent.context), parent, false)
 
     override fun inflateHeaderBinding(parent: ViewGroup): VB {
-        val headerId = headerViewId
-            ?: throw IllegalStateException("getHeaderViewId() is null")
+        val headerId = checkNotNull(headerViewId) { "getHeaderViewId() is null" }
         val header = LayoutInflater.from(parent.context).inflate(headerId, parent, false)
         throw UnsupportedOperationException(
             "ViewBinding 轨请 override inflateHeaderBinding，或使用 setHeaderView(View)。header=$header"

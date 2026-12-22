@@ -67,7 +67,7 @@ abstract class BaseHostActivity<VM : BaseViewModel> : AppCompatActivity(),
     AuthManager.AuthCallback {
 
     /** 日志 TAG，默认取当前类简单名。 */
-    protected var TAG: String = this.javaClass.simpleName
+    protected val TAG: String = this.javaClass.simpleName
 
     /** 页面 ViewModel。[createViewModel] 之后可用。 */
     protected lateinit var mViewModel: VM
@@ -83,24 +83,34 @@ abstract class BaseHostActivity<VM : BaseViewModel> : AppCompatActivity(),
     @Inject
     var errorService: ErrorService? = null
 
+    /** 登录态管理；[createAuthManager] 幂等创建（构造会注册 ActivityResult，不可重复创建）。 */
     protected var authManager: AuthManager? = null
 
+    /** 加载框委托；[createUIController] 时创建，承载 Loading / Toast 展示。 */
     protected var loadingDelegate: LoadingDelegate? = null
 
-    private var toolbarDelegate: ToolbarDelegate? = null
+    /** Toolbar 委托；首次访问时创建。 */
+    protected open val toolbarDelegate: ToolbarDelegate by lazy { ToolbarDelegate(this) }
 
+    /** 是否执行 [initData] 的策略；默认 [AlwaysInitData]（每次 onCreate 都执行）。 */
     protected var initDataPolicy: InitDataPolicy = AlwaysInitData
 
+    /** 页面入参解析器；[ensureDelegates] 时默认 [PageArguments.fromActivity]（取 Intent extras）。 */
     protected var pageArgumentsResolver: PageArgumentsResolver? = null
 
+    /** UI 安全检查器；[ensureDelegates] 时默认 [UiSafety.forActivity]，弹 Dialog / Toast 前判断。 */
     protected var uiSafetyChecker: UiSafetyChecker? = null
 
+    /** 点击输入框外区域是否收起软键盘；默认取 [Config.isHideKeyboardOnTouchOutside]。 */
     protected var hideKeyboardOnTouchOutsidePolicy: HideKeyboardOnTouchOutsidePolicy? = null
 
+    /** 边到边策略；默认按 [Config.isEdgeToEdgeEnabled] 取 Enabled / Disabled。 */
     protected var edgeToEdgePolicy: EdgeToEdgePolicy? = null
 
+    /** 软键盘弹出时是否顶起底部内容；默认 [ImeAdjustDisabled]（不随 IME 调整）。 */
     protected var imeInsetPolicy: ImeInsetPolicy = ImeAdjustDisabled
 
+    /** 是否完全隐藏状态栏 / 导航栏（全屏等）；默认 [ImmersiveBarsVisible]（系统栏可见）。 */
     protected var immersiveBarPolicy: ImmersiveBarPolicy = ImmersiveBarsVisible
 
     /** 正文布局资源；ViewBinding 子类可忽略并用 inflate 回调。 */
@@ -137,68 +147,56 @@ abstract class BaseHostActivity<VM : BaseViewModel> : AppCompatActivity(),
     }
 
     protected open fun ensureDelegates() {
-        if (pageArgumentsResolver == null) {
-            pageArgumentsResolver = PageArguments.fromActivity(this)
-        }
-        if (uiSafetyChecker == null) {
-            uiSafetyChecker = UiSafety.forActivity(this)
-        }
-        if (hideKeyboardOnTouchOutsidePolicy == null) {
-            hideKeyboardOnTouchOutsidePolicy = HideKeyboardOnTouchOutsidePolicy {
+        pageArgumentsResolver = pageArgumentsResolver ?: PageArguments.fromActivity(this)
+        uiSafetyChecker = uiSafetyChecker ?: UiSafety.forActivity(this)
+        hideKeyboardOnTouchOutsidePolicy = hideKeyboardOnTouchOutsidePolicy
+            ?: HideKeyboardOnTouchOutsidePolicy {
                 Config.getInstance().isHideKeyboardOnTouchOutside
             }
-        }
         ensureEdgeToEdgePolicy()
     }
 
     private fun ensureEdgeToEdgePolicy() {
-        if (edgeToEdgePolicy == null) {
-            edgeToEdgePolicy = if (Config.getInstance().isEdgeToEdgeEnabled) {
-                EdgeToEdgeEnabled
-            } else {
-                EdgeToEdgeDisabled
-            }
+        edgeToEdgePolicy = edgeToEdgePolicy ?: if (Config.getInstance().isEdgeToEdgeEnabled) {
+            EdgeToEdgeEnabled
+        } else {
+            EdgeToEdgeDisabled
         }
     }
 
-    protected open fun shouldRunInitData(savedInstanceState: Bundle?): Boolean {
-        return initDataPolicy.shouldRunInitData(savedInstanceState)
-    }
+    protected open fun shouldRunInitData(savedInstanceState: Bundle?): Boolean =
+        initDataPolicy.shouldRunInitData(savedInstanceState)
 
     protected open fun resolvePageArguments(): Bundle {
         ensureDelegates()
-        return requireNotNull(pageArgumentsResolver) { "pageArgumentsResolver is null" }.resolve()
+        return checkNotNull(pageArgumentsResolver) { "pageArgumentsResolver is null" }.resolve()
     }
 
-    protected fun isFirstCreation(savedInstanceState: Bundle?): Boolean {
-        return savedInstanceState == null
-    }
+    protected fun isFirstCreation(savedInstanceState: Bundle?): Boolean = savedInstanceState == null
 
     protected open fun isUiSafe(): Boolean {
         ensureDelegates()
-        return requireNotNull(uiSafetyChecker) { "uiSafetyChecker is null" }.isUiSafe()
+        return checkNotNull(uiSafetyChecker) { "uiSafetyChecker is null" }.isUiSafe()
     }
 
     protected open fun createAuthManager() {
-        if (authManager == null) {
-            val service = errorService
-            val unify = service == null || service.unifyHandling()
-            authManager = AuthManager(this, unify)
-        }
-        requireNotNull(authManager) { "authManager is null" }.setLoginCallback(this)
+        val manager = authManager ?: AuthManager(
+            this,
+            errorService?.unifyHandling() != false
+        ).also { authManager = it }
+        manager.setLoginCallback(this)
     }
 
     protected open fun createUIController() {
-        if (loadingDelegate == null) {
+        val delegate = loadingDelegate ?: run {
             ensureDelegates()
-            loadingDelegate = LoadingDelegate(
+            LoadingDelegate(
                 this,
                 lifecycle,
-                requireNotNull(uiSafetyChecker) { "uiSafetyChecker is null" }
-            )
+                checkNotNull(uiSafetyChecker) { "uiSafetyChecker is null" }
+            ).also { loadingDelegate = it }
         }
-        requireNotNull(loadingDelegate) { "loadingDelegate is null" }
-            .setOnLoadingCancelListener { policy -> onLoadingCancelled(policy) }
+        delegate.setOnLoadingCancelListener { policy -> onLoadingCancelled(policy) }
     }
 
     protected open fun onLoadingCancelled(policy: LoadingCancelPolicy) {
@@ -216,16 +214,9 @@ abstract class BaseHostActivity<VM : BaseViewModel> : AppCompatActivity(),
         finish()
     }
 
-    protected open fun getToolbarDelegate(): ToolbarDelegate {
-        if (toolbarDelegate == null) {
-            toolbarDelegate = ToolbarDelegate(this)
-        }
-        return requireNotNull(toolbarDelegate) { "toolbarDelegate is null" }
-    }
-
     protected open fun hideKeyboardOnTouchOutside(): Boolean {
         ensureDelegates()
-        return requireNotNull(hideKeyboardOnTouchOutsidePolicy) {
+        return checkNotNull(hideKeyboardOnTouchOutsidePolicy) {
             "hideKeyboardOnTouchOutsidePolicy is null"
         }.isEnabled()
     }
@@ -276,17 +267,15 @@ abstract class BaseHostActivity<VM : BaseViewModel> : AppCompatActivity(),
 
     protected open fun shouldApplyEdgeToEdge(): Boolean {
         ensureEdgeToEdgePolicy()
-        val policy = edgeToEdgePolicy
-        return policy != null && policy.shouldApply()
+        return edgeToEdgePolicy?.shouldApply() == true
     }
 
-    protected open fun shouldAdjustBottomForIme(): Boolean {
-        return imeInsetPolicy.shouldAdjustBottomForIme()
-    }
+    protected open fun shouldAdjustBottomForIme(): Boolean =
+        imeInsetPolicy.shouldAdjustBottomForIme()
 
     protected open fun applyToolbarHeight() {
-        val shell = toolbarBind
-        if (!hasToolBar() || shell == null || shell.toolbarConfig == null) {
+        val shell = toolbarBind ?: return
+        if (!hasToolBar()) {
             return
         }
         val toolbarConfig = shell.toolbarConfig ?: return
@@ -305,8 +294,8 @@ abstract class BaseHostActivity<VM : BaseViewModel> : AppCompatActivity(),
     }
 
     protected open fun applyContentUnderToolbarIfNeeded() {
-        val shell = toolbarBind
-        if (!hasToolBar() || shell == null) {
+        val shell = toolbarBind ?: return
+        if (!hasToolBar()) {
             return
         }
         val toolbarConfig = shell.toolbarConfig ?: return
@@ -339,13 +328,12 @@ abstract class BaseHostActivity<VM : BaseViewModel> : AppCompatActivity(),
         toolbar.setOnMenuItemClickListener(listener)
     }
 
-    open fun createdToolbarConfig(): ToolbarConfig {
-        return ToolbarConfig(this)
+    open fun createdToolbarConfig(): ToolbarConfig =
+        ToolbarConfig(this)
             .setEnableImmersionBar(enableImmersionBar())
             .setTitle(setTitleBar())
             .setBgColor(R.color.cardSurface)
             .applyStatusBar()
-    }
 
     @Suppress("UNCHECKED_CAST")
     open fun createViewModel() {
@@ -372,9 +360,8 @@ abstract class BaseHostActivity<VM : BaseViewModel> : AppCompatActivity(),
 
     protected open fun enableImmersionBar(): Boolean = false
 
-    protected open fun shouldHideStatusBar(): Boolean {
-        return immersiveBarPolicy.shouldHideSystemBars()
-    }
+    protected open fun shouldHideStatusBar(): Boolean =
+        immersiveBarPolicy.shouldHideSystemBars()
 
     protected open fun applyHideStatusBarIfNeeded() {
         if (shouldHideStatusBar()) {
@@ -457,8 +444,7 @@ abstract class BaseHostActivity<VM : BaseViewModel> : AppCompatActivity(),
     }
 
     open fun showToast(msg: String?) {
-        if (msg == null) return
-        loadingDelegate?.showToast(msg)
+        msg?.let { loadingDelegate?.showToast(it) }
     }
 
     open fun showToast(@StringRes strRes: Int) {
@@ -476,34 +462,21 @@ abstract class BaseHostActivity<VM : BaseViewModel> : AppCompatActivity(),
         showError(AppError.Business(code, message, null))
     }
 
-    open fun startActivity(toClx: Class<*>) {
-        startActivity(toClx, null)
-    }
-
-    open fun startActivity(toClx: Class<*>, bundle: Bundle?) {
+    @JvmOverloads
+    open fun startActivity(toClx: Class<*>, bundle: Bundle? = null) {
         val intent = Intent(this, toClx)
-        if (bundle != null) {
-            intent.putExtras(bundle)
-        }
+        bundle?.let(intent::putExtras)
         startActivity(intent)
     }
 
-    open fun startForResult(
-        activityResultLauncher: ActivityResultLauncher<Intent>,
-        toClx: Class<*>
-    ) {
-        startForResult(activityResultLauncher, toClx, null)
-    }
-
+    @JvmOverloads
     open fun startForResult(
         activityResultLauncher: ActivityResultLauncher<Intent>,
         toClx: Class<*>,
-        bundle: Bundle?
+        bundle: Bundle? = null
     ) {
         val intent = Intent(this, toClx)
-        if (bundle != null) {
-            intent.putExtras(bundle)
-        }
+        bundle?.let(intent::putExtras)
         activityResultLauncher.launch(intent)
     }
 

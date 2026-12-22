@@ -1,5 +1,6 @@
 package io.coderf.arklab.common.base
 
+import android.annotation.SuppressLint
 import androidx.recyclerview.widget.DiffUtil
 import io.coderf.arklab.common.bean.base.BasePagingBean
 import java.util.Objects
@@ -14,11 +15,7 @@ import java.util.Objects
  */
 class DefaultDiffCallback<T : BasePagingBean> : DiffUtil.ItemCallback<T>() {
 
-    override fun areItemsTheSame(oldItem: T, newItem: T): Boolean {
-        return Objects.equals(oldItem.id, newItem.id)
-    }
+    override fun areItemsTheSame(oldItem: T, newItem: T): Boolean = oldItem.id == newItem.id
 
-    override fun areContentsTheSame(oldItem: T, newItem: T): Boolean {
-        return Objects.equals(oldItem, newItem)
-    }
+    override fun areContentsTheSame(oldItem: T, newItem: T): Boolean = Objects.equals(oldItem,newItem)
 }

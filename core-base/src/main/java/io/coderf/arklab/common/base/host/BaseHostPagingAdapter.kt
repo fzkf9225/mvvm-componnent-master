@@ -25,24 +25,15 @@ abstract class BaseHostPagingAdapter<T : Any, VB : ViewBinding>(
 ) : PagingDataAdapter<T, BaseViewHolder<VB>>(diffCallback),
     SimpleItemTouchHelperCallback.ItemTouchHelperAdapter {
 
+    /** 条目点击 / 长按监听；[JvmField] 保留 Java 侧直接字段访问兼容。 */
     @JvmField
     var onPagingAdapterListener: PagingAdapterListener<T>? = null
 
-    private var pagingHeaderAdapterField: RecyclerView.Adapter<out RecyclerView.ViewHolder>? = null
+    /** Paging Header Adapter。Java 侧仍为 getter / setter。 */
+    open var pagingHeaderAdapter: RecyclerView.Adapter<out RecyclerView.ViewHolder>? = null
 
-    open fun setPagingHeaderAdapter(
-        pagingHeaderAdapter: RecyclerView.Adapter<out RecyclerView.ViewHolder>?
-    ) {
-        this.pagingHeaderAdapterField = pagingHeaderAdapter
-    }
-
-    /** Paging Header Adapter；Java 侧仍为 `getPagingHeaderAdapter()`。 */
-    open val pagingHeaderAdapter: RecyclerView.Adapter<out RecyclerView.ViewHolder>?
-        get() = pagingHeaderAdapterField
-
-    open fun getPagingLeadingExtraItemCount(): Int {
-        return pagingHeaderAdapterField?.itemCount ?: 0
-    }
+    open fun getPagingLeadingExtraItemCount(): Int =
+        pagingHeaderAdapter?.itemCount ?: 0
 
     /**
      * 内容条数（不含 ConcatAdapter 头尾）。Java 侧仍为 `getContentItemCount()`。
@@ -56,16 +47,14 @@ abstract class BaseHostPagingAdapter<T : Any, VB : ViewBinding>(
 
     abstract fun onBindHolder(holder: BaseViewHolder<VB>, item: T?, pos: Int)
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): BaseViewHolder<VB> {
-        return createViewHold(inflateItemBinding(parent, viewType))
-    }
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): BaseViewHolder<VB> =
+        createViewHold(inflateItemBinding(parent, viewType))
 
     /** 子类完成 DataBindingUtil / ViewBinding.inflate。 */
     protected abstract fun inflateItemBinding(parent: ViewGroup, viewType: Int): VB
 
-    protected open fun createViewHold(binding: VB): BaseViewHolder<VB> {
-        return BaseViewHolder(binding, this)
-    }
+    protected open fun createViewHold(binding: VB): BaseViewHolder<VB> =
+        BaseViewHolder(binding, this)
 
     open fun getAdapterItem(pos: Int): T? = getItem(pos)
 

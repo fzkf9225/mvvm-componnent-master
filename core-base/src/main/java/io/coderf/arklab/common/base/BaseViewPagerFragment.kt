@@ -26,43 +26,52 @@ import io.coderf.arklab.common.bean.PagerInfo
 abstract class BaseViewPagerFragment<VM : BaseViewModel, VB : ViewBinding> :
     BaseVbFragment<VM, VB>() {
 
-    /** ViewPager2；[initView] 之后可用。 */
+    /** ViewPager2；[initView] 之后、[onDestroyView] 之前可用。 */
     protected var mBaseViewPager: ViewPager2? = null
 
-    /** TabLayout；[initView] 之后可用。 */
+    /** TabLayout；[initView] 之后、[onDestroyView] 之前可用。 */
     protected var tabLayout: TabLayout? = null
 
-    /** Tab 容器；[initView] 之后可用。 */
+    /** Tab 容器；[initView] 之后、[onDestroyView] 之前可用。 */
     protected var llTab: LinearLayout? = null
 
-    /** 页面 Adapter；[initView] 之后可用。 */
+    /** 页面 Adapter；[initView] 之后、[onDestroyView] 之前可用。 */
     protected var adapter: BaseViewPagerAdapter? = null
 
     override fun initView(savedInstanceState: Bundle?) {
         val root = binding?.root ?: return
-        val pager = root.findViewById<ViewPager2>(R.id.viewpager)
-        val tabs = root.findViewById<TabLayout>(R.id.tabLayout)
-        val tabContainer = root.findViewById<LinearLayout>(R.id.ll_tab)
-        mBaseViewPager = pager
-        tabLayout = tabs
-        llTab = tabContainer
+        mBaseViewPager = root.findViewById(R.id.viewpager)
+        tabLayout = root.findViewById(R.id.tabLayout)
+        llTab = root.findViewById(R.id.ll_tab)
         val pageAdapter = createAdapter()
         adapter = pageAdapter
-        pager.adapter = pageAdapter
+        mBaseViewPager?.adapter = pageAdapter
+        val tabs = tabLayout ?: return
+        val pager = mBaseViewPager ?: return
         TabLayoutMediator(tabs, pager, tabConfigurationStrategy).attach()
         pager.setCurrentItem(0, true)
     }
 
-    /** 创建 ViewPager Adapter；子类可替换。 */
-    protected open fun createAdapter(): BaseViewPagerAdapter {
-        return BaseViewPagerAdapter(childFragmentManager, lifecycle, getPagers())
+    override fun onDestroyView() {
+        mBaseViewPager?.adapter = null
+        mBaseViewPager = null
+        tabLayout = null
+        llTab = null
+        adapter = null
+        super.onDestroyView()
     }
 
-    /** 当前 ViewPager2；[initView] 之后可用。 */
-    fun getViewPager(): ViewPager2? = mBaseViewPager
+    /** 创建 ViewPager Adapter；子类可替换。 */
+    protected open fun createAdapter(): BaseViewPagerAdapter =
+        BaseViewPagerAdapter(childFragmentManager, lifecycle, getPagers())
 
-    /** Tab 容器；[initView] 之后可用。 */
-    fun getLayoutTab(): LinearLayout? = llTab
+    /** 当前 ViewPager2；View 销毁后为 null。 */
+    val viewPager: ViewPager2?
+        get() = mBaseViewPager
+
+    /** Tab 容器；View 销毁后为 null。 */
+    val layoutTab: LinearLayout?
+        get() = llTab
 
     /** 设置 TabLayout overScrollMode。 */
     fun setOverScrollMode(scrollMode: Int) {
@@ -70,12 +79,9 @@ abstract class BaseViewPagerFragment<VM : BaseViewModel, VB : ViewBinding> :
     }
 
     /** 当前页下标；ViewPager 未就绪时为 0。 */
-    protected open fun getCurrentItem(): Int {
-        return mBaseViewPager?.currentItem ?: 0
-    }
+    protected open fun getCurrentItem(): Int = mBaseViewPager?.currentItem ?: 0
 
-    override fun initData(bundle: Bundle?) {
-    }
+    override fun initData(bundle: Bundle?) = Unit
 
     /** tabLayout 与 ViewPager 联动回调。 */
     protected var tabConfigurationStrategy =

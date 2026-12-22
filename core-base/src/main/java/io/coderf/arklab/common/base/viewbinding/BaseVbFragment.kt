@@ -20,17 +20,14 @@ abstract class BaseVbFragment<VM : BaseViewModel, VB : ViewBinding> :
     /** 正文 ViewBinding。inflate 之后、[onDestroyView] 之前可用。 */
     protected var binding: VB? = null
 
-    protected open fun getBindingClass(): Class<VB> {
-        return ViewBindingUtil.resolveBindingClass(this)
-    }
+    protected open fun getBindingClass(): Class<VB> =
+        ViewBindingUtil.resolveBindingClass(this)
 
     protected open fun inflateBinding(
         inflater: LayoutInflater,
         parent: ViewGroup?,
         attachToParent: Boolean
-    ): VB {
-        return ViewBindingUtil.inflate(getBindingClass(), inflater, parent, attachToParent)
-    }
+    ): VB = ViewBindingUtil.inflate(getBindingClass(), inflater, parent, attachToParent)
 
     override fun getLayoutId(): Int = 0
 
@@ -44,9 +41,8 @@ abstract class BaseVbFragment<VM : BaseViewModel, VB : ViewBinding> :
         return b.root
     }
 
-    override fun getContentRoot(): View {
-        return checkNotNull(binding) { "binding is null" }.root
-    }
+    override fun getContentRoot(): View =
+        checkNotNull(binding) { "binding is null" }.root
 
     override fun onDestroyView() {
         super.onDestroyView()

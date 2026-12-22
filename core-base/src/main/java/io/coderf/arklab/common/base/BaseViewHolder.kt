@@ -22,8 +22,9 @@ open class BaseViewHolder<VB : ViewBinding>(itemView: View) : RecyclerView.ViewH
 
     private var bindingOrNull: VB? = null
 
+    /** item Binding；Header 若仅用原始 View 构造则不可访问。 */
     var binding: VB
-        get() = requireNotNull(bindingOrNull) {
+        get() = checkNotNull(bindingOrNull) {
             "ViewBinding unavailable: Header ViewHolder created with raw View has no binding"
         }
         private set(value) {

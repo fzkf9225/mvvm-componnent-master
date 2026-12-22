@@ -47,9 +47,7 @@ public class DownloadNotificationUtil extends ContextWrapper {
      * @param id 通知消息id
      */
     public void showNotification(int id) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            createNotificationChannel();
-        }
+        createNotificationChannel();
         mBuilder = new NotificationCompat.Builder(this, ConstantsHelper.DOWNLOAD_CHANNEL_ID);
         mBuilder.setTicker("开始下载");
         mBuilder.setOngoing(true);
@@ -61,7 +59,6 @@ public class DownloadNotificationUtil extends ContextWrapper {
         mManager.notify(id, mBuilder.build());
     }
 
-    @TargetApi(Build.VERSION_CODES.O)
     public void createNotificationChannel() {
         NotificationChannel channel = new NotificationChannel(ConstantsHelper.DOWNLOAD_CHANNEL_ID,
                 ConstantsHelper.DOWNLOAD_CHANNEL_NAME, NotificationManager.IMPORTANCE_DEFAULT);
@@ -115,36 +112,34 @@ public class DownloadNotificationUtil extends ContextWrapper {
      * @param apkFile 非 null 时通知可点击跳转安装；null 时仅展示文案
      */
     public void sendNotificationFullScreen(int notifyId, String title, String content, File apkFile) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(ConstantsHelper.DOWNLOAD_CHANNEL_ID,
-                    ConstantsHelper.DOWNLOAD_CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH);
-            mManager.createNotificationChannel(channel);
+        NotificationChannel channel = new NotificationChannel(ConstantsHelper.DOWNLOAD_CHANNEL_ID,
+                ConstantsHelper.DOWNLOAD_CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH);
+        mManager.createNotificationChannel(channel);
 
-            PendingIntent contentIntent = null;
-            if (apkFile != null) {
-                Intent i = new Intent(Intent.ACTION_VIEW);
-                i.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                Uri apkFileUri = FileProvider.getUriForFile(getApplicationContext(),
-                        getPackageName() + ".FileProvider", apkFile);
-                i.setDataAndType(apkFileUri, "application/vnd.android.package-archive");
-                int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                        ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                        : PendingIntent.FLAG_UPDATE_CURRENT;
-                contentIntent = PendingIntent.getActivity(this, 0, i, flags);
-            }
-            NotificationCompat.Builder notificationBuilder =
-                    new NotificationCompat.Builder(this, ConstantsHelper.DOWNLOAD_CHANNEL_ID)
-                            .setContentTitle(title)
-                            .setTicker(content)
-                            .setContentText(content)
-                            .setAutoCancel(true)
-                            .setSmallIcon(AppManager.getAppManager().getAppIcon(this))
-                            .setDefaults(Notification.DEFAULT_ALL)
-                            .setPriority(NotificationCompat.PRIORITY_HIGH)
-                            .setCategory(Notification.CATEGORY_STATUS)
-                            .setContentIntent(contentIntent);
-            mManager.notify(notifyId, notificationBuilder.build());
+        PendingIntent contentIntent = null;
+        if (apkFile != null) {
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            Uri apkFileUri = FileProvider.getUriForFile(getApplicationContext(),
+                    getPackageName() + ".FileProvider", apkFile);
+            i.setDataAndType(apkFileUri, "application/vnd.android.package-archive");
+            int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                    : PendingIntent.FLAG_UPDATE_CURRENT;
+            contentIntent = PendingIntent.getActivity(this, 0, i, flags);
         }
+        NotificationCompat.Builder notificationBuilder =
+                new NotificationCompat.Builder(this, ConstantsHelper.DOWNLOAD_CHANNEL_ID)
+                        .setContentTitle(title)
+                        .setTicker(content)
+                        .setContentText(content)
+                        .setAutoCancel(true)
+                        .setSmallIcon(AppManager.getAppManager().getAppIcon(this))
+                        .setDefaults(Notification.DEFAULT_ALL)
+                        .setPriority(NotificationCompat.PRIORITY_HIGH)
+                        .setCategory(Notification.CATEGORY_STATUS)
+                        .setContentIntent(contentIntent);
+        mManager.notify(notifyId, notificationBuilder.build());
     }
 
     public void clearAllNotification() {

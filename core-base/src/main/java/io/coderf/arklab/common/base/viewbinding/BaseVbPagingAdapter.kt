@@ -16,19 +16,15 @@ abstract class BaseVbPagingAdapter<T : Any, VB : ViewBinding>(
     diffCallback: DiffUtil.ItemCallback<T>
 ) : BaseHostPagingAdapter<T, VB>(diffCallback) {
 
-    protected open fun getBindingClass(): Class<VB> {
-        return ViewBindingUtil.resolveBindingClass(this)
-    }
+    protected open fun getBindingClass(): Class<VB> =
+        ViewBindingUtil.resolveBindingClass(this)
 
     protected open fun inflateBinding(
         inflater: LayoutInflater,
         parent: ViewGroup,
         attachToParent: Boolean
-    ): VB {
-        return ViewBindingUtil.inflate(getBindingClass(), inflater, parent, attachToParent)
-    }
+    ): VB = ViewBindingUtil.inflate(getBindingClass(), inflater, parent, attachToParent)
 
-    override fun inflateItemBinding(parent: ViewGroup, viewType: Int): VB {
-        return inflateBinding(LayoutInflater.from(parent.context), parent, false)
-    }
+    override fun inflateItemBinding(parent: ViewGroup, viewType: Int): VB =
+        inflateBinding(LayoutInflater.from(parent.context), parent, false)
 }

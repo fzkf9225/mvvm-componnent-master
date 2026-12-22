@@ -43,7 +43,7 @@ class DemoSmartFlowPagingFragment :
             }
         }
         // 详情结果：只观察，不在此 launch 请求
-        mViewModel.itemClickToast?.observe(viewLifecycleOwner) { toast ->
+        mViewModel.itemClickToast.observe(viewLifecycleOwner) { toast ->
             if (toast == null) {
                 return@observe
             }
@@ -51,12 +51,13 @@ class DemoSmartFlowPagingFragment :
         }
     }
 
-    override fun onItemClick(view: View?, item: NotificationMessageBean, position: Int) {
+    override fun onItemClick(view: View?, item: NotificationMessageBean?, position: Int) {
         super.onItemClick(view, item, position)
-        mViewModel.loadInfoById(item.id, position)
+        val data = item ?: return
+        mViewModel.loadInfoById(data.id, position)
     }
 
-    override fun onItemLongClick(view: View?, item: NotificationMessageBean, position: Int) {
+    override fun onItemLongClick(view: View?, item: NotificationMessageBean?, position: Int) {
         super.onItemLongClick(view, item, position)
         //不可以这样删除，因为这样值删除了列表项，但是真是数据没有删除
         ConfirmDialog(requireContext())

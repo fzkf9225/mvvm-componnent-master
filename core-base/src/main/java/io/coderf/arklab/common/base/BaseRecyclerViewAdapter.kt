@@ -31,19 +31,17 @@ abstract class BaseRecyclerViewAdapter<T, VDB : ViewBinding> :
     constructor(list: List<T>?) : super(list)
 
     @Suppress("UNCHECKED_CAST")
-    override fun inflateItemBinding(parent: ViewGroup, viewType: Int): VDB {
-        return DataBindingUtil.inflate(
+    override fun inflateItemBinding(parent: ViewGroup, viewType: Int): VDB =
+        DataBindingUtil.inflate(
             LayoutInflater.from(parent.context),
             getLayoutId(),
             parent,
             false
         ) as VDB
-    }
 
     @Suppress("UNCHECKED_CAST")
     override fun inflateHeaderBinding(parent: ViewGroup): VDB {
-        val headerId = headerViewId
-            ?: throw IllegalStateException("getHeaderViewId() is null")
+        val headerId = checkNotNull(headerViewId) { "getHeaderViewId() is null" }
         return DataBindingUtil.inflate(
             LayoutInflater.from(parent.context),
             headerId,

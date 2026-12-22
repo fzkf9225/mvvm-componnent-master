@@ -28,7 +28,7 @@ abstract class BaseHostRecyclerViewAdapter<T, VB : ViewBinding> :
 
     /** 列表数据源。 */
     @JvmField
-    protected val mList: MutableList<T> = ArrayList()
+    protected val mList: MutableList<T> = mutableListOf()
 
     companion object {
         const val TYPE_HEAD = 1
@@ -47,8 +47,6 @@ abstract class BaseHostRecyclerViewAdapter<T, VB : ViewBinding> :
     @JvmField
     var onHeaderViewClickListener: OnHeaderViewClickListener? = null
 
-    private var headerViewField: View? = null
-
     /** 无初始数据的构造，供 Java / Kotlin 子类 `super()` 调用。 */
     constructor() : super()
 
@@ -59,22 +57,18 @@ abstract class BaseHostRecyclerViewAdapter<T, VB : ViewBinding> :
         setList(list)
     }
 
-    open fun hasHeaderView(): Boolean {
-        return headerViewId != null || headerViewField != null
-    }
+    open fun hasHeaderView(): Boolean = headerViewId != null || headerView != null
 
-    open fun setHeaderView(headerView: View?) {
-        this.headerViewField = headerView
-        notifyItemInserted(0)
-    }
+    open fun getItem(position: Int): T = mList[position]
 
-    open fun getItem(position: Int): T {
-        return mList[position]
-    }
-
-    /** Header View；Java 侧仍为 `getHeaderView()`。 */
-    open val headerView: View?
-        get() = headerViewField
+    /**
+     * Header View。赋值时插入 header 项；对应 Java `getHeaderView()` / `setHeaderView(View)`。
+     */
+    open var headerView: View? = null
+        set(value) {
+            field = value
+            notifyItemInserted(0)
+        }
 
     open fun addAll(items: List<T>?) {
         if (items.isNullOrEmpty()) {
@@ -109,27 +103,21 @@ abstract class BaseHostRecyclerViewAdapter<T, VB : ViewBinding> :
 
     abstract fun onBindHolder(holder: BaseViewHolder<VB>, pos: Int)
 
-    override fun getItemCount(): Int {
-        val count = mList.size
-        return if (hasHeaderView()) count + 1 else count
-    }
+    override fun getItemCount(): Int =
+        if (hasHeaderView()) mList.size + 1 else mList.size
 
-    override fun getItemViewType(position: Int): Int {
-        if (hasHeaderView() && position == 0) {
-            return TYPE_HEAD
-        }
-        return TYPE_NORMAL
-    }
+    override fun getItemViewType(position: Int): Int =
+        if (hasHeaderView() && position == 0) TYPE_HEAD else TYPE_NORMAL
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): BaseViewHolder<VB> {
-        return when {
-            viewType == TYPE_HEAD && headerViewId != null -> {
+        return when (viewType) {
+            TYPE_HEAD if headerViewId != null -> {
                 @Suppress("UNCHECKED_CAST")
                 createHeaderViewHold(inflateHeaderBinding(parent)) as BaseViewHolder<VB>
             }
-            viewType == TYPE_HEAD && headerViewField != null -> {
+            TYPE_HEAD if headerView != null -> {
                 @Suppress("UNCHECKED_CAST")
-                createHeaderViewHold(headerViewField!!) as BaseViewHolder<VB>
+                createHeaderViewHold(checkNotNull(headerView)) as BaseViewHolder<VB>
             }
             else -> createViewHold(inflateItemBinding(parent, viewType))
         }
@@ -140,17 +128,14 @@ abstract class BaseHostRecyclerViewAdapter<T, VB : ViewBinding> :
     /** 默认头布局走 layoutId inflate；DB/VB 子类可覆盖。 */
     protected abstract fun inflateHeaderBinding(parent: ViewGroup): VB
 
-    protected open fun <HVDB : ViewBinding> createHeaderViewHold(binding: HVDB): BaseViewHolder<HVDB> {
-        return BaseViewHolder(binding, true, this)
-    }
+    protected open fun <HVDB : ViewBinding> createHeaderViewHold(binding: HVDB): BaseViewHolder<HVDB> =
+        BaseViewHolder(binding, true, this)
 
-    protected open fun createHeaderViewHold(headerView: View): BaseViewHolder<*> {
-        return BaseViewHolder<VB>(headerView, true, this)
-    }
+    protected open fun createHeaderViewHold(headerView: View): BaseViewHolder<*> =
+        BaseViewHolder<VB>(headerView, true, this)
 
-    protected open fun createViewHold(binding: VB): BaseViewHolder<VB> {
-        return BaseViewHolder(binding, this)
-    }
+    protected open fun createViewHold(binding: VB): BaseViewHolder<VB> =
+        BaseViewHolder(binding, this)
 
     @SuppressLint("NotifyDataSetChanged")
     open fun setList(list: List<T>?) {
@@ -166,8 +151,7 @@ abstract class BaseHostRecyclerViewAdapter<T, VB : ViewBinding> :
         get() = mList
 
     open fun setList(list: Array<T>?) {
-        val arrayList = if (list != null) ArrayList(list.asList()) else ArrayList()
-        setList(arrayList)
+        setList(list?.toList())
     }
 
     override fun onItemDismiss(position: Int) {
@@ -190,13 +174,12 @@ abstract class BaseHostRecyclerViewAdapter<T, VB : ViewBinding> :
     }
 
     /** adapter 位置 → mList 下标；点在 header 上返回 -1 */
-    private fun toDataIndex(adapterPosition: Int): Int {
-        return if (hasHeaderView()) {
+    private fun toDataIndex(adapterPosition: Int): Int =
+        if (hasHeaderView()) {
             if (adapterPosition <= 0) -1 else adapterPosition - 1
         } else {
             adapterPosition
         }
-    }
 
     open fun setOnItemClickListener(l: OnItemClickListener?) {
         mOnItemClickListener = l

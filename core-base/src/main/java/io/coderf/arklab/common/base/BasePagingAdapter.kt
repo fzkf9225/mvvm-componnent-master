@@ -19,14 +19,13 @@ abstract class BasePagingAdapter<T : Any, VDB : ViewBinding>(
 ) : BaseHostPagingAdapter<T, VDB>(diffCallback) {
 
     @Suppress("UNCHECKED_CAST")
-    override fun inflateItemBinding(parent: ViewGroup, viewType: Int): VDB {
-        return DataBindingUtil.inflate(
+    override fun inflateItemBinding(parent: ViewGroup, viewType: Int): VDB =
+        DataBindingUtil.inflate(
             LayoutInflater.from(parent.context),
             getLayoutId(),
             parent,
             false
         ) as VDB
-    }
 
     protected abstract fun getLayoutId(): Int
 }

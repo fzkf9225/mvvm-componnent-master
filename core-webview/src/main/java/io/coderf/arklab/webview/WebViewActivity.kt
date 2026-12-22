@@ -5,7 +5,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
@@ -14,12 +13,9 @@ import androidx.activity.OnBackPressedCallback
 import androidx.core.net.toUri
 import com.google.android.material.appbar.MaterialToolbar
 import dagger.hilt.android.AndroidEntryPoint
-import io.coderf.arklab.webview.BuildConfig
-import io.coderf.arklab.webview.R
 import io.coderf.arklab.common.base.BaseActivity
 import io.coderf.arklab.common.bean.base.ToolbarConfig
 import io.coderf.arklab.webview.databinding.WebViewBinding
-import io.coderf.arklab.webview.WebViewUrlTypeEnum
 import io.coderf.arklab.webview.helper.CordovaDialogsHelper
 import io.coderf.arklab.webview.helper.WebViewLocalUrlResolver
 import io.coderf.arklab.webview.helper.WebViewLocationEngine
@@ -29,8 +25,6 @@ import io.coderf.arklab.common.inter.QrScanBridgeLauncher
 import io.coderf.arklab.webview.chrome.ConfigurableWebViewClient
 import io.coderf.arklab.webview.chrome.NativeWebChromeClient
 import io.coderf.arklab.common.utils.theme.ThemeUtils
-import io.coderf.arklab.webview.WebViewViewModel
-import io.coderf.arklab.webview.WebViewConfig
 import io.coderf.arklab.webview.bridge.BridgeCodes
 import io.coderf.arklab.webview.bridge.BridgeHost
 import io.coderf.arklab.webview.bridge.BridgePluginHub

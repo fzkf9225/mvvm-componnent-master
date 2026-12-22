@@ -160,102 +160,68 @@ open class BaseException : RuntimeException {
         errorType.code
     )
 
-    override fun toString(): String {
-        return "BaseException{" +
-                "errorMsg='" + errorMsg + '\'' +
-                ", errorCode='" + errorCode + '\'' +
-                '}'
-    }
+    override fun toString(): String =
+        "BaseException{errorMsg='$errorMsg', errorCode='$errorCode'}"
 
     companion object {
         /** 解析失败。 */
         @JvmStatic
-        fun asParseError(cause: Throwable?): BaseException {
-            return BaseException(ErrorType.PARSE_ERROR, cause)
-        }
+        fun asParseError(cause: Throwable?) = BaseException(ErrorType.PARSE_ERROR, cause)
 
         /** 网络异常。 */
         @JvmStatic
-        fun asNetworkError(cause: Throwable?): BaseException {
-            return BaseException(ErrorType.BAD_NETWORK, cause)
-        }
+        fun asNetworkError(cause: Throwable?) = BaseException(ErrorType.BAD_NETWORK, cause)
 
         /** 连接失败。 */
         @JvmStatic
-        fun asConnectError(cause: Throwable?): BaseException {
-            return BaseException(ErrorType.CONNECT_ERROR, cause)
-        }
+        fun asConnectError(cause: Throwable?) = BaseException(ErrorType.CONNECT_ERROR, cause)
 
         /** 请求超时。 */
         @JvmStatic
-        fun asTimeoutError(cause: Throwable?): BaseException {
-            return BaseException(ErrorType.CONNECT_TIMEOUT, cause)
-        }
+        fun asTimeoutError(cause: Throwable?) = BaseException(ErrorType.CONNECT_TIMEOUT, cause)
 
         /** Token 过期。 */
         @JvmStatic
-        fun asTokenError(): BaseException {
-            return BaseException(ErrorType.TOKEN_ERROR)
-        }
+        fun asTokenError() = BaseException(ErrorType.TOKEN_ERROR)
 
         /** 未授权。 */
         @JvmStatic
-        fun asUnauthorized(): BaseException {
-            return BaseException(ErrorType.UNAUTHORIZED)
-        }
+        fun asUnauthorized() = BaseException(ErrorType.UNAUTHORIZED)
 
         /** 登录失败。 */
         @JvmStatic
-        fun asLoginFailed(): BaseException {
-            return BaseException(ErrorType.LOGIN_FAILED)
-        }
+        fun asLoginFailed() = BaseException(ErrorType.LOGIN_FAILED)
 
         /** 文件上传失败。 */
         @JvmStatic
-        fun asFileUploadError(cause: Throwable?): BaseException {
-            return BaseException(ErrorType.FILE_UPLOAD_ERROR, cause)
-        }
+        fun asFileUploadError(cause: Throwable?) = BaseException(ErrorType.FILE_UPLOAD_ERROR, cause)
 
         /** 文件不存在。 */
         @JvmStatic
-        fun asFileNotFound(): BaseException {
-            return BaseException(ErrorType.FILE_NOT_FOUND)
-        }
+        fun asFileNotFound() = BaseException(ErrorType.FILE_NOT_FOUND)
 
         /** 权限不足。 */
         @JvmStatic
-        fun asPermissionDenied(): BaseException {
-            return BaseException(ErrorType.PERMISSION_DENIED)
-        }
+        fun asPermissionDenied() = BaseException(ErrorType.PERMISSION_DENIED)
 
         /** 位置权限未授权。 */
         @JvmStatic
-        fun asLocationPermissionDenied(): BaseException {
-            return BaseException(ErrorType.LOCATION_PERMISSION_DENIED)
-        }
+        fun asLocationPermissionDenied() = BaseException(ErrorType.LOCATION_PERMISSION_DENIED)
 
         /** 业务错误。 */
         @JvmStatic
-        fun asBusinessError(customMsg: String?): BaseException {
-            return BaseException(ErrorType.BUSINESS_ERROR, customMsg)
-        }
+        fun asBusinessError(customMsg: String?) = BaseException(ErrorType.BUSINESS_ERROR, customMsg)
 
         /** 操作不允许。 */
         @JvmStatic
-        fun asOperationNotAllowed(): BaseException {
-            return BaseException(ErrorType.OPERATION_NOT_ALLOWED)
-        }
+        fun asOperationNotAllowed() = BaseException(ErrorType.OPERATION_NOT_ALLOWED)
 
         /** 网络不可用。 */
         @JvmStatic
-        fun asNetworkUnavailable(): BaseException {
-            return BaseException(ErrorType.NETWORK_UNAVAILABLE)
-        }
+        fun asNetworkUnavailable() = BaseException(ErrorType.NETWORK_UNAVAILABLE)
 
         /** 系统繁忙。 */
         @JvmStatic
-        fun asSystemBusy(): BaseException {
-            return BaseException(ErrorType.SYSTEM_BUSY)
-        }
+        fun asSystemBusy() = BaseException(ErrorType.SYSTEM_BUSY)
     }
 }

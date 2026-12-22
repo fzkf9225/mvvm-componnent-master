@@ -11,7 +11,7 @@ import io.coderf.arklab.common.base.host.BaseHostActivity
  * Activity MVVM 基类（ViewBinding 轨）。
  *
  * 与 [io.coderf.arklab.common.base.BaseActivity] 共享 [BaseHostActivity]（含 ToolbarShell）。
- * 子类写成 `extends BaseVbActivity<XxxVM, ActivityXxxBinding>` 即可。
+ * 子类写成 `BaseVbActivity<XxxVM, ActivityXxxBinding>` 即可。
  *
  * 不能用 `binding.javaClass`：inflate 执行时 binding 尚未赋值。
  *
@@ -25,18 +25,15 @@ abstract class BaseVbActivity<VM : BaseViewModel, VB : ViewBinding> :
     protected lateinit var binding: VB
 
     /** 默认从泛型实参解析；中间层未钉死 Binding 类型时可 override。 */
-    protected open fun getBindingClass(): Class<VB> {
-        return ViewBindingUtil.resolveBindingClass(this)
-    }
+    protected open fun getBindingClass(): Class<VB> =
+        ViewBindingUtil.resolveBindingClass(this)
 
     /** 默认走 [ViewBindingUtil.inflate]；特殊场景可 override。 */
     protected open fun inflateBinding(
         inflater: LayoutInflater,
         parent: ViewGroup?,
         attachToParent: Boolean
-    ): VB {
-        return ViewBindingUtil.inflate(getBindingClass(), inflater, parent, attachToParent)
-    }
+    ): VB = ViewBindingUtil.inflate(getBindingClass(), inflater, parent, attachToParent)
 
     /** ViewBinding 不依赖 layout id；默认 0。仍保留 Host 链上的 getLayoutId。 */
     override fun getLayoutId(): Int = 0
@@ -46,12 +43,9 @@ abstract class BaseVbActivity<VM : BaseViewModel, VB : ViewBinding> :
     }
 
     override fun attachContentAsRoot() {
-        val b = inflateBinding(layoutInflater, null, false)
-        binding = b
-        setContentView(b.root)
+        binding = inflateBinding(layoutInflater, null, false)
+        setContentView(binding.root)
     }
 
-    override fun getContentRoot(): View {
-        return binding.root
-    }
+    override fun getContentRoot(): View = binding.root
 }

@@ -3,7 +3,6 @@ package io.coderf.arklab.common.base
 import io.coderf.arklab.common.repository.IRepository
 import io.coderf.arklab.core.request.LoadingCancelPolicy
 import io.coderf.arklab.core.request.RequestUi
-import io.coderf.arklab.core.utils.CollectionUtil
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 import io.reactivex.rxjava3.disposables.Disposable
 import org.reactivestreams.Subscription
@@ -27,7 +26,7 @@ abstract class BaseRepository : IRepository {
     protected var compositeDisposable: CompositeDisposable = CompositeDisposable()
 
     /** Flowable Subscription 总表。 */
-    protected val subscriptionList: MutableList<Subscription> = ArrayList()
+    protected val subscriptionList: MutableList<Subscription> = mutableListOf()
 
     /**
      * 可被用户取消 Loading 时一并 dispose 的 Disposable 组。
@@ -36,7 +35,7 @@ abstract class BaseRepository : IRepository {
     private var cancellableDisposables: CompositeDisposable = CompositeDisposable()
 
     /** 可被用户取消 Loading 时一并 cancel 的 Subscription 组。 */
-    private val cancellableSubscriptions: MutableList<Subscription> = ArrayList()
+    private val cancellableSubscriptions: MutableList<Subscription> = mutableListOf()
 
     /** 当前请求 UI；未绑定时为 null。 */
     var requestUi: RequestUi? = null
@@ -58,13 +57,11 @@ abstract class BaseRepository : IRepository {
      * @param disposable 本次请求订阅
      */
     fun addCancellableDisposable(disposable: Disposable?) {
-        if (disposable == null) {
-            return
-        }
+        val target = disposable ?: return
         if (cancellableDisposables.isDisposed) {
             cancellableDisposables = CompositeDisposable()
         }
-        cancellableDisposables.add(disposable)
+        cancellableDisposables.add(target)
     }
 
     /**
@@ -73,10 +70,7 @@ abstract class BaseRepository : IRepository {
      * @param subscription 本次请求订阅
      */
     fun addCancellableSubscription(subscription: Subscription?) {
-        if (subscription == null) {
-            return
-        }
-        cancellableSubscriptions.add(subscription)
+        subscription?.let(cancellableSubscriptions::add)
     }
 
     /**
@@ -89,7 +83,7 @@ abstract class BaseRepository : IRepository {
         disposable: Disposable?,
         policy: LoadingCancelPolicy?
     ) {
-        if (disposable == null || policy == null || policy == LoadingCancelPolicy.None) {
+        if (policy == null || policy == LoadingCancelPolicy.None) {
             return
         }
         addCancellableDisposable(disposable)
@@ -105,7 +99,7 @@ abstract class BaseRepository : IRepository {
         subscription: Subscription?,
         policy: LoadingCancelPolicy?
     ) {
-        if (subscription == null || policy == null || policy == LoadingCancelPolicy.None) {
+        if (policy == null || policy == LoadingCancelPolicy.None) {
             return
         }
         addCancellableSubscription(subscription)
@@ -119,13 +113,9 @@ abstract class BaseRepository : IRepository {
         if (!cancellableDisposables.isDisposed) {
             cancellableDisposables.clear()
         }
-        if (CollectionUtil.isNotEmpty(cancellableSubscriptions)) {
-            for (subscription in ArrayList(cancellableSubscriptions)) {
-                try {
-                    subscription.cancel()
-                } catch (_: Throwable) {
-                    // 忽略已取消等情况
-                }
+        if (cancellableSubscriptions.isNotEmpty()) {
+            cancellableSubscriptions.toList().forEach { subscription ->
+                runCatching { subscription.cancel() }
             }
             cancellableSubscriptions.clear()
         }
@@ -144,7 +134,7 @@ abstract class BaseRepository : IRepository {
     override fun clear() {
         cancelCancellableRequests()
         compositeDisposable.clear()
-        if (CollectionUtil.isNotEmpty(subscriptionList)) {
+        if (subscriptionList.isNotEmpty()) {
             subscriptionList.forEach { it.cancel() }
             subscriptionList.clear()
         }

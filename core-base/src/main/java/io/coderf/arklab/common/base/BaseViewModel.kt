@@ -3,6 +3,7 @@ package io.coderf.arklab.common.base
 import android.annotation.SuppressLint
 import android.app.Application
 import androidx.lifecycle.viewModelScope
+import io.coderf.arklab.common.base.host.BaseHostViewModel
 import io.coderf.arklab.core.bean.RequestOptions
 import io.coderf.arklab.core.bean.RequestResult
 import io.coderf.arklab.core.request.AppError
@@ -57,7 +58,7 @@ import kotlinx.coroutines.withContext
  */
 open class BaseViewModel(
     application: Application
-) : BaseViewViewModel(application) {
+) : BaseHostViewModel(application) {
 
     /**
      * 请求 UI 状态宿主，与 ViewModel 同生命周期；页面重建只重新 bind，不重建 Host。
@@ -65,20 +66,15 @@ open class BaseViewModel(
     val networkRequestUiHost: NetworkRequestUiHost = NetworkRequestUiHost()
 
     /**
-     * 与遮罩 Loading 绑定的协程 Job 登记表。
+     * 与遮罩 Loading 绑定的协程 Job 登记表（一般由 [launchRequest] 间接使用）。
      */
-    private val uiRequestTracker: UiRequestTracker = UiRequestTracker()
+    val uiRequestTracker: UiRequestTracker = UiRequestTracker()
 
     @SuppressLint("EmptySuperCall")
     override fun onCleared() {
         uiRequestTracker.clear()
         super.onCleared()
     }
-
-    /**
-     * UI 请求 Job 登记表（一般由 [launchRequest] 间接使用）。
-     */
-    fun getUiRequestTracker(): UiRequestTracker = uiRequestTracker
 
     /**
      * 登记可随 [cancelUiRequests] 取消的 Job。

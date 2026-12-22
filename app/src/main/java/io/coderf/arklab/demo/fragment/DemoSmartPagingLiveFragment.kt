@@ -82,7 +82,7 @@ class DemoSmartPagingLiveFragment :
         super.initData(bundle)
         viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                mViewModel.dataFlow?.collect { pagingData ->
+                mViewModel.dataFlow.collect { pagingData ->
                     adapter?.submitData(viewLifecycleOwner.lifecycle, pagingData)
                 }
             }
@@ -131,22 +131,24 @@ class DemoSmartPagingLiveFragment :
     }
 
     override fun onRefresh(refreshLayout: RefreshLayout) {
-        refreshLayout?.let { onLoadMore(it) }
+        onLoadMore(refreshLayout)
     }
 
-    override fun onItemClick(view: View?, item: LocalChatMessage, position: Int) {
+    override fun onItemClick(view: View?, item: LocalChatMessage?, position: Int) {
         super.onItemClick(view, item, position)
-        val side = if (item.isMine) "我" else "对方"
-        showToast("$side：${item.content}")
+        val data = item ?: return
+        val side = if (data.isMine) "我" else "对方"
+        showToast("$side：${data.content}")
     }
 
-    override fun onItemLongClick(view: View?, item: LocalChatMessage, position: Int) {
+    override fun onItemLongClick(view: View?, item: LocalChatMessage?, position: Int) {
         super.onItemLongClick(view, item, position)
+        val data = item ?: return
         ConfirmDialog(requireContext())
             .setPositiveText("删除")
             .setMessage("从本地 Room 删除这条消息？")
             .setOnPositiveClickListener {
-                mViewModel.deleteMessage(item) { result ->
+                mViewModel.deleteMessage(data) { result ->
                     if (result is RequestResult.Success) {
                         mViewModel.refreshData()
                         adapter?.refresh()

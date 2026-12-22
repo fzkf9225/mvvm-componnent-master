@@ -24,7 +24,6 @@ import io.coderf.arklab.common.widget.customview.CustomSearchEditText
  */
 abstract class BaseSearchActivity<VM : BaseViewModel> :
     BaseVbActivity<VM, BaseSearchActivityBinding>(),
-    View.OnClickListener,
     CustomSearchEditText.OnInputSubmitListener {
 
     /** 当前搜索关键字；清空时为 null。 */
@@ -32,7 +31,9 @@ abstract class BaseSearchActivity<VM : BaseViewModel> :
 
     override fun initView(savedInstanceState: Bundle?) {
         binding.searchView.inputSearch.setOnInputSubmitListener(this)
-        binding.searchView.search.setOnClickListener(this)
+        binding.searchView.search.setOnClickListener {
+            keywordsLiveData.value = binding.searchView.inputSearch.text?.toString()
+        }
     }
 
     /**
@@ -41,18 +42,12 @@ abstract class BaseSearchActivity<VM : BaseViewModel> :
      * @param hint item 提示文字
      * @param onClickListener 点击事件回调
      */
-    fun addMenuView(hint: String, onClickListener: View.OnClickListener) {
+    fun addMenuView(hint: String, onClickListener: View.OnClickListener?) {
         val view = LayoutInflater.from(this).inflate(R.layout.option_item, null)
         binding.searchView.llMenu.addView(view)
         val tvOptionMenu = view.findViewById<MaterialTextView>(R.id.tv_option_menu)
         tvOptionMenu.hint = hint
         tvOptionMenu.setOnClickListener(onClickListener)
-    }
-
-    override fun onClick(v: View) {
-        if (R.id.search == v.id) {
-            keywordsLiveData.value = binding.searchView.inputSearch.text?.toString()
-        }
     }
 
     override fun onInputSubmit(query: String) {

@@ -125,7 +125,7 @@ open class BaseRxViewModel(
     }
 
     private fun closeLoadingIfNeeded(ticket: LoadingTicket) {
-        if (ticket.isActive()) {
+        if (ticket.isActive) {
             networkRequestUiHost.closeLoading(ticket)
         }
     }

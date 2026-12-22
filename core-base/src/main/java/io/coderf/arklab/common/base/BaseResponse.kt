@@ -51,11 +51,6 @@ class BaseResponse<T> {
     @SerializedName("data")
     var data: T? = null
 
-    override fun toString(): String {
-        return "BaseResponse{" +
-                "code='" + code + '\'' +
-                ", message='" + message + '\'' +
-                ", data=" + data +
-                '}'
-    }
+    override fun toString(): String =
+        "BaseResponse{code='$code', message='$message', data=$data}"
 }

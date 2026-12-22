@@ -54,11 +54,16 @@ abstract class BaseHostSmartPagingFragment<VM : BasePagingViewModel, T : Any> :
     /** 分页 Adapter；[initView] 之后可用。 */
     var adapter: BaseHostPagingAdapter<T, *>? = null
 
+    /** 正文根 View；[inflateContent] 时缓存，供 [getContentRoot] 与控件查找使用。 */
     private var contentRoot: View? = null
 
+    /** Paging 加载状态 Footer；[createdHeaderFootAdapter] 时创建，控制「没有更多」提示。 */
     private var pagingFooter: PagingFooterAdapter? = null
+    /** 「没有更多」提示视口监听是否已挂接（[installNoMoreHintWatch] / [removeNoMoreHintWatch]）。 */
     private var noMoreHintWatchInstalled = false
+    /** 提示同步 Runnable 是否已提交，避免 [scheduleNoMoreHintSync] 重复 post。 */
     private var noMoreHintSyncPosted = false
+    /** 提示高度测量未就绪时的重试计数；最多重试 2 次后回退判定。 */
     private var noMoreHintMeasureRetries = 0
 
     override fun getLayoutId(): Int = R.layout.base_smart_paging
@@ -73,10 +78,8 @@ abstract class BaseHostSmartPagingFragment<VM : BasePagingViewModel, T : Any> :
         return root
     }
 
-    override fun getContentRoot(): View {
-        return contentRoot
-            ?: throw IllegalStateException("contentRoot is null; inflateContent not called")
-    }
+    override fun getContentRoot(): View =
+        checkNotNull(contentRoot) { "contentRoot is null; inflateContent not called" }
 
     /** 供 VB 子类在自定义 inflate 后登记 root。 */
     protected open fun setContentRoot(root: View) {
@@ -88,40 +91,36 @@ abstract class BaseHostSmartPagingFragment<VM : BasePagingViewModel, T : Any> :
     }
 
     override fun initView(savedInstanceState: Bundle?) {
-        val root = getContentRoot()
-        val rv = root.findViewById<RecyclerView>(R.id.mRecyclerview)
-        val empty = root.findViewById<EmptyLayout>(R.id.mEmptyLayout)
-        val refresh = root.findViewById<SmartRefreshLayout>(R.id.smartFreshLayout)
-        mRecyclerView = rv
-        emptyLayout = empty
-        refreshLayout = refresh
+        mRecyclerView = contentRoot?.findViewById(R.id.mRecyclerview)
+        emptyLayout = contentRoot?.findViewById(R.id.mEmptyLayout)
+        refreshLayout = contentRoot?.findViewById(R.id.smartFreshLayout)
         applyEmptyLayoutLoadingConfig()
         val ad = getRecyclerAdapter()
         adapter = ad
-        rv.layoutManager = createLayoutManager()
+        mRecyclerView?.layoutManager = createLayoutManager()
         if (!hideRecycleViewDivider()) {
-            rv.addItemDecoration(createDivider())
+            mRecyclerView?.addItemDecoration(createDivider())
         }
         ad.setOnAdapterListener(this)
-        rv.adapter = createdHeaderFootAdapter()
+        mRecyclerView?.adapter = createdHeaderFootAdapter()
         installNoMoreHintWatch()
 
-        empty.setOnEmptyLayoutClickListener(this)
-        refresh.setOnRefreshListener(this)
+        emptyLayout?.setOnEmptyLayoutClickListener(this)
+        refreshLayout?.setOnRefreshListener(this)
         ad.addLoadStateListener(loadStateListener)
         setViewState(EmptyLayout.State.NETWORK_LOADING)
     }
 
     protected open fun createdHeaderFootAdapter(): ConcatAdapter {
-        val ad = requireNotNull(adapter) { "adapter is null" }
-        val empty = requireNotNull(emptyLayout) { "emptyLayout is null" }
+        val ad = checkNotNull(adapter) { "adapter is null" }
+        val empty = checkNotNull(emptyLayout) { "emptyLayout is null" }
         val footer = PagingFooterAdapter(
             { ad.retry() },
             ad,
             empty.config
         )
-        footer.setLoadMoreEnabled(mViewModel.isLoadMoreEnabled)
-        footer.setHideEndHintUntilOverflow(hideNoMoreHintWhenNotFullScreen())
+        footer.isLoadMoreEnabled = mViewModel.isLoadMoreEnabled
+        footer.isHideEndHintUntilOverflow = hideNoMoreHintWhenNotFullScreen()
         pagingFooter = footer
         val header = ad.pagingHeaderAdapter
         val mainWithFooter = ad.withLoadStateFooter(footer)
@@ -159,14 +158,10 @@ abstract class BaseHostSmartPagingFragment<VM : BasePagingViewModel, T : Any> :
         scheduleNoMoreHintSync()
     }
 
-    protected open fun shouldShowEmptyLayoutOnRefreshError(): Boolean {
-        val ad = adapter
-        return ad != null && ad.contentItemCount == 0 && isInitialLoadingVisible()
-    }
+    protected open fun shouldShowEmptyLayoutOnRefreshError(): Boolean =
+        adapter?.contentItemCount == 0 && isInitialLoadingVisible()
 
-    protected open fun isInitialLoadingVisible(): Boolean {
-        return emptyLayout?.isLoading == true
-    }
+    protected open fun isInitialLoadingVisible(): Boolean = emptyLayout?.isLoading == true
 
     protected open fun enableSkeletonLoading(): Boolean = false
 
@@ -194,18 +189,16 @@ abstract class BaseHostSmartPagingFragment<VM : BasePagingViewModel, T : Any> :
     protected open val recyclerView: RecyclerView?
         get() = mRecyclerView
 
-    protected open fun createLayoutManager(): RecyclerView.LayoutManager {
-        return LinearLayoutManager(activity)
-    }
+    protected open fun createLayoutManager(): RecyclerView.LayoutManager =
+        LinearLayoutManager(activity)
 
-    protected open fun createDivider(): RecyclerView.ItemDecoration {
-        return RecycleViewDivider(
+    protected open fun createDivider(): RecyclerView.ItemDecoration =
+        RecycleViewDivider(
             requireContext(),
             LinearLayoutManager.VERTICAL,
             DensityUtil.dp2px(requireActivity(), 1f),
             ThemeAttrs.outlineVariant(requireActivity())
         )
-    }
 
     protected open fun hideRecycleViewDivider(): Boolean = false
 
@@ -371,11 +364,11 @@ abstract class BaseHostSmartPagingFragment<VM : BasePagingViewModel, T : Any> :
         adapter?.refresh()
     }
 
-    override fun onItemClick(view: View?, item: T, position: Int) {
+    override fun onItemClick(view: View?, item: T?, position: Int) {
         // default no-op
     }
 
-    override fun onItemLongClick(view: View?, item: T, position: Int) {
+    override fun onItemLongClick(view: View?, item: T?, position: Int) {
         // default no-op
     }
 

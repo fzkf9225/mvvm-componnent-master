@@ -43,7 +43,7 @@ class SpeakSmartPagingFragment :
         super.initData(bundle)
         viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                mViewModel.dataFlow?.collect { pagingData ->
+                mViewModel.dataFlow.collect { pagingData ->
                     adapter?.submitData(viewLifecycleOwner.lifecycle, pagingData)
                 }
             }
@@ -51,21 +51,23 @@ class SpeakSmartPagingFragment :
         refreshLayout?.let { onRefresh(it) }
     }
 
-    override fun onItemClick(view: View?, item: VoiceMessage, position: Int) {
+    override fun onItemClick(view: View?, item: VoiceMessage?, position: Int) {
         super.onItemClick(view, item, position)
-        val path = item.filePath
+        val data = item ?: return
+        val path = data.filePath
         if (path.isNullOrBlank() || view == null) return
         view.findViewById<SpeakerView>(R.id.speakerView)?.start(path)
     }
 
-    override fun onItemLongClick(view: View?, item: VoiceMessage, position: Int) {
+    override fun onItemLongClick(view: View?, item: VoiceMessage?, position: Int) {
         super.onItemLongClick(view, item, position)
+        val data = item ?: return
         ConfirmDialog(requireContext())
             .setPositiveText("删除")
             .setNegativeText("取消")
             .setMessage("删除这条语音？")
             .setOnPositiveClickListener {
-                mViewModel.delete(item) { result ->
+                mViewModel.delete(data) { result ->
                     if (result is RequestResult.Success) {
                         showToast("已删除")
                         refreshLayout?.let { onRefresh(it) }

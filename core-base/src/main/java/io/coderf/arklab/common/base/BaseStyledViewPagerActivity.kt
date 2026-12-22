@@ -26,35 +26,31 @@ abstract class BaseStyledViewPagerActivity<VM : BaseViewModel, VB : ViewBinding>
     BaseVbActivity<VM, VB>() {
 
     /** ViewPager2；[initView] 之后可用。 */
-    protected var mBaseViewPager: ViewPager2? = null
+    protected lateinit var mBaseViewPager: ViewPager2
 
     /** StyledTabLayout；[initView] 之后可用。 */
-    protected var tabLayout: StyledTabLayout? = null
+    protected lateinit var tabLayout: StyledTabLayout
 
     /** Tab 容器；[initView] 之后可用。 */
-    protected var llTab: LinearLayout? = null
+    protected lateinit var llTab: LinearLayout
 
     /** 页面 Adapter；[initView] 之后可用。 */
-    protected var adapter: BaseViewPagerAdapter? = null
+    protected lateinit var adapter: BaseViewPagerAdapter
 
     private var tabLayoutMediator: TabLayoutMediator? = null
 
     override fun initView(savedInstanceState: Bundle?) {
         val root = binding.root
-        val pager = root.findViewById<ViewPager2>(R.id.viewpager)
-        val tabs = root.findViewById<StyledTabLayout>(R.id.tabLayout)
-        val tabContainer = root.findViewById<LinearLayout>(R.id.ll_tab)
-        mBaseViewPager = pager
-        tabLayout = tabs
-        llTab = tabContainer
-        val pageAdapter = createAdapter()
-        adapter = pageAdapter
-        pager.adapter = pageAdapter
-        val mediator = TabLayoutMediator(tabs, pager, tabConfigurationStrategy)
+        mBaseViewPager = checkNotNull(root.findViewById(R.id.viewpager))
+        tabLayout = checkNotNull(root.findViewById(R.id.tabLayout))
+        llTab = checkNotNull(root.findViewById(R.id.ll_tab))
+        adapter = createAdapter()
+        mBaseViewPager.adapter = adapter
+        val mediator = TabLayoutMediator(tabLayout, mBaseViewPager, tabConfigurationStrategy)
         tabLayoutMediator = mediator
         mediator.attach()
-        tabs.applyStylesToAllTabs()
-        pager.setCurrentItem(0, false)
+        tabLayout.applyStylesToAllTabs()
+        mBaseViewPager.setCurrentItem(0, false)
     }
 
     override fun onDestroy() {
@@ -64,25 +60,24 @@ abstract class BaseStyledViewPagerActivity<VM : BaseViewModel, VB : ViewBinding>
     }
 
     /** 创建 ViewPager Adapter；子类可替换。 */
-    protected open fun createAdapter(): BaseViewPagerAdapter {
-        return BaseViewPagerAdapter(supportFragmentManager, lifecycle, getPagers())
-    }
+    protected open fun createAdapter(): BaseViewPagerAdapter =
+        BaseViewPagerAdapter(supportFragmentManager, lifecycle, getPagers())
 
     /** 当前 ViewPager2；[initView] 之后可用。 */
-    fun getViewPager(): ViewPager2? = mBaseViewPager
+    val viewPager: ViewPager2
+        get() = mBaseViewPager
 
     /** Tab 容器；[initView] 之后可用。 */
-    fun getLayoutTab(): LinearLayout? = llTab
+    val layoutTab: LinearLayout
+        get() = llTab
 
-    /** 当前页下标；ViewPager 未就绪时为 0。 */
-    protected open fun getCurrentItem(): Int {
-        return mBaseViewPager?.currentItem ?: 0
-    }
+    /** 当前页下标。 */
+    protected open fun getCurrentItem(): Int = mBaseViewPager.currentItem
 
     /** tabLayout 与 ViewPager 联动回调。 */
     protected var tabConfigurationStrategy =
         TabLayoutMediator.TabConfigurationStrategy { tab, position ->
-            tab.setText(adapter?.pagerInfo?.get(position)?.title)
+            tab.setText(adapter.pagerInfo[position].title)
         }
 
     /** 子类返回 Tab 标题与 Fragment 映射。 */

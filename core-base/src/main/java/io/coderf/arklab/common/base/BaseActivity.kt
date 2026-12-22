@@ -37,7 +37,5 @@ abstract class BaseActivity<VM : BaseViewModel, VDB : ViewDataBinding> :
         binding = b
     }
 
-    override fun getContentRoot(): View {
-        return binding.root
-    }
+    override fun getContentRoot(): View = binding.root
 }

@@ -48,18 +48,12 @@ public class DownloadUtil {
             return;
         }
         Intent i = new Intent(Intent.ACTION_VIEW);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            i.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-            Uri apkFileUri = FileProvider.getUriForFile(mContext.getApplicationContext(),
-                    mContext.getPackageName() + ".FileProvider", apkFile);
-            i.setDataAndType(apkFileUri, "application/vnd.android.package-archive");
-            DownloadNotificationUtil downloadNotificationUtils = new DownloadNotificationUtil(mContext.getApplicationContext());
-            downloadNotificationUtils.sendNotificationFullScreen(new Random().nextInt(), title, content, apkFile);
-        } else {
-            i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            i.setDataAndType(Uri.parse("file://" + apkFile.toString()),
-                    "application/vnd.android.package-archive");
-        }
+        i.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        Uri apkFileUri = FileProvider.getUriForFile(mContext.getApplicationContext(),
+                mContext.getPackageName() + ".FileProvider", apkFile);
+        i.setDataAndType(apkFileUri, "application/vnd.android.package-archive");
+        DownloadNotificationUtil downloadNotificationUtils = new DownloadNotificationUtil(mContext.getApplicationContext());
+        downloadNotificationUtils.sendNotificationFullScreen(new Random().nextInt(), title, content, apkFile);
         mContext.startActivity(i);
     }
 }

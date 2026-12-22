@@ -23,17 +23,14 @@ abstract class BaseVbSmartPagingFragment<
     /** 自定义壳 ViewBinding。inflate 之后、[onDestroyView] 之前可用。 */
     protected var binding: VB? = null
 
-    protected open fun getBindingClass(): Class<VB> {
-        return ViewBindingUtil.resolveBindingClass(this)
-    }
+    protected open fun getBindingClass(): Class<VB> =
+        ViewBindingUtil.resolveBindingClass(this)
 
     protected open fun inflateBinding(
         inflater: LayoutInflater,
         parent: ViewGroup?,
         attachToParent: Boolean
-    ): VB {
-        return ViewBindingUtil.inflate(getBindingClass(), inflater, parent, attachToParent)
-    }
+    ): VB = ViewBindingUtil.inflate(getBindingClass(), inflater, parent, attachToParent)
 
     override fun inflateContent(
         inflater: LayoutInflater,

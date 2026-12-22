@@ -37,9 +37,7 @@ public class NoticeNotificationUtil extends ContextWrapper {
      * @param id 通知消息id
      */
     public NotificationCompat.Builder showNotification(int id, String title, String content, Intent intent, boolean isVibrate, boolean hasSound, int importance) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            createNotificationChannel(isVibrate, hasSound, importance);
-        }
+        createNotificationChannel(isVibrate, hasSound, importance);
         PendingIntent contentIntent = null;
         if (intent != null) {
             int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -80,7 +78,6 @@ public class NoticeNotificationUtil extends ContextWrapper {
         return showNotification(id, title, content, null, false, false, importance);
     }
 
-    @TargetApi(Build.VERSION_CODES.O)
     public void createNotificationChannel(boolean isVibrate, boolean hasSound, int importance) {
         NotificationChannel channel = new NotificationChannel(ConstantsHelper.NOTICE_CHANNEL_ID,
                 ConstantsHelper.NOTICE_CHANNEL_NAME, importance);

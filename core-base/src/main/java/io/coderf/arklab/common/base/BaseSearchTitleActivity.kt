@@ -1,7 +1,6 @@
 package io.coderf.arklab.common.base
 
 import android.os.Bundle
-import android.view.View
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.MutableLiveData
 import androidx.viewbinding.ViewBinding
@@ -29,15 +28,12 @@ abstract class BaseSearchTitleActivity<VM : BaseViewModel, VB : ViewBinding> :
     BaseVbActivity<VM, VB>() {
 
     /** 搜索标题栏外壳 Binding；[initToolbar] 之后可用。 */
-    protected var searchBinding: BaseActivityTitleSearchBinding? = null
+    protected lateinit var searchBinding: BaseActivityTitleSearchBinding
 
     /** 当前搜索关键字；清空时为 null。 */
     val keywordsLiveData = MutableLiveData<String>()
 
-    override fun hasToolBar(): Boolean {
-        // 使用独立 search 外壳，不走 base_activity_constraint
-        return false
-    }
+    override fun hasToolBar(): Boolean = false
 
     override fun initToolbar() {
         val shell = BaseActivityTitleSearchBinding.inflate(layoutInflater)
@@ -66,7 +62,7 @@ abstract class BaseSearchTitleActivity<VM : BaseViewModel, VB : ViewBinding> :
      * 将原布局 DataBinding 表达式改为命令式赋值，契约与 ToolbarConfig 字段一致。
      */
     protected open fun applySearchShellConfig(config: ToolbarConfig) {
-        val shell = searchBinding ?: return
+        val shell = searchBinding
         shell.searchToolBar.setBackgroundColor(
             ContextCompat.getColor(this, config.bgColor)
         )
@@ -79,8 +75,7 @@ abstract class BaseSearchTitleActivity<VM : BaseViewModel, VB : ViewBinding> :
         ToolbarConfig.bindToolbarElevationDp(
             shell.searchToolBar, config.elevationDp
         )
-        val hint = config.titleHint
-        shell.inputEdit.hint = hint ?: ""
+        shell.inputEdit.hint = config.titleHint.orEmpty()
         shell.tvSearch.setTextColor(
             ContextCompat.getColor(this, config.textColor)
         )
@@ -89,52 +84,45 @@ abstract class BaseSearchTitleActivity<VM : BaseViewModel, VB : ViewBinding> :
     /**
      * 将 [ToolbarConfig.height] 应用到搜索 MaterialToolbar；Edge-to-Edge 时叠加状态栏高度。
      */
-    protected open fun applySearchToolbarHeight(config: ToolbarConfig?) {
-        val shell = searchBinding
-        if (shell == null || config == null) {
-            return
-        }
+    protected open fun applySearchToolbarHeight(config: ToolbarConfig) {
         val height = config.height
         val customHeight = config.hasCustomHeight()
         if (shouldApplyEdgeToEdge()) {
             EdgeToEdgeHelper.applyToolbarInsets(
-                shell.searchToolBar, height, customHeight,
+                searchBinding.searchToolBar, height, customHeight,
                 config.isKeepStatusBarHeight
             )
         } else {
-            EdgeToEdgeHelper.applyToolbarHeight(shell.searchToolBar, height, customHeight)
+            EdgeToEdgeHelper.applyToolbarHeight(
+                searchBinding.searchToolBar, height, customHeight
+            )
         }
     }
 
     override fun initView(savedInstanceState: Bundle?) {
-        searchBinding?.inputEdit?.setOnInputSubmitListener(onInputSubmitListener)
-        searchBinding?.tvSearch?.setOnClickListener(onSearchClickListener)
-    }
+        searchBinding.inputEdit.setOnInputSubmitListener(
+            object : CustomSearchEditText.OnInputSubmitListener {
+                override fun onInputSubmit(query: String) {
+                    keywordsLiveData.value = query
+                }
 
-    /** 标题栏右侧搜索按钮：把输入框内容写入 [keywordsLiveData]。 */
-    protected var onSearchClickListener = View.OnClickListener {
-        keywordsLiveData.value = searchBinding?.inputEdit?.text?.toString()
-    }
-
-    /** 输入框提交 / 清空回调。 */
-    protected var onInputSubmitListener =
-        object : CustomSearchEditText.OnInputSubmitListener {
-            override fun onInputSubmit(query: String) {
-                keywordsLiveData.value = query
+                override fun onInputClear() {
+                    keywordsLiveData.value = null
+                }
             }
-
-            override fun onInputClear() {
-                keywordsLiveData.value = null
-            }
+        )
+        searchBinding.tvSearch.setOnClickListener {
+            keywordsLiveData.value = searchBinding.inputEdit.text?.toString()
         }
+    }
 
     /**
      * 默认主题色背景 + onPrimary 返回/文字。
      * 状态栏图标由 [ToolbarConfig.applyStatusBar] 按背景亮度自动决定。
      * 子类可 override 后链式改 hint、字号等，末尾保留 [ToolbarConfig.applyStatusBar]。
      */
-    override fun createdToolbarConfig(): ToolbarConfig {
-        return ToolbarConfig(this)
+    override fun createdToolbarConfig(): ToolbarConfig =
+        ToolbarConfig(this)
             .setTitle(setTitleBar())
             .setTitleHint(getSearchHint())
             .setTextColor(R.color.onPrimary)
@@ -142,10 +130,7 @@ abstract class BaseSearchTitleActivity<VM : BaseViewModel, VB : ViewBinding> :
             .setBgColor(R.color.themeColor)
             .setShowBackButton(true)
             .applyStatusBar()
-    }
 
     /** 搜索框默认 hint；子类可 override。 */
-    protected open fun getSearchHint(): String {
-        return getString(R.string.please_enter)
-    }
+    protected open fun getSearchHint(): String = getString(R.string.please_enter)
 }
