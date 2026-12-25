@@ -2,7 +2,7 @@ package io.coderf.arklab.speak.db
 
 import androidx.room.Dao
 import androidx.room.Query
-import io.coderf.arklab.common.annotation.RoomObservedEntity
+import io.coderf.arklab.core.db.annotation.RoomObservedEntity
 
 /**
  * 语音消息 Dao。

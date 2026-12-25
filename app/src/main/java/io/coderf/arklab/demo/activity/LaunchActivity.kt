@@ -27,6 +27,7 @@ import io.coderf.arklab.webview.WebViewHelper
 import io.coderf.arklab.common.widget.dialog.ProtectionGuidelinesDialog
 import io.coderf.arklab.demo.R
 import io.coderf.arklab.demo.databinding.ActivityLaunchBinding
+import io.coderf.arklab.demo.viewmodel.SplashViewModel
 import io.coderf.arklab.user.api.UserAccountHelper
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -51,7 +52,7 @@ import kotlin.time.Duration.Companion.milliseconds
  */
 @SuppressLint("CustomSplashScreen")
 @AndroidEntryPoint
-class LaunchActivity : BaseVbActivity<EmptyViewModel, ActivityLaunchBinding>() {
+class LaunchActivity : BaseVbActivity<SplashViewModel, ActivityLaunchBinding>() {
 
     /** 系统 Splash 盖到品牌图铺好；条件须保持轻量。 */
     private var keepOnScreen = true

@@ -2,7 +2,8 @@
 
 > **适用**：业务工程从 `core-base 1.x` / `core-network 1.x` / `core-db 1.x` 升到 **`2.0.0`**。  
 > **性质**：破坏性升级（主版本跳号）。请 **三库同升**，勿只升其一。  
-> **非目标**：不删 Rx `RepositoryImpl`；不改 DataBinding / Compose；不要求一次迁完所有页面。  
+> **非目标**：不改 DataBinding / Compose；不要求一次迁完所有页面。  
+> **当前：** 本仓库已只保留协程栈。当时版本仍保留的 Rx `RepositoryImpl` 等源码见 [mvvm-rx-demo](https://github.com/fzkf9225/mvvm-rx-demo)。  
 > **配套文档**：[QuickStart.md](./QuickStart.md) · [MODULES.md](./MODULES.md) · [UPGRADE.md](./UPGRADE.md) · [core-network/MIGRATION.md](./core-network/MIGRATION.md)
 
 ---

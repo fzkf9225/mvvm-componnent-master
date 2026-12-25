@@ -1,16 +1,14 @@
 package io.coderf.arklab.core.network
 
-import io.coderf.arklab.common.api.ApiRetrofit
-import io.coderf.arklab.common.api.BaseApiService
+import io.coderf.arklab.core.network.api.ApiRetrofit
+import io.coderf.arklab.core.network.api.BaseApiService
 import io.coderf.arklab.common.base.BaseException
 import io.coderf.arklab.core.bean.RequestResult
 import io.coderf.arklab.core.bean.RetryPolicy
 import io.coderf.arklab.core.request.AppError
-import io.reactivex.rxjava3.core.Observable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
-import okhttp3.ResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -101,10 +99,6 @@ class BaseNetworkRepositoryTest {
 
         override fun setRetrofit(retrofit: ApiRetrofit?) = Unit
 
-        override fun downloadFile(fileUrl: String): Observable<ResponseBody> = Observable.never()
-
-        override fun downloadFile(range: String, fileUrl: String): Observable<ResponseBody> =
-            Observable.never()
     }
 
     /**

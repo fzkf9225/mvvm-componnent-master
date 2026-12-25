@@ -8,7 +8,9 @@ import javax.inject.Named;
 import dagger.hilt.android.AndroidEntryPoint;
 import io.coderf.arklab.common.base.BaseActivity;
 import io.coderf.arklab.common.inter.ErrorService;
+import io.coderf.arklab.core.ui.state.ScreenUiState;
 import io.coderf.arklab.demo.R;
+import io.coderf.arklab.demo.state.HiltDemoUiState;
 import io.coderf.arklab.demo.databinding.ActivityHiltBinding;
 import io.coderf.arklab.demo.fragment.HiltDemoFragment;
 import io.coderf.arklab.demo.viewmodel.TestHiltViewModel;
@@ -46,8 +48,8 @@ public class HiltActivity extends BaseActivity<TestHiltViewModel, ActivityHiltBi
 
     @Override
     public void initView(Bundle savedInstanceState) {
-        getBinding().setHiltViewModel(getMViewModel());
-        getBinding().setActivityInjectInfo(
+        binding.setHiltViewModel(getMViewModel());
+        binding.setActivityInjectInfo(
                 "Activity @Inject\n"
                         + "@Named(env_dev)=" + activityDevEnv + "\n"
                         + "ErrorService=" + (injectedErrorService != null ? injectedErrorService.getClass().getSimpleName() : "null")
@@ -67,5 +69,12 @@ public class HiltActivity extends BaseActivity<TestHiltViewModel, ActivityHiltBi
     @Override
     public void initData(Bundle bundle) {
 
+    }
+
+    @Override
+    protected void render(ScreenUiState state) {
+        if (state instanceof HiltDemoUiState hiltState) {
+            binding.tvDemoResult.setText(hiltState.getDemoResult());
+        }
     }
 }

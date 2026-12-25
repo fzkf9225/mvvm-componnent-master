@@ -2,8 +2,8 @@
 
 可选校验注解库（纯 Java Library，非 Android Library）：声明式字段 / Bean 校验与运行时校验器。
 
-当前版本：**3.3.1**  
-Maven：`io.coderf.arklab.annotation:annotation:3.3.1`
+当前版本：**3.3.2**  
+Maven：`io.coderf.arklab.annotation:annotation:3.3.2`
 
 ---
 

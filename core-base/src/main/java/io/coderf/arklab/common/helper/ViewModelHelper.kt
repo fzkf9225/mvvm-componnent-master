@@ -26,7 +26,7 @@ object ViewModelHelper {
      * @return 具体 ViewModel 类；无法解析时为 [EmptyViewModel]
      */
     @JvmStatic
-    fun resolveViewModelClass(startClass: Class<*>): Class<out BaseViewModel> {
+    fun resolveViewModelClass(startClass: Class<*>): Class<out BaseViewModel<*>> {
         var clazz: Class<*>? = startClass
         while (clazz != null && clazz != Any::class.java) {
             val superType = clazz.genericSuperclass
@@ -40,14 +40,14 @@ object ViewModelHelper {
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun resolveFromArgs(args: Array<Type>): Class<out BaseViewModel>? {
+    private fun resolveFromArgs(args: Array<Type>): Class<out BaseViewModel<*>>? {
         args.forEach { arg ->
             val raw = rawClass(arg) ?: return@forEach
             if (BaseViewModel::class.java.isAssignableFrom(raw) &&
                 !raw.isInterface &&
                 !Modifier.isAbstract(raw.modifiers)
             ) {
-                return raw as Class<out BaseViewModel>
+                return raw as Class<out BaseViewModel<*>>
             }
         }
         return null

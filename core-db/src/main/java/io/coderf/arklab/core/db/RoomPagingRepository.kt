@@ -1,8 +1,8 @@
 package io.coderf.arklab.core.db
 
-import io.coderf.arklab.common.dao.BaseRoomDao
+import io.coderf.arklab.core.db.dao.BaseRoomDao
 import io.coderf.arklab.core.bean.RequestResult
-import io.coderf.arklab.core.bean.RoomPagingQuery
+import io.coderf.arklab.core.db.bean.RoomPagingQuery
 import io.coderf.arklab.core.request.AppErrorThrowable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map

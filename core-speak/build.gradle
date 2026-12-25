@@ -69,9 +69,6 @@ dependencies {
 
     implementation libs.androidx.room.ktx
     implementation libs.androidx.room.runtime
-    // BaseRoomDao 含 Rx 返回类型，Room 编译期需识别 Single/Flowable/Completable
-    implementation libs.room.rxjava3
-    implementation libs.rxjava3.rxjava
     implementation libs.androidx.lifecycle.lifecycle.livedata.ktx
     ksp libs.room.compiler
     ksp project(':room-processor')
@@ -88,7 +85,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.speak'
                 artifactId = 'speak'
-                version = '1.1.4'
+                version = '1.1.5'
             }
         }
         repositories {

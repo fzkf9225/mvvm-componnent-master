@@ -15,6 +15,8 @@ import android.view.View
 
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.annotation.NonNull
 import androidx.annotation.Nullable
 import androidx.core.content.ContextCompat
@@ -43,7 +45,6 @@ import io.coderf.arklab.media.handler.WaterMarkHandler
 import io.coderf.arklab.media.listener.OnDialogInterfaceClickListener
 import io.coderf.arklab.media.helper.ConstantsHelper
 import io.coderf.arklab.media.helper.MediaLifecycleObserver
-import io.coderf.arklab.media.helper.MediaResultPublisher
 import io.coderf.arklab.media.helper.UIController
 import io.coderf.arklab.media.utils.LogUtil
 
@@ -71,10 +72,8 @@ class MediaHelper :
         const val DEFAULT_MEDIA_MAX_COUNT: Int = 9
     }
 
-    /**
-     * 媒体结果统一分发（Pick / Compress / WaterMark）。
-     */
-    private val mediaResultPublisher: MediaResultPublisher = MediaResultPublisher()
+    /** 当前媒体会话的状态与结果事件持有者。 */
+    private lateinit var mediaViewModel: MediaViewModel
 
 
     /** 配置与输出路径等，可在注入后继续 setter 修改 */
@@ -103,6 +102,12 @@ class MediaHelper :
         this.mediaBuilder = mediaBuilder
         val lifecycleOwner = mediaBuilder.getLifecycleOwner()
             ?: throw IllegalArgumentException("MediaBuilder.bindLifeCycle(LifecycleOwner) is required before build()")
+        val storeOwner = lifecycleOwner as? ViewModelStoreOwner
+            ?: throw IllegalArgumentException("LifecycleOwner must also be a ViewModelStoreOwner")
+        mediaViewModel = ViewModelProvider(storeOwner).get(
+            "io.coderf.arklab.media.session.${mediaBuilder.getMediaSessionKey()}",
+            MediaViewModel::class.java,
+        )
         uiController = UIController(mediaBuilder.getContext(), lifecycleOwner.lifecycle)
         lifecycleOwner.lifecycle.addObserver(mediaLifecycleObserver)
     }
@@ -115,37 +120,47 @@ class MediaHelper :
         return mediaBuilder
     }
 
-    /**
-     * 统一媒体结果 LiveData（Pick / Compress / WaterMark）。
-     */
-    fun getMediaResultLiveData(): androidx.lifecycle.LiveData<MediaResult> {
-        return mediaResultPublisher.getMediaResultLiveData()
-    }
+    /** 当前媒体会话的只读状态流。 */
+    val uiState: kotlinx.coroutines.flow.StateFlow<io.coderf.arklab.media.state.MediaUiState>
+        get() = mediaViewModel.uiState
 
     /**
-     * 统一媒体结果 Flow（Kotlin 协程友好）。
+     * 消费已处理的结果事件。
+     * @param id 结果事件编号
      */
-    fun getMediaResultFlow(): kotlinx.coroutines.flow.SharedFlow<MediaResult> {
-        return mediaResultPublisher.getMediaResultFlow()
-    }
+    fun consumeResult(id: Long) = mediaViewModel.consumeResult(id)
 
-    fun getMediaResultPublisher(): MediaResultPublisher {
-        return mediaResultPublisher
-    }
+    internal fun beginMediaOperation(kind: io.coderf.arklab.media.state.MediaOperationState.Kind): Long =
+        mediaViewModel.begin(kind)
 
-    fun postPickResult(mediaBean: MediaBean?) {
+    internal fun updateMediaOperationProgress(id: Long, percent: Int) =
+        mediaViewModel.updateProgress(id, percent)
+
+    internal fun failMediaOperation(id: Long, message: String?) = mediaViewModel.fail(id, message)
+
+    internal fun postPickResult(mediaBean: MediaBean?) {
         if (mediaBean == null) return
-        mediaResultPublisher.postPick(mediaBean)
+        mediaViewModel.publish(MediaResult.Pick(mediaBean))
     }
 
-    fun postCompressResult(mediaBean: MediaBean?) {
+    internal fun postCompressResult(mediaBean: MediaBean?) {
         if (mediaBean == null) return
-        mediaResultPublisher.postCompress(mediaBean)
+        mediaViewModel.publish(MediaResult.Compress(mediaBean))
     }
 
-    fun postWaterMarkResult(mediaBean: MediaBean?) {
+    internal fun postCompressResult(mediaBean: MediaBean?, operationId: Long) {
         if (mediaBean == null) return
-        mediaResultPublisher.postWaterMark(mediaBean)
+        mediaViewModel.publish(MediaResult.Compress(mediaBean), operationId)
+    }
+
+    internal fun postWaterMarkResult(mediaBean: MediaBean?) {
+        if (mediaBean == null) return
+        mediaViewModel.publish(MediaResult.WaterMark(mediaBean))
+    }
+
+    internal fun postWaterMarkResult(mediaBean: MediaBean?, operationId: Long) {
+        if (mediaBean == null) return
+        mediaViewModel.publish(MediaResult.WaterMark(mediaBean), operationId)
     }
 
     /**
@@ -655,9 +670,13 @@ class MediaHelper :
         if (releasedFlag || bitmap == null) {
             return
         }
+        val operationId = beginMediaOperation(
+            io.coderf.arklab.media.state.MediaOperationState.Kind.WATERMARK,
+        )
         val message = Message()
         message.obj = bitmap
         message.arg1 = alpha
+        message.data = android.os.Bundle().apply { putLong(WaterMarkHandler.OPERATION_ID_KEY, operationId) }
         if (mediaBuilder.isShowLoading()) {
             uiController.showLoading(
                 mediaBuilder.getContext().getString(R.string.media_adding_watermark)

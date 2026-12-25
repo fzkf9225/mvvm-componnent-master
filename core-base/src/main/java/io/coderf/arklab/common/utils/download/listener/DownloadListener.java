@@ -5,9 +5,8 @@ import java.io.File;
 /**
  * 文件下载进度与结果回调。
  * <p>
- * 所有回调均在<b>主线程</b>触发（Rx 由 {@link io.coderf.arklab.common.utils.download.core.DownloadObservable}，
- * 协程由 {@link io.coderf.arklab.common.utils.download.core.DownloadWriter} 保证）。
- * 通过 {@link io.coderf.arklab.common.utils.download.core.DownloadConfig.Builder#setDownloadListener} 传入。
+ * Callback delivery is performed on the main thread by the active download implementation.
+ * 通过 {@link io.coderf.arklab.common.utils.download.core.config.DownloadConfig.Builder#setDownloadListener} 传入。
  *
  * @author fz
  * @version 1.0
@@ -29,10 +28,10 @@ public interface DownloadListener {
     void onError(Exception e);
 
     /**
-     * 下载被取消（Observable dispose 或页面销毁）时回调。
+     * 下载被取消时回调。
      * 默认空实现，按需覆盖。
      */
     default void onCancel() {
     }
 }
-
+

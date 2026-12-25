@@ -77,6 +77,7 @@ class MediaBuilder {
      * 请设置互不相同的稳定前缀，避免 key 冲突并利于进程恢复。
      */
     private var activityResultKeyPrefix: String? = null
+    private var mediaSessionKey: String = "media.default"
 
     /**
      * 最大相册选择数量
@@ -697,10 +698,26 @@ class MediaBuilder {
      */
     fun setActivityResultKeyPrefix(prefix: String?): MediaBuilder {
         this.activityResultKeyPrefix = prefix?.trim()?.takeIf { it.isNotEmpty() }
+        this.activityResultKeyPrefix?.let { mediaSessionKey = "media:$it" }
         return this
     }
 
     fun getActivityResultKeyPrefix(): String? = activityResultKeyPrefix
+
+    /**
+     * 设置媒体会话状态的稳定隔离键。
+     * 同一宿主创建多个独立 MediaHelper 时应为它们指定不同的键。
+     * @param key 非空会话键
+     * @return 当前 Builder
+     */
+    fun setMediaSessionKey(key: String): MediaBuilder {
+        require(key.isNotBlank()) { "Media session key must not be blank" }
+        mediaSessionKey = key.trim()
+        return this
+    }
+
+    /** 获取当前媒体会话的隔离键。 */
+    fun getMediaSessionKey(): String = mediaSessionKey
 
     /**
      * 设置视频子目录地址。非空时优先于全局 folderName 和包名默认目录。

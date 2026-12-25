@@ -1,10 +1,9 @@
 package io.coderf.arklab.demo.viewmodel;
 
-import android.app.Application;
 
-import androidx.annotation.NonNull;
 
 import io.coderf.arklab.common.base.BaseViewModel;
+import io.coderf.arklab.core.ui.state.EmptyUiState;
 
 /**
  * Demo 页 ViewModel。定位启停请统一走 {@link io.coderf.arklab.gnss.api.GpsStarter}，
@@ -14,9 +13,9 @@ import io.coderf.arklab.common.base.BaseViewModel;
  * @version 1.1
  * @since 1.0
  */
-public class GNSSViewModel extends BaseViewModel {
+public class GNSSViewModel extends BaseViewModel<EmptyUiState> {
 
-    public GNSSViewModel(@NonNull Application application) {
-        super(application);
+    public GNSSViewModel() {
+        super(EmptyUiState.INITIAL);
     }
 }

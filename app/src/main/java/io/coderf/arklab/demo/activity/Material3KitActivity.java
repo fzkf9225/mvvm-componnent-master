@@ -79,53 +79,53 @@ private static final List<String> SEARCH_SUGGESTIONS = Arrays.asList(
     @Override
     public void initView(Bundle savedInstanceState) {
         setupSearch();
-        getBinding().carousel.setLayoutManager(new CarouselLayoutManager(new HeroCarouselStrategy()));
-        getBinding().carousel.setAdapter(new HeroCarouselAdapter(CAROUSEL_URLS));
-        getBinding().carouselShelf.setLayoutManager(new CarouselLayoutManager(new UncontainedCarouselStrategy()));
-        getBinding().carouselShelf.setAdapter(new ShelfCarouselAdapter(CAROUSEL_URLS));
+        binding.carousel.setLayoutManager(new CarouselLayoutManager(new HeroCarouselStrategy()));
+        binding.carousel.setAdapter(new HeroCarouselAdapter(CAROUSEL_URLS));
+        binding.carouselShelf.setLayoutManager(new CarouselLayoutManager(new UncontainedCarouselStrategy()));
+        binding.carouselShelf.setAdapter(new ShelfCarouselAdapter(CAROUSEL_URLS));
 
-        getBinding().toggleGroup.check(R.id.toggle_day);
-        getBinding().slider.addOnChangeListener((slider, value, fromUser) ->
-                getBinding().tvSlider.setText("Slider / RangeSlider  " + Math.round(value)));
+        binding.toggleGroup.check(R.id.toggle_day);
+        binding.slider.addOnChangeListener((slider, value, fromUser) ->
+                binding.tvSlider.setText("Slider / RangeSlider  " + Math.round(value)));
         // 数字角标：BadgeConfig 配置字号/上限，handle 负责更新与移除
-        badge = BadgeHelper.attach(getBinding().btnBadge, badgeCount,
+        badge = BadgeHelper.attach(binding.btnBadge, badgeCount,
                 BadgeConfig.builder().textSizeSp(14).maxNumber(99).build());
-        getBinding().btnBadge.setOnClickListener(v -> {
+        binding.btnBadge.setOnClickListener(v -> {
             badgeCount++;
             badge.update(badgeCount);
         });
         // 文字角标：与数字角标同屏共存（overlay 机制下多角标互不干扰），点击切换显隐
-        badgeText = BadgeHelper.attachText(getBinding().btnBadgeText, "NEW",
+        badgeText = BadgeHelper.attachText(binding.btnBadgeText, "NEW",
                 BadgeConfig.builder()
                         .backgroundColor(ThemeAttrs.surfaceContainerHigh(this))
                         .textColor(ThemeAttrs.primary(this))
                         .horizontalOffsetDp(8)
                         .verticalOffsetDp(8)
                         .build());
-        getBinding().btnBadgeText.setOnClickListener(v ->
+        binding.btnBadgeText.setOnClickListener(v ->
                 badgeText.updateText(badgeText.badge().hasText() ? null : "NEW"));
-        getBinding().btnSideSheet.setOnClickListener(v -> {
+        binding.btnSideSheet.setOnClickListener(v -> {
             SideSheetDialog sheet = new SideSheetDialog(this);
             sheet.setContentView(R.layout.activity_material3_kit_side);
             sheet.show();
         });
-        getBinding().btnAlert.setOnClickListener(v ->
+        binding.btnAlert.setOnClickListener(v ->
                 MaterialAlertHelper.confirm(this, "MaterialAlertDialog",
                         "标准确认用官方 Dialog；富文本仍走 ConfirmDialog。",
                         "知道了", null));
         ArrayAdapter<String> educationAdapter = new ArrayAdapter<>(this,
                 com.google.android.material.R.layout.mtrl_auto_complete_simple_item,
                 Arrays.asList("本科", "硕士", "博士"));
-        MaterialAutoCompleteTextView dropdown = getBinding().exposedDropdownText;
+        MaterialAutoCompleteTextView dropdown = binding.exposedDropdownText;
         dropdown.setAdapter(educationAdapter);
         dropdown.setText("本科", false);
 
-        bindInputChip(getBinding().chipTagJava);
-        bindInputChip(getBinding().chipTagCompose);
-        bindInputChip(getBinding().chipTagMvvm);
-        getBinding().chipAssistImage.setOnClickListener(v -> ToastHelper.showShort(this, "Assist：选图"));
-        getBinding().chipAssistVideo.setOnClickListener(v -> ToastHelper.showShort(this, "Assist：选视频"));
-        getBinding().chipAssistSearch.setOnClickListener(v -> getBinding().searchView.show());
+        bindInputChip(binding.chipTagJava);
+        bindInputChip(binding.chipTagCompose);
+        bindInputChip(binding.chipTagMvvm);
+        binding.chipAssistImage.setOnClickListener(v -> ToastHelper.showShort(this, "Assist：选图"));
+        binding.chipAssistVideo.setOnClickListener(v -> ToastHelper.showShort(this, "Assist：选视频"));
+        binding.chipAssistSearch.setOnClickListener(v -> binding.searchView.show());
         setupBottomBar();
     }
 
@@ -155,9 +155,9 @@ private static final List<String> SEARCH_SUGGESTIONS = Arrays.asList(
     }
 
     private void setupSearch() {
-        getBinding().searchView.setupWithSearchBar(getBinding().searchBar);
-        getBinding().searchBar.inflateMenu(R.menu.menu_material3_search);
-        getBinding().searchBar.setOnMenuItemClickListener(item -> {
+        binding.searchView.setupWithSearchBar(binding.searchBar);
+        binding.searchBar.inflateMenu(R.menu.menu_material3_search);
+        binding.searchBar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == R.id.action_search_filter) {
                 ToastHelper.showShort(this, "SearchBar 菜单：这里接筛选/语音");
                 return true;
@@ -165,14 +165,14 @@ private static final List<String> SEARCH_SUGGESTIONS = Arrays.asList(
             return false;
         });
         suggestionAdapter = new SuggestionAdapter(text -> {
-            getBinding().searchBar.setText(text);
-            getBinding().searchView.hide();
+            binding.searchBar.setText(text);
+            binding.searchView.hide();
             ToastHelper.showShort(this, "搜索：" + text);
         });
-        getBinding().searchResults.setLayoutManager(new LinearLayoutManager(this));
-        getBinding().searchResults.setAdapter(suggestionAdapter);
+        binding.searchResults.setLayoutManager(new LinearLayoutManager(this));
+        binding.searchResults.setAdapter(suggestionAdapter);
         suggestionAdapter.submit(SEARCH_SUGGESTIONS);
-        getBinding().searchView.getEditText().addTextChangedListener(new TextWatcher() {
+        binding.searchView.getEditText().addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
             }
@@ -186,11 +186,11 @@ private static final List<String> SEARCH_SUGGESTIONS = Arrays.asList(
             public void afterTextChanged(Editable s) {
             }
         });
-        getBinding().searchView.getEditText().setOnEditorActionListener((v, actionId, event) -> {
+        binding.searchView.getEditText().setOnEditorActionListener((v, actionId, event) -> {
             CharSequence query = v.getText();
             if (query != null && query.length() > 0) {
-                getBinding().searchBar.setText(query);
-                getBinding().searchView.hide();
+                binding.searchBar.setText(query);
+                binding.searchView.hide();
                 ToastHelper.showShort(this, "搜索：" + query);
             }
             return true;
@@ -212,14 +212,14 @@ private static final List<String> SEARCH_SUGGESTIONS = Arrays.asList(
     }
 
     private void bindInputChip(@NonNull Chip chip) {
-        chip.setOnCloseIconClickListener(v -> getBinding().chipGroupInput.removeView(chip));
+        chip.setOnCloseIconClickListener(v -> binding.chipGroupInput.removeView(chip));
     }
 
     private void setupBottomBar(){
-        getBinding().fabEdit.setOnClickListener(v -> ToastHelper.showShort(this, "FAB：提交"));
-        getBinding().bottomBar.setNavigationOnClickListener(v ->
+        binding.fabEdit.setOnClickListener(v -> ToastHelper.showShort(this, "FAB：提交"));
+        binding.bottomBar.setNavigationOnClickListener(v ->
                 ToastHelper.showShort(this, "BottomAppBar：更多"));
-        getBinding().bottomBar.setOnMenuItemClickListener(item -> {
+        binding.bottomBar.setOnMenuItemClickListener(item -> {
             int id = item.getItemId();
             if (id == R.id.action_edit_attach) {
                 ToastHelper.showShort(this, "BottomAppBar：附件");

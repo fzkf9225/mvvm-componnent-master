@@ -42,13 +42,13 @@ class DemoSmartPagingHeaderFragment :
         refreshLayout?.let { onRefresh(it) }
     }
 
-    override fun onItemClick(view: View?, item: NotificationMessageBean?, position: Int) {
+    override fun onItemClick(view: View, item: NotificationMessageBean?, position: Int) {
         super.onItemClick(view, item, position)
         val data = item ?: return
         showToast("点击的是第${position}行，内容是：${data.title}")
     }
 
-    override fun onItemLongClick(view: View?, item: NotificationMessageBean?, position: Int) {
+    override fun onItemLongClick(view: View, item: NotificationMessageBean?, position: Int) {
         super.onItemLongClick(view, item, position)
         //不可以这样删除，因为这样只删除了列表项，但是真实数据没有删除
         ConfirmDialog(requireContext())

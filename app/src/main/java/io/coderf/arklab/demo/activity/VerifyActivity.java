@@ -28,11 +28,13 @@ import io.coderf.arklab.core.utils.StringUtil;
 import io.coderf.arklab.common.utils.log.LogUtil;
 import io.coderf.arklab.common.widget.dialog.MenuDialog;
 import io.coderf.arklab.core.ui.delegate.ImeAdjustEnabled;
+import io.coderf.arklab.core.ui.state.ScreenUiState;
 import io.coderf.arklab.demo.R;
 import io.coderf.arklab.demo.bean.Family;
 import io.coderf.arklab.demo.bean.Person;
 import io.coderf.arklab.demo.bean.PersonEditModel;
 import io.coderf.arklab.demo.bean.UseCase;
+import io.coderf.arklab.demo.state.VerifyUiState;
 import io.coderf.arklab.demo.databinding.ActivityVerifyBinding;
 import io.coderf.arklab.demo.viewmodel.VerifyViewModel;
 import io.coderf.arklab.ui.enums.LabelAlignEnum;
@@ -80,11 +82,11 @@ public class VerifyActivity extends BaseActivity<VerifyViewModel, ActivityVerify
     public void initView(Bundle savedInstanceState) {
         setupDemoFormControls();
         setupConfigPanel();
-        getBinding().formImage.bindLifecycle(this);
-        getBinding().formVideo.bindLifecycle(this);
-        getBinding().formImageVideo.bindLifecycle(this);
-        getBinding().formFile.bindLifecycle(this);
-        getBinding().editHobby.addTextChangedListener(new TextWatcher() {
+        binding.formImage.bindLifecycle(this);
+        binding.formVideo.bindLifecycle(this);
+        binding.formImageVideo.bindLifecycle(this);
+        binding.formFile.bindLifecycle(this);
+        binding.editHobby.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
             }
@@ -92,33 +94,46 @@ public class VerifyActivity extends BaseActivity<VerifyViewModel, ActivityVerify
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 if (s == null) {
-                    getBinding().getData().setHobby(null);
+                    binding.getData().setHobby(null);
                     return;
                 }
-                getBinding().getData().setHobby(Arrays.asList(s.toString().split("、")));
+                binding.getData().setHobby(Arrays.asList(s.toString().split("、")));
             }
 
             @Override
             public void afterTextChanged(Editable s) {
             }
         });
-        getMViewModel().liveData.observe(this, aBoolean -> {
-            if (Boolean.TRUE.equals(aBoolean)) {
-                setResult(RESULT_OK);
-                finish();
-            }
-        });
-        getMViewModel().editModelLiveData.observe(this, this::bindEditModel);
-        getBinding().verifySubmit.setOnClickListener(v -> submit());
-        getBinding().tvSex.setOnClickListener(v ->
+        binding.verifySubmit.setOnClickListener(v -> submit());
+        binding.tvSex.setOnClickListener(v ->
                 new MenuDialog<>(this)
                         .setData("男", "女", "未知")
                         .setOnOptionBottomMenuClickListener((dialog, list, pos) -> {
-                            getBinding().getData().setSex(list.get(pos).getPopupName());
+                            binding.getData().setSex(list.get(pos).getPopupName());
                             dialog.dismiss();
                         })
                         .builder()
                         .show());
+    }
+
+    @Override
+    protected void render(ScreenUiState state) {
+        if (!(state instanceof VerifyUiState verifyState)) {
+            return;
+        }
+        if (verifyState.getEditModel() != null) {
+            bindEditModel(verifyState.getEditModel());
+            getMViewModel().consumeEditModel();
+        }
+        Boolean saved = verifyState.getSaveSucceeded();
+        if (saved == null) {
+            return;
+        }
+        getMViewModel().consumeSaveResult();
+        if (Boolean.TRUE.equals(saved)) {
+            setResult(RESULT_OK);
+            finish();
+        }
     }
 
     @Override
@@ -137,9 +152,9 @@ public class VerifyActivity extends BaseActivity<VerifyViewModel, ActivityVerify
             title = useCase.getName() + "·编辑";
         }
         getToolbarBind().getToolbarConfig().setTitle(title);
-        getBinding().verifySubmit.setText(editing ? "保存" : "提交校验并保存");
+        binding.verifySubmit.setText(editing ? "保存" : "提交校验并保存");
         if (editing) {
-            getBinding().chipGroupEditor.setChecked(true);
+            binding.chipGroupEditor.setChecked(true);
             getMViewModel().loadEdit(editingPersonId);
         } else {
             bindCreateDemoPerson();
@@ -169,8 +184,8 @@ public class VerifyActivity extends BaseActivity<VerifyViewModel, ActivityVerify
         person.setPostalCode("100000");
         person.setNickname("zhangsan");
         person.setRemark("编辑分组演示备注");
-        getBinding().setData(person);
-        getBinding().editHobby.setText("篮球、音乐");
+        binding.setData(person);
+        binding.editHobby.setText("篮球、音乐");
     }
 
     private void bindEditModel(PersonEditModel model) {
@@ -180,28 +195,28 @@ public class VerifyActivity extends BaseActivity<VerifyViewModel, ActivityVerify
         Person person = model.getPerson();
         // 仍为 @Ignore 的校验演示字段：空值时补默认可编辑值
         fillTransientDemoFields(person);
-        getBinding().setData(person);
-        getBinding().executePendingBindings();
+        binding.setData(person);
+        binding.executePendingBindings();
         // 显式同步选择类控件，避免 dataSource 同值不刷新 / 选项尚未对齐
         syncSelectableFormWidgets(person);
         if (person.getHobby() != null && !person.getHobby().isEmpty()) {
-            getBinding().editHobby.setText(TextUtils.join("、", person.getHobby()));
+            binding.editHobby.setText(TextUtils.join("、", person.getHobby()));
         } else {
-            getBinding().editHobby.setText("");
+            binding.editHobby.setText("");
         }
-        getBinding().formImage.setImages(model.getImages());
-        getBinding().formVideo.setVideos(model.getVideos());
-        getBinding().formImageVideo.setMedia(model.getMedia());
-        getBinding().formFile.setFiles(model.getFiles());
+        binding.formImage.setImages(model.getImages());
+        binding.formVideo.setVideos(model.getVideos());
+        binding.formImageVideo.setMedia(model.getMedia());
+        binding.formFile.setFiles(model.getFiles());
     }
 
     private void syncSelectableFormWidgets(Person person) {
-        getBinding().formEducation.setText(person.getEducationLevel());
-        getBinding().formContact.setText(person.getContactPreference());
-        getBinding().formNewsletter.setChecked(Boolean.TRUE.equals(person.getAcceptNewsletter()));
-        getBinding().formAgree.setChecked(Boolean.TRUE.equals(person.getAgreeProtocol()));
-        getBinding().formSteps.setValue(person.getDailySteps());
-        getBinding().formRating.setRating(person.getServiceRating());
+        binding.formEducation.setText(person.getEducationLevel());
+        binding.formContact.setText(person.getContactPreference());
+        binding.formNewsletter.setChecked(Boolean.TRUE.equals(person.getAcceptNewsletter()));
+        binding.formAgree.setChecked(Boolean.TRUE.equals(person.getAgreeProtocol()));
+        binding.formSteps.setValue(person.getDailySteps());
+        binding.formRating.setRating(person.getServiceRating());
     }
 
     private static void fillTransientDemoFields(Person person) {
@@ -254,7 +269,7 @@ public class VerifyActivity extends BaseActivity<VerifyViewModel, ActivityVerify
     }
 
     private void setupConfigPanel() {
-        getBinding().chipLabelAlign.setOnCheckedStateChangeListener((group, checkedIds) -> {
+        binding.chipLabelAlign.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds.isEmpty()) {
                 return;
             }
@@ -263,16 +278,16 @@ public class VerifyActivity extends BaseActivity<VerifyViewModel, ActivityVerify
                     : LabelAlignEnum.LEFT.value;
             applyFormAlign(align, currentTextAlign());
             boolean left = align == LabelAlignEnum.LEFT.value;
-            getBinding().chipTextLeft.setEnabled(left);
-            getBinding().chipTextRight.setEnabled(left);
+            binding.chipTextLeft.setEnabled(left);
+            binding.chipTextRight.setEnabled(left);
         });
-        getBinding().chipTextAlign.setOnCheckedStateChangeListener((group, checkedIds) -> {
+        binding.chipTextAlign.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds.isEmpty()) {
                 return;
             }
             applyFormAlign(currentLabelAlign(), currentTextAlign());
         });
-        getBinding().chipVerifyGroup.setOnCheckedStateChangeListener((group, checkedIds) -> {
+        binding.chipVerifyGroup.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds.isEmpty()) {
                 return;
             }
@@ -281,7 +296,7 @@ public class VerifyActivity extends BaseActivity<VerifyViewModel, ActivityVerify
     }
 
     private void applyFormAlign(int labelAlign, int textAlign) {
-        applyFormAlignRecursive(getBinding().formContainer, labelAlign, textAlign);
+        applyFormAlignRecursive(binding.formContainer, labelAlign, textAlign);
     }
 
     private void applyFormAlignRecursive(ViewGroup parent, int labelAlign, int textAlign) {
@@ -296,49 +311,47 @@ public class VerifyActivity extends BaseActivity<VerifyViewModel, ActivityVerify
     }
 
     private int currentLabelAlign() {
-        return getBinding().chipAlignTop.isChecked() ? LabelAlignEnum.TOP.value : LabelAlignEnum.LEFT.value;
+        return binding.chipAlignTop.isChecked() ? LabelAlignEnum.TOP.value : LabelAlignEnum.LEFT.value;
     }
 
     private int currentTextAlign() {
-        return getBinding().chipTextLeft.isChecked() ? TextAlignEnum.LEFT.value : TextAlignEnum.RIGHT.value;
+        return binding.chipTextLeft.isChecked() ? TextAlignEnum.LEFT.value : TextAlignEnum.RIGHT.value;
     }
 
     private Class<?> currentVerifyGroup() {
-        if (getBinding().chipGroupCreate.isChecked()) {
+        if (binding.chipGroupCreate.isChecked()) {
             return VerifyGroup.Create.class;
         }
-        if (getBinding().chipGroupEditor.isChecked()) {
+        if (binding.chipGroupEditor.isChecked()) {
             return VerifyGroup.Editor.class;
         }
         return VerifyGroup.Default.class;
     }
 
     private boolean collectAllErrors() {
-        return getBinding().chipModeAll.isChecked();
+        return binding.chipModeAll.isChecked();
     }
 
     private void updateGroupHint() {
         Class<?> group = currentVerifyGroup();
         if (group == VerifyGroup.Create.class) {
-            getBinding().tvVerifyHint.setText("Create：女→座机必填（@VerifyWhen）；成年→紧急联系人；订阅资讯的女性→配偶姓名（@VerifyWhenAll）；体重<身高；嵌套 @Valid 家庭；邮箱必填。");
+            binding.tvVerifyHint.setText("Create：女→座机必填（@VerifyWhen）；成年→紧急联系人；订阅资讯的女性→配偶姓名（@VerifyWhenAll）；体重<身高；嵌套 @Valid 家庭；邮箱必填。");
         } else if (group == VerifyGroup.Editor.class) {
-            getBinding().tvVerifyHint.setText("Editor：身份证 / 网址 / 邮编 / 昵称（ID_CARD、URL、POSTAL_CODE、REGEX、NOT_IN）；备注长度；@VerifyArray 家庭列表。");
+            binding.tvVerifyHint.setText("Editor：身份证 / 网址 / 邮编 / 昵称（ID_CARD、URL、POSTAL_CODE、REGEX、NOT_IN）；备注长度；@VerifyArray 家庭列表。");
         } else {
-            getBinding().tvVerifyHint.setText("Default：姓名必须为张三（EQUALS）；座机必填；教育经历 / 开学 DATETIME / 上课 TIME；开学时间≥生日（@VerifyCrossFields）。");
+            binding.tvVerifyHint.setText("Default：姓名必须为张三（EQUALS）；座机必填；教育经历 / 开学 DATETIME / 上课 TIME；开学时间≥生日（@VerifyCrossFields）。");
         }
     }
 
     private void submit() {
-        Person data = getBinding().getData();
-        LogUtil.logger("FormUi", "图片上传是否成功：" + getBinding().formImage.getAdapter().isUploadingSuccess());
+        Person data = binding.getData();
+        LogUtil.logger("FormUi", "图片上传是否成功：" + binding.formImage.getAdapter().isUploadingSuccess());
         LogUtil.logger("FormUi", "数据：" + new Gson().toJson(data));
-        showLoading("验证中...", true);
-        data.setImageList(AttachmentUtil.toUriList(getBinding().formImage.getImages()));
+        data.setImageList(AttachmentUtil.toUriList(binding.formImage.getImages()));
         Class<?> group = currentVerifyGroup();
         VerifyResult verifyResult = collectAllErrors()
                 ? EntityValidator.validateAll(data, group)
                 : EntityValidator.validate(data, group);
-        hideLoading();
         applyFieldErrors(verifyResult);
         showToast(formatVerifyResult(verifyResult, group));
         if (!verifyResult.isOk()) {
@@ -347,10 +360,10 @@ public class VerifyActivity extends BaseActivity<VerifyViewModel, ActivityVerify
         }
         getMViewModel().save(
                 data,
-                getBinding().formImage.getImages(),
-                getBinding().formVideo.getVideos(),
-                getBinding().formImageVideo.getMedia(),
-                getBinding().formFile.getFiles()
+                binding.formImage.getImages(),
+                binding.formVideo.getVideos(),
+                binding.formImageVideo.getMedia(),
+                binding.formFile.getFiles()
         );
     }
 
@@ -360,14 +373,14 @@ public class VerifyActivity extends BaseActivity<VerifyViewModel, ActivityVerify
                 new PopupWindowBean<>("2", "硕士"),
                 new PopupWindowBean<>("3", "博士")
         );
-        getBinding().formEducation.setSpinnerItems(educationItems);
+        binding.formEducation.setSpinnerItems(educationItems);
 
         List<PopupWindowBean<Object>> contactItems = Arrays.asList(
                 new PopupWindowBean<>("phone", "phone", "电话"),
                 new PopupWindowBean<>("email", "email", "邮件"),
                 new PopupWindowBean<>("wechat", "wechat", "微信")
         );
-        getBinding().formContact.setRadioItems(contactItems);
+        binding.formContact.setRadioItems(contactItems);
     }
 
     private void applyFieldErrors(VerifyResult verifyResult) {
@@ -385,30 +398,30 @@ public class VerifyActivity extends BaseActivity<VerifyViewModel, ActivityVerify
     }
 
     private void clearFormErrors() {
-        getBinding().editName.setError(null);
-        getBinding().tvSex.setError(null);
-        getBinding().formEducation.setError(null);
-        getBinding().formAgree.setError(null);
-        getBinding().tvBirthday.setError(null);
-        getBinding().tvEducationalExperienceDate.setError(null);
-        getBinding().tvSchoolStartTime.setError(null);
-        getBinding().tvClassStartTime.setError(null);
-        getBinding().editMobile.setError(null);
-        getBinding().editTel.setError(null);
-        getBinding().editAge.setError(null);
-        getBinding().editWeight.setError(null);
-        getBinding().editHeight.setError(null);
-        getBinding().editEmail.setError(null);
-        getBinding().editEmergencyContact.setError(null);
-        getBinding().editSpouseName.setError(null);
-        getBinding().editIdCard.setError(null);
-        getBinding().editHomepage.setError(null);
-        getBinding().editPostalCode.setError(null);
-        getBinding().editNickname.setError(null);
-        getBinding().editRemark.setError(null);
-        getBinding().editWife.setError(null);
-        getBinding().editHusband.setError(null);
-        getBinding().editHobby.setError(null);
+        binding.editName.setError(null);
+        binding.tvSex.setError(null);
+        binding.formEducation.setError(null);
+        binding.formAgree.setError(null);
+        binding.tvBirthday.setError(null);
+        binding.tvEducationalExperienceDate.setError(null);
+        binding.tvSchoolStartTime.setError(null);
+        binding.tvClassStartTime.setError(null);
+        binding.editMobile.setError(null);
+        binding.editTel.setError(null);
+        binding.editAge.setError(null);
+        binding.editWeight.setError(null);
+        binding.editHeight.setError(null);
+        binding.editEmail.setError(null);
+        binding.editEmergencyContact.setError(null);
+        binding.editSpouseName.setError(null);
+        binding.editIdCard.setError(null);
+        binding.editHomepage.setError(null);
+        binding.editPostalCode.setError(null);
+        binding.editNickname.setError(null);
+        binding.editRemark.setError(null);
+        binding.editWife.setError(null);
+        binding.editHusband.setError(null);
+        binding.editHobby.setError(null);
     }
 
     private void setFieldError(String fieldName, String errorMsg) {
@@ -424,30 +437,30 @@ public class VerifyActivity extends BaseActivity<VerifyViewModel, ActivityVerify
             return null;
         }
         return switch (fieldName) {
-            case "name" -> getBinding().editName;
-            case "sex" -> getBinding().tvSex;
-            case "educationLevel" -> getBinding().formEducation;
-            case "agreeProtocol" -> getBinding().formAgree;
-            case "birthday" -> getBinding().tvBirthday;
-            case "educationalExperienceDate" -> getBinding().tvEducationalExperienceDate;
-            case "schoolStartTime" -> getBinding().tvSchoolStartTime;
-            case "classStartTime" -> getBinding().tvClassStartTime;
-            case "mobile" -> getBinding().editMobile;
-            case "tel" -> getBinding().editTel;
-            case "age" -> getBinding().editAge;
-            case "weight" -> getBinding().editWeight;
-            case "height" -> getBinding().editHeight;
-            case "email" -> getBinding().editEmail;
-            case "emergencyContact" -> getBinding().editEmergencyContact;
-            case "spouseName" -> getBinding().editSpouseName;
-            case "idCard" -> getBinding().editIdCard;
-            case "homepage" -> getBinding().editHomepage;
-            case "postalCode" -> getBinding().editPostalCode;
-            case "nickname" -> getBinding().editNickname;
-            case "remark" -> getBinding().editRemark;
-            case "wife" -> getBinding().editWife;
-            case "husband" -> getBinding().editHusband;
-            case "hobby" -> getBinding().editHobby;
+            case "name" -> binding.editName;
+            case "sex" -> binding.tvSex;
+            case "educationLevel" -> binding.formEducation;
+            case "agreeProtocol" -> binding.formAgree;
+            case "birthday" -> binding.tvBirthday;
+            case "educationalExperienceDate" -> binding.tvEducationalExperienceDate;
+            case "schoolStartTime" -> binding.tvSchoolStartTime;
+            case "classStartTime" -> binding.tvClassStartTime;
+            case "mobile" -> binding.editMobile;
+            case "tel" -> binding.editTel;
+            case "age" -> binding.editAge;
+            case "weight" -> binding.editWeight;
+            case "height" -> binding.editHeight;
+            case "email" -> binding.editEmail;
+            case "emergencyContact" -> binding.editEmergencyContact;
+            case "spouseName" -> binding.editSpouseName;
+            case "idCard" -> binding.editIdCard;
+            case "homepage" -> binding.editHomepage;
+            case "postalCode" -> binding.editPostalCode;
+            case "nickname" -> binding.editNickname;
+            case "remark" -> binding.editRemark;
+            case "wife" -> binding.editWife;
+            case "husband" -> binding.editHusband;
+            case "hobby" -> binding.editHobby;
             default -> null;
         };
     }

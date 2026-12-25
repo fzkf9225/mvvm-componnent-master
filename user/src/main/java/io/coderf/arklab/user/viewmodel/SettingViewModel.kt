@@ -1,186 +1,160 @@
 package io.coderf.arklab.user.viewmodel
 
-import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.Application
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.os.Handler
-import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import androidx.core.app.NotificationManagerCompat
 import io.coderf.arklab.common.api.ConstantsHelper
 import io.coderf.arklab.common.base.BaseViewModel
-import io.coderf.arklab.webview.WebViewUrlTypeEnum
 import io.coderf.arklab.common.utils.common.CacheUtil
-import io.coderf.arklab.common.utils.download.UpdateManager
-import io.coderf.arklab.common.utils.download.core.UpdateConfig
-import io.coderf.arklab.webview.WebViewConfig
-import io.coderf.arklab.webview.WebViewHelper
-import io.coderf.arklab.common.widget.customview.IconLabelValueView
-import io.coderf.arklab.common.widget.dialog.ConfirmDialog
+import io.coderf.arklab.common.utils.download.update.UpdateConfig
+import io.coderf.arklab.common.utils.download.update.UpdateManager
 import io.coderf.arklab.core.bean.RequestOptions
-import io.coderf.arklab.core.request.LoadingCancelPolicy
+import io.coderf.arklab.core.ui.state.UiRoute
 import io.coderf.arklab.user.R
 import io.coderf.arklab.user.activity.FeedBackActivity
 import io.coderf.arklab.user.activity.LoginActivity
 import io.coderf.arklab.user.activity.TechnicalSupportActivity
 import io.coderf.arklab.user.api.UserAccountHelper
+import io.coderf.arklab.user.state.SettingUiState
+import kotlinx.coroutines.delay
 
 /**
- * 设置页 ViewModel。
+ * 设置页 ViewModel：展示字段写入 [SettingUiState]，导航写入 chrome.route。
+ *
+ * Context 由页面传入，不保存在 ViewModel。
  *
  * @author fz
- * @version 1.1
+ * @version 2.1
  * @since 1.0
- * @updated 2026/12/3
+ * @updated 2026/12/25
  */
-class SettingViewModel(
-    application: Application
-) : BaseViewModel(application) {
+class SettingViewModel : BaseViewModel<SettingUiState>(SettingUiState()) {
 
-    @SuppressLint("BatteryLife")
+    /**
+     * DataBinding 点击入口。导航写入 [chrome.route]；检测更新 / 清缓存 / 系统设置 / 协议页
+     * 用 [UiRoute.Custom]，由 Activity 执行。
+     */
     fun onClick(view: View) {
-        val id = view.id
-        val context = view.context
-        when (id) {
+        when (view.id) {
             R.id.setting_exit -> {
                 UserAccountHelper.exit()
-                startActivity(context, LoginActivity::class.java, null)
+                navigateTo(LoginActivity::class.java)
             }
-            R.id.tv_feedback -> startActivity(context, FeedBackActivity::class.java)
-            R.id.versionName -> {
-                val ticket = networkRequestUiHost.openLoading(
-                    "正在检测新版本...",
-                    true,
-                    LoadingCancelPolicy.None
-                )
-                Handler(Looper.getMainLooper()).postDelayed({
-                    ConstantsHelper.isSuccessRequestUpdate = true
-                    if (context !is Activity) {
-                        networkRequestUiHost.closeLoading(ticket)
-                        return@postDelayed
-                    }
-                    UpdateManager.getInstance().checkUpdateInfo(
-                        UpdateConfig.Builder(
-                            context,
-                            "http://softfile.3g.qq.com:8080/msoft/179/24659/43549/qq_hd_mini_1.4.apk"
-                        )
-                            .setSaveFileName("leakcanary-android-release.apk")
-                            .setUpdateMessage("1、修复已知bug")
-                            .setCurrentVersionName("1.0.1")
-                            .build()
-                    )
-                    networkRequestUiHost.closeLoading(ticket)
-                }, 2000)
-            }
-            R.id.cleanUp -> {
-                val tvCleanUp = view as IconLabelValueView
-                ConfirmDialog(context)
-                    .setMessage("是否确定清理缓存？")
-                    .setOnPositiveClickListener {
-                        clearCacheAndRefresh(context, tvCleanUp)
-                    }
-                    .builder()
-                    .show()
-            }
-            R.id.tv_support -> startActivity(context, TechnicalSupportActivity::class.java)
-            R.id.tv_setting_notice -> {
-                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                    putExtra(Settings.EXTRA_CHANNEL_ID, context.applicationInfo.uid)
-                }
-                context.startActivity(intent)
-            }
-            R.id.tv_setting_battery -> openBatteryOptimizationSettings(context)
-            R.id.tv_setting_overlay -> {
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:" + context.packageName)
-                )
-                context.startActivity(intent)
-            }
-            R.id.tv_background_run_settings -> {
-                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                    data = Uri.fromParts("package", context.packageName, null)
-                }
-                context.startActivity(intent)
-            }
-            R.id.tv_privacy_protection_policy -> WebViewHelper.show(
-                context,
-                WebViewConfig.create("隐私保护政策.html")
-                    .setTitle("隐私保护政策")
-                    .setHasMenu(false)
-                    .setDomain(AGREEMENT_HOST)
-                    .setUrlType(WebViewUrlTypeEnum.ASSETS),
-            )
-            R.id.tv_user_agreement -> WebViewHelper.show(
-                context,
-                WebViewConfig.create("用户协议.html")
-                    .setTitle("用户协议")
-                    .setHasMenu(false)
-                    .setDomain(AGREEMENT_HOST)
-                    .setUrlType(WebViewUrlTypeEnum.ASSETS),
+            R.id.tv_feedback -> navigateTo(FeedBackActivity::class.java)
+            R.id.tv_support -> navigateTo(TechnicalSupportActivity::class.java)
+            R.id.versionName -> postCustom(ROUTE_CHECK_UPDATE)
+            R.id.cleanUp -> postCustom(ROUTE_CLEAR_CACHE)
+            R.id.tv_setting_notice -> postCustom(ROUTE_NOTICE_SETTINGS)
+            R.id.tv_setting_battery -> postCustom(ROUTE_BATTERY_SETTINGS)
+            R.id.tv_setting_overlay -> postCustom(ROUTE_OVERLAY_SETTINGS)
+            R.id.tv_background_run_settings -> postCustom(ROUTE_APP_DETAILS)
+            R.id.tv_privacy_protection_policy -> postCustom(ROUTE_PRIVACY)
+            R.id.tv_user_agreement -> postCustom(ROUTE_AGREEMENT)
+        }
+    }
+
+    /**
+     * 刷新权限文案与缓存大小到 [SettingUiState]。
+     *
+     * @param context 页面 Context，仅本次读取
+     */
+    fun refreshDisplay(context: Context) {
+        updateState {
+            it.copy(
+                noticeText = permissionStatusText(context, isNotificationEnabled(context)),
+                batteryText = permissionStatusText(context, isIgnoringBatteryOptimizations(context)),
+                overlayText = permissionStatusText(context, canDrawOverlays(context)),
+                cacheSize = CacheUtil.getInstance().calculateCacheSizeSync(context),
             )
         }
     }
 
-    private fun clearCacheAndRefresh(context: Context, tvCleanUp: IconLabelValueView) {
-        launchRequest(
-            RequestOptions.builder()
-                .loadingMessage("缓存清理中，请稍后...")
-                .build()
-        ) {
-            CacheUtil.getInstance().clearCache(context)
-            val size = CacheUtil.getInstance().calculateCacheSize(context)
-            tvCleanUp.setValue(size)
-        }
-    }
-
-    @SuppressLint("BatteryLife")
-    private fun openBatteryOptimizationSettings(context: Context) {
-        if (isIgnoringBatteryOptimizations(context)) {
-            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            return
-        }
-        try {
-            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                data = Uri.parse("package:" + context.packageName)
-            }
-            context.startActivity(intent)
-        } catch (e: Exception) {
-            e.printStackTrace()
-            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-        }
-    }
-
+    /** 通知权限是否已开启。 */
     fun isNotificationEnabled(context: Context): Boolean =
         NotificationManagerCompat.from(context).areNotificationsEnabled()
 
+    /** 是否已忽略电池优化。 */
     fun isIgnoringBatteryOptimizations(context: Context): Boolean {
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager?
         return powerManager != null &&
             powerManager.isIgnoringBatteryOptimizations(context.packageName)
     }
 
+    /** 是否已授权悬浮窗。 */
     fun canDrawOverlays(context: Context): Boolean = Settings.canDrawOverlays(context)
 
+    /**
+     * 检测新版本。Activity 仅作为本次 UpdateConfig 的一次性参数。
+     *
+     * @param activity 页面 Activity，不保存在 ViewModel
+     */
+    fun checkUpdate(activity: Activity) {
+        launchRequest(
+            RequestOptions.builder()
+                .loadingMessage("正在检测新版本...")
+                .build()
+        ) {
+            delay(2000)
+            ConstantsHelper.isSuccessRequestUpdate = true
+            if (activity.isFinishing) {
+                return@launchRequest
+            }
+            UpdateManager.getInstance().checkUpdateInfo(
+                UpdateConfig.Builder(
+                    activity,
+                    "http://softfile.3g.qq.com:8080/msoft/179/24659/43549/qq_hd_mini_1.4.apk"
+                )
+                    .setSaveFileName("leakcanary-android-release.apk")
+                    .setUpdateMessage("1、修复已知bug")
+                    .setCurrentVersionName("1.0.1")
+                    .build()
+            )
+        }
+    }
+
+    /**
+     * 清理缓存。Context 由页面传入，不保存在 ViewModel。
+     *
+     * @param context 页面 Context
+     */
+    fun clearCache(context: Context) {
+        launchRequest(
+            RequestOptions.builder()
+                .loadingMessage("缓存清理中，请稍后...")
+                .build()
+        ) {
+            CacheUtil.getInstance().clearCache(context)
+            val cacheSize = CacheUtil.getInstance().calculateCacheSize(context)
+            updateState { it.copy(cacheSize = cacheSize) }
+        }
+    }
+
+    /**
+     * 权限开关对应的展示文案。
+     *
+     * @param enabled true 为已开启
+     */
     fun permissionStatusText(context: Context, enabled: Boolean): String =
         context.getString(
             if (enabled) R.string.user_permission_enabled
             else R.string.user_permission_disabled
         )
 
-    /**
-     * DataBinding 初始展示用；扫盘请优先走协程 [CacheUtil.calculateCacheSize]。
-     */
-    fun getCacheSize(): String =
-        CacheUtil.getInstance().calculateCacheSizeSync(getApplication())
+    private fun postCustom(key: String) {
+        postRoute { id -> UiRoute.Custom(id, key) }
+    }
 
     companion object {
-        private const val AGREEMENT_HOST = "io.coderf.arklab.demo"
+        const val ROUTE_CHECK_UPDATE = "setting.check_update"
+        const val ROUTE_CLEAR_CACHE = "setting.clear_cache"
+        const val ROUTE_NOTICE_SETTINGS = "setting.notice"
+        const val ROUTE_BATTERY_SETTINGS = "setting.battery"
+        const val ROUTE_OVERLAY_SETTINGS = "setting.overlay"
+        const val ROUTE_APP_DETAILS = "setting.app_details"
+        const val ROUTE_PRIVACY = "setting.privacy"
+        const val ROUTE_AGREEMENT = "setting.agreement"
     }
 }

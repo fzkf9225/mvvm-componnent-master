@@ -349,7 +349,7 @@ public class FormVideo extends FormMedia implements VideoAddAdapter.VideoAddList
                 })
                 .builder();
         // 视频选择 / 压缩统一结果
-        mediaHelper.getMediaResultLiveData().observe(lifecycleOwner, result -> {
+        io.coderf.arklab.media.MediaUiStateBinder.bindResults(lifecycleOwner, mediaHelper, result -> {
             if (result == null || result.isEmpty()) {
                 return;
             }

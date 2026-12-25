@@ -1,9 +1,10 @@
 # 升级与迁移说明
 
 > **当前主干（以各模块 `build.gradle` 发布号为准）：**  
-> **common `5.0.0`** · **core-base `3.0.0`** · **core-video `1.0.0`** · **core-scan `1.0.0`** · **core-gallery `1.0.0`** · **core-webview `1.0.0`** · **core-network `2.5.0`** · **core-db `2.1.2`** · **core-ui `1.3.3`** · **core-utils `1.3.0`** · **core-log `1.3.0`** · **core-autosize `1.1.0`** · **room-processor `1.2.0`** · **core-mqtt `1.6.4`** · **core-ws `1.0.3`** · **core-form `4.0.0`** · **core-media `4.3.0`** · **core-speak `1.1.4`** · **core-gnss `4.2.0`** · **annotation `3.3.2`**
+> **common `5.0.0`** · **core-base `4.0.0`** · **core-video `1.0.0`** · **core-scan `1.0.0`** · **core-gallery `1.0.0`** · **core-webview `1.0.0`** · **core-network `2.5.0`** · **core-db `2.1.2`** · **core-ui `1.4.0`** · **core-utils `1.3.0`** · **core-log `1.3.0`** · **core-autosize `1.1.0`** · **room-processor `1.2.0`** · **core-mqtt `1.6.4`** · **core-ws `1.0.3`** · **core-form `5.0.0`** · **core-media `5.0.0`** · **core-speak `1.1.5`** · **core-gnss `4.2.0`** · **annotation `3.3.2`**
 >
-> **本轮重点：** 扫码 / 视频 / 大图预览 / WebView 从 `core-base` 拆成独立模块。详见 [§0.0e](#00e-本轮-base-300-能力模块拆分) 与 [MIGRATION-3.0.0.md](./MIGRATION-3.0.0.md)。  
+> **本轮重点：** core-form / core-media 5.0.0 破坏性迁移。详见 [§0.0g](#00g-core-form--core-media-500-uistate-迁移)、[core-form README](./core-form/README.md#500-迁移说明) 与 [core-media README](./core-media/README.md#500-迁移说明)。上一轮单一 `uiState` 驱动见 [§0.0f](#00f-本轮-base-400--ui-140-单一-uistate) 与 [MIGRATION-4.0.0.md](./MIGRATION-4.0.0.md)。
+> **上一轮：** 扫码 / 视频 / 大图预览 / WebView 从 `core-base` 拆成独立模块。详见 [§0.0e](#00e-本轮-base-300-能力模块拆分) 与 [MIGRATION-3.0.0.md](./MIGRATION-3.0.0.md)。
 > **上一轮：** WebView JsBridge 插件化（base 2.6.0）；`RequestHeaderProvider` + `TokenRefresher` 收口（network 2.2.0）。详见 [§0.0d](#00d-本轮-base-260--network-220--db-211--form-3102--media-422--gnss-414--utils-126--speak-114)。  
 > **更早一轮：** MMKV Secure；Host 错误 UI 改 `Channel<AppError>`；网络写操作 `allowTransientRetry`。见 [§0.0c](#00c-本轮-base-250--network--db-210--form-3101--media--gnss--mqtt--ws)。  
 > **更早一轮：** `awaitSuccess` / Form `chooseType` / 半屏 `SHEET` / ApiRetrofit 去内置验签，见 [§0.0b](#00b-上一轮-base-240--network-208--db-205--form-310--media-42--speak-113)。  
@@ -13,6 +14,53 @@
 > 用法速查：[QuickStart.md](./QuickStart.md)；模块职责：[MODULES.md](./MODULES.md)。
 
 ---
+
+## 0.0g core-form / core-media `5.0.0` UiState 迁移
+
+这两个模块进行破坏性主版本升级；其他模块版本不变。
+
+| 模块 | 版本 | 变更 |
+|---|---:|---|
+| core-media | **5.0.0** | 媒体会话内置 `MediaViewModel`；结果统一经 `MediaUiState` 发布和消费，移除旧结果 LiveData/Flow 协议 |
+| core-form | **5.0.0** | 自动上传状态迁入 `FormMediaUploadViewModel.uiState`；移除上传状态 LiveData 与 `RequestUi` 绑定 |
+
+```gradle
+implementation 'io.coderf.arklab.media:media:5.0.0'
+implementation 'io.coderf.arklab.ui:ui:5.0.0'
+```
+
+按模块分别迁移：[core-media README](./core-media/README.md#500-迁移说明)、[core-form README](./core-form/README.md#500-迁移说明)。
+
+---
+
+## 0.0f 本轮 base `4.0.0` / ui `1.4.0` 单一 uiState
+
+破坏性：页面主路径不再 `observe` 业务 LiveData，不再 bind `NetworkRequestUiHost`。ViewModel 不持有 Application / Context，不执行 `startActivity`。Loading / Toast / 错误 / 登录跳转写入 `ScreenChrome`，由宿主 collect `uiState` 后渲染。`RequestOptions` 与 `launchRequest` / `awaitSuccess` 语义不变。分页 `PagingData` 仍走 `dataFlow`。
+
+| 模块 | 版本 | 要点 |
+|------|------|------|
+| core-ui | **1.4.0** | `ScreenChrome` / `ScreenUiState` / `ContentState` / `EmptyUiState` |
+| core-base | **4.0.0** | `BaseViewModel<S>` + 宿主 collect / chrome 渲染；删除 Host 双通道 |
+
+```gradle
+implementation 'io.coderf.arklab.core:ui:1.4.0'
+implementation 'io.coderf.arklab.core:base:4.0.0'
+```
+
+旧写法对照：
+
+| 旧 | 新 |
+|----|----|
+| `observe(LiveData)` | `render(state)` |
+| `networkRequestUiHost` | `uiState.chrome` |
+| VM `startActivity` | `chrome.route`，宿主执行 |
+| `UiState<T>` 四态 | 页面状态里的 `ContentState` 字段 |
+| `RxView.setOnClickListener` | `ClickView.setOnClickListener` |
+| `RxMenuView.setOnMenuItemClickListener` | `MenuClickView.setOnMenuItemClickListener` |
+| Rx `Consumer` | `androidx.core.util.Consumer` |
+| Rx `Disposable`（防抖返回值） | `ClickDisposable` |
+
+完整对照见 [MIGRATION-4.0.0.md](./MIGRATION-4.0.0.md)。Rx 轨源码与示例见 [mvvm-rx-demo](https://github.com/fzkf9225/mvvm-rx-demo)。
 
 ## 0.0e 本轮 base `3.0.0` 能力模块拆分
 
@@ -44,7 +92,7 @@ implementation 'io.coderf.arklab.common:common:5.0.0'
 
 ---
 
-## 0.0d 本轮 base `2.6.0` / network `2.2.0` / db `2.1.1` / form `3.10.2` / media `4.2.2` / gnss `4.1.4` / utils `1.2.6` / speak `1.1.4`
+## 0.0d 本轮 base `2.6.0` / network `2.2.0` / db `2.1.1` / form `3.10.2` / media `4.2.2` / gnss `4.1.4` / utils `1.2.6` / speak `1.1.5`
 
 | 模块 | 版本 | 要点 |
 |------|------|------|
@@ -55,7 +103,7 @@ implementation 'io.coderf.arklab.common:common:5.0.0'
 | core-media | **4.2.2** | 承接 `MediaWebViewActivity` / `MediaWebChromeClient`（JsBridge 增强）；视频压缩错误提示可读化；清理过时代码 |
 | core-gnss | **4.1.4** | 承接 / 开放 `GnssWebViewActivity`（JsBridge 定位增强）；`api` 透传 `core-base` |
 | core-utils | **1.2.6** | 清理已弃用的兼容方法 / 常量（`MD5Util` / `RSAUtils` / `DateUtil` 等） |
-| core-speak | **1.1.4** | 基础优化；`api` 透传 `core-utils` |
+| core-speak | **1.1.5** | 基础优化；`api` 透传 `core-utils` |
 
 ```gradle
 implementation 'io.coderf.arklab.core:base:2.6.0'
@@ -65,7 +113,7 @@ implementation 'io.coderf.arklab.core:utils:1.2.6'
 implementation 'io.coderf.arklab.ui:ui:3.10.2'
 implementation 'io.coderf.arklab.media:media:4.2.2'
 implementation 'io.coderf.arklab.gnss:core-gnss:4.1.4'
-implementation 'io.coderf.arklab.speak:speak:1.1.4' // 可选
+implementation 'io.coderf.arklab.speak:speak:1.1.5' // 可选
 ```
 
 ### 1）WebView JsBridge 插件化（core-base `2.6.0`，破坏性）
@@ -388,7 +436,7 @@ implementation 'io.coderf.arklab.media:media:4.2.2'
 implementation 'io.coderf.arklab.mqtt:mqtt:1.6.4'
 implementation 'io.coderf.arklab.ws:ws:1.0.3'
 implementation 'io.coderf.arklab.gnss:core-gnss:4.1.4'
-implementation 'io.coderf.arklab.speak:speak:1.1.4'
+implementation 'io.coderf.arklab.speak:speak:1.1.5'
 ```
 
 工程依赖 `implementation project(':common')` 时随源码即可。
@@ -453,7 +501,7 @@ import io.coderf.arklab.googlegps.*  →  import io.coderf.arklab.gnss.*
 | core-ws | `io.coderf.arklab.ws:ws:1.0.3` |
 | core-form | `io.coderf.arklab.ui:ui:3.10.2`（原模块名 `commonui`；包名 / Maven 坐标不变） |
 | core-media | `io.coderf.arklab.media:media:4.2.2`（原模块名 `commonmedia`；包名 / Maven 坐标不变） |
-| core-speak | `io.coderf.arklab.speak:speak:1.1.4`（可选） |
+| core-speak | `io.coderf.arklab.speak:speak:1.1.5`（可选） |
 | core-gnss | `io.coderf.arklab.gnss:core-gnss:4.1.4`（原 `googlegps`，包名 `io.coderf.arklab.gnss`，无旧坐标兼容） |
 | annotation | `io.coderf.arklab.annotation:annotation:3.3.2` |
 
@@ -771,7 +819,7 @@ processor 配套仍为 **`room-processor:1.2.0`**（Bridge suspend RawQuery）�
 | core-mqtt | 1.5.1 | 1.6.0 | **1.6.4** |
 | core-ws | — | 1.0.0 | **1.0.3** |
 | core-gnss（原 googlegps） | 3.1.7 | 3.2.0（后升至 4.0.0 改名） | **4.1.4** |
-| core-speak | — | 1.0.0 | **1.1.4** |
+| core-speak | — | 1.0.0 | **1.1.5** |
 | annotation | 3.2.0 | 3.3.0 | **3.3.2** |
 
 依赖坐标请直接复制文首「当前推荐 Maven 钉版本」。
@@ -936,7 +984,7 @@ Repository ──RequestUi──? NetworkRequestUiHost ──LiveData──? Net
 | core-form（原 commonui） | 3.5.1 | **3.6.0** → 3.7.0 → 现 **3.10.2** |
 | core-media（原 commonmedia） | 3.3.2 | **3.4.0** → 3.5.0 → 现 **4.2.2** |
 | core-gnss（原 googlegps） | 3.1.7 | **3.2.0** → 3.3.x → 3.4.0 → 4.0.0（模块 / 包名与坐标重命名）→ 现 **4.1.4** |
-| core-speak | — | **1.0.0** → 现 **1.1.4** |
+| core-speak | — | **1.0.0** → 现 **1.1.5** |
 | annotation | 3.2.0 | **3.3.0** → 现 **3.3.2** |
 
 Maven 示例（仅升主题时的历史坐标；**当前请以文首为准**）：

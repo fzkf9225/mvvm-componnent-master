@@ -1,6 +1,5 @@
 package io.coderf.arklab.core.network
 
-import android.app.Application
 import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
@@ -10,6 +9,8 @@ import androidx.paging.cachedIn
 import io.coderf.arklab.common.viewmodel.BasePagingViewModel
 import io.coderf.arklab.core.bean.PagingQuery
 import io.coderf.arklab.core.request.AppError
+import io.coderf.arklab.core.ui.state.EmptyUiState
+import io.coderf.arklab.core.ui.state.ScreenUiState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,23 +39,38 @@ import kotlinx.coroutines.yield
  * [dataFlow] 为 `flatMapLatest` + [cachedIn] 的 [Flow]，**不再**把 [PagingData] 塞进
  * [StateFlow]（PagingData 只能被成功收集一次，生命周期重订会导致空列表）。
  *
+ * 屏幕状态默认 [EmptyUiState]。列表之外还有业务字段时，指定本页 `S` 并传入初始状态。
+ *
  * @param T  列表元素类型（Paging3 要求非空）
  * @param Q  业务查询参数类型，须继承 [PagingQuery]
- * @param application      Android Application，交给 [BasePagingViewModel]
+ * @param S  本页屏幕状态，默认 [EmptyUiState]
  * @param pagingRepository 网络分页仓库；[createPagingSource] 默认据此创建 [NetworkPagingSource]
+ * @param initialState 初始 uiState；纯列表页可省略，走 [EmptyUiState.INITIAL]
  *
  * @author fz
- * @version 2.5
+ * @version 2.6
  * @since 1.0
- * @updated 2026/12/10 分页流改为 flatMapLatest，避免 StateFlow 囤 PagingData
+ * @updated 2026/12/23 分页 ViewModel 支持自定义 ScreenUiState
  */
 abstract class NetworkFlowPagingViewModel<
         T : Any,
-        Q : PagingQuery
+        Q : PagingQuery,
+        S : ScreenUiState,
         >(
-    application: Application,
-    protected val pagingRepository: NetworkPagingRepository<T, Q>
-) : BasePagingViewModel(application) {
+    protected val pagingRepository: NetworkPagingRepository<T, Q>,
+    initialState: S,
+) : BasePagingViewModel<S>(initialState) {
+
+    /**
+     * 纯列表页：状态为 [EmptyUiState]。
+     *
+     * @param pagingRepository 网络分页仓库
+     */
+    @Suppress("UNCHECKED_CAST")
+    constructor(pagingRepository: NetworkPagingRepository<T, Q>) : this(
+        pagingRepository,
+        EmptyUiState.INITIAL as S,
+    )
 
     companion object {
         /** 默认起始页码（网络接口常见从 1 开始；Room 侧为 0）。 */
@@ -168,19 +184,19 @@ abstract class NetworkFlowPagingViewModel<
     }
 
     /**
-     * 默认把分页 [AppError] 交给 [networkRequestUiHost]（401/403 登录 / Toast 等）。
-     * [createPagingSource] 与子类 override 请复用，避免漏接 Host。
+     * 默认把分页 [AppError] 交给 [showError] 写入 chrome（401/403 登录 / Toast 等）。
+     * [createPagingSource] 与子类 override 请复用，避免漏接 chrome。
      *
      * @return 供 [NetworkPagingSource.onAppError] 使用的错误回调
      */
     protected fun defaultPagingAppErrorHandler(): (AppError) -> Unit = { error ->
-        networkRequestUiHost.showError(error)
+        showError(error)
     }
 
     /**
      * 创建 PagingSource；[pagingQuery] 在创建时快照，本轮分页过程内不变。
      *
-     * **override 约定**：必须把失败 [AppError] 交 [networkRequestUiHost.showError]
+     * **override 约定**：必须把失败 [AppError] 交 [showError]
      *（推荐复用 [defaultPagingAppErrorHandler]），或页面自管登录 / 业务码；
      * **禁止**创建不带 [NetworkPagingSource.onAppError] 的 Source。
      * 自建 Source 时传入 [isLoadMoreEnabled]，与页面开关一致。

@@ -1,6 +1,6 @@
 package io.coderf.arklab.core.network
 
-import io.coderf.arklab.common.api.BaseApiService
+import io.coderf.arklab.core.network.api.BaseApiService
 import io.coderf.arklab.core.bean.PagingQuery
 import io.coderf.arklab.core.bean.RequestResult
 import io.coderf.arklab.core.bean.RetryPolicy

@@ -4,8 +4,8 @@
 
 | 项 | 值                                    |
 |----|--------------------------------------|
-| 当前版本 | **4.3.0**                            |
-| Maven | `io.coderf.arklab.media:media:4.3.0` |
+| 当前版本 | **5.0.0**                            |
+| Maven | `io.coderf.arklab.media:media:5.0.0` |
 | namespace | `io.coderf.arklab.media`             |
 | Gradle 模块 | `:core-media`（原 `:commonmedia`）      |
 
@@ -37,7 +37,7 @@
 
 ## 依赖
 
-- 工程内：`api project(':core-log')`、`api project(':core-base')`、`api project(':core-gallery')`（半屏 Adapter 走 `BaseVb*`，需 ViewBinding；预览走 gallery）
+- 工程内：`api project(':core-log')`、`api project(':core-base')`（≥4.0.0）、`api project(':core-gallery')`（半屏 Adapter 走 `BaseVb*`，需 ViewBinding；预览走 gallery）
 - Media3 Transformer / Effect / Common **1.11.1**（视频压缩）
 - 对外：`appcompat` / `material` / `activity` / `lifecycle` / Hilt / ExifInterface 等（见 `build.gradle`）
 
@@ -49,7 +49,7 @@
 
 ```gradle
 // app
-implementation 'io.coderf.arklab.media:media:4.2.1'
+implementation 'io.coderf.arklab.media:media:5.0.0'
 ```
 
 Demo 参考：`app/.../media/MediaHelperGateway`、`MediaGatewayModule`、`MediaActivity`。
@@ -132,6 +132,24 @@ mediaHelper.startCompressMedia(uriList); // 按 MIME 分流，串行
 
 默认：**图片 WebP**、目标约 200KB；**视频 MEDIUM**（长边约 1280、约 2.5Mbps），优先 H.265，失败自动回退 H.264。
 
+### 4.1 UiState 结果订阅
+
+`MediaHelper` 在绑定的 `LifecycleOwner` 对应的 `ViewModelStore` 中持有媒体会话 `MediaViewModel`，并公开只读 `uiState: StateFlow<MediaUiState>`。页面通过 binder 在 `STARTED` 阶段订阅结果；binder 回调完成后会按事件 ID 消费该结果。压缩和水印的进行中、进度、失败及完成状态也由该会话状态维护。
+
+```java
+MediaUiStateBinder.bindResults(this, mediaHelper, result -> {
+    if (result instanceof MediaResult.Pick) {
+        // 选择、拍照或录像完成
+    } else if (result instanceof MediaResult.Compress) {
+        // 压缩完成
+    } else if (result instanceof MediaResult.WaterMark) {
+        // 水印完成
+    }
+});
+```
+
+同一宿主需要创建多个独立 `MediaHelper` 时，为每个 builder 配置不同的 `setMediaSessionKey()`；核心表单控件会使用稳定的 Activity Result 前缀生成独立会话 key。页面可直接收集 `mediaHelper.getUiState()` 并将模块状态汇总到自己的页面 UiState。
+
 ### 5. Gateway（业务侧）
 
 业务只调 `:base` 的 `MediaGateway` + `GatewayImageCompressOptions` / `GatewayVideoCompressOptions`。  
@@ -174,6 +192,76 @@ mediaGateway.previewImages(uris, startIndex = 0)
 ---
 
 ## 版本变更
+
+### 5.0.0 — 2026-12-24
+
+- 媒体结果和压缩/水印操作状态统一由宿主 `ViewModelStore` 中的 `MediaViewModel` 管理
+- 移除旧的结果 LiveData/Flow 发布订阅入口，改用 `MediaHelper.uiState` 与 `MediaUiStateBinder`
+- 属于破坏性升级，迁移方式见下方 [5.0.0 迁移说明](#500-迁移说明)
+
+## 5.0.0 迁移说明
+
+`5.0.0` 将媒体结果订阅和操作状态迁入 UiState 驱动，属于破坏性升级。旧版 `MediaResultPublisher`、结果 LiveData/Flow 观察入口不再保留兼容层。
+
+### 更新依赖
+
+```gradle
+implementation 'io.coderf.arklab.media:media:5.0.0'
+```
+
+工程内依赖使用 `implementation project(':core-media')`。
+
+### 迁移结果订阅
+
+旧版通过 `getMediaResultLiveData()` / `getMediaResultFlow()` 观察媒体结果。改为使用 `MediaUiStateBinder`，它会在宿主处于 `STARTED` 时分发结果，并在回调正常完成后按事件编号消费结果：
+
+```java
+MediaUiStateBinder.bindResults(this, mediaHelper, result -> {
+    if (result instanceof MediaResult.Pick) {
+        // 选择、拍照或录像结果
+    } else if (result instanceof MediaResult.Compress) {
+        // 压缩结果
+    } else if (result instanceof MediaResult.WaterMark) {
+        // 水印结果
+    }
+});
+```
+
+Kotlin 页面也可以收集 `mediaHelper.uiState`，处理 `pendingResults` 后调用 `mediaHelper.consumeResult(event.id)`。结果事件是一次性事件，消费后会从状态中移除。
+
+### 读取操作状态
+
+`MediaHelper.uiState.operation` 描述压缩或水印操作的进行中、进度、失败和完成状态。模块状态只描述媒体功能；页面需要时再将它汇总进自己的页面 UiState。
+
+```kotlin
+mediaHelper.uiState.collect { mediaState ->
+    val operation = mediaState.operation
+    // 将媒体操作状态映射到页面自己的 UiState
+}
+```
+
+单张图片编码没有可靠的实时百分比，`Running.progress` 可能为 `null`；多图批次按已完成图片数报告进度，视频压缩报告批次进度。
+
+### 多个媒体会话
+
+同一个 Activity/Fragment 中创建多个相互独立的 `MediaHelper` 时，为每个 Builder 指定不同的 `setMediaSessionKey()`。设置了不同 Activity Result 前缀的表单媒体控件会自动使用对应的独立会话键。
+
+```kotlin
+val helper = MediaBuilder(context)
+    .bindLifeCycle(owner)
+    .setMediaSessionKey("profile.avatar")
+    .builder()
+```
+
+### 需要调整的旧调用
+
+| 旧接口 | 新接口 |
+|---|---|
+| `getMediaResultLiveData()` / `getMediaResultFlow()` | `MediaUiStateBinder.bindResults(...)` 或收集 `MediaHelper.uiState` |
+| `MediaResultPublisher` | 删除；结果由内置 `MediaViewModel` 发布到 `pendingResults` |
+| 多个 Helper 使用隐式共享结果状态 | 为每个独立会话设置不同 `mediaSessionKey` |
+
+选取、压缩、水印、相册、相机、文件选择和结果内容仍由 `MediaHelper` / `MediaBuilder` 提供；调用这些功能的配置方式无需因本次状态改造而重写。
 
 ### 4.3.0 — 2026-12-21
 

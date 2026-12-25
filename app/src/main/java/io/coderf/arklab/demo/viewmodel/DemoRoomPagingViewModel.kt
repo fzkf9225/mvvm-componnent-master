@@ -1,13 +1,12 @@
 package io.coderf.arklab.demo.viewmodel
 
-import android.app.Application
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.coderf.arklab.core.bean.RequestOptions
 import io.coderf.arklab.core.bean.RequestResult
-import io.coderf.arklab.core.bean.RoomPagingQuery
+import io.coderf.arklab.core.db.bean.RoomPagingQuery
 import io.coderf.arklab.core.db.RoomFlowPagingViewModel
+import io.coderf.arklab.core.ui.state.EmptyUiState
 import io.coderf.arklab.demo.bean.Person
-import io.coderf.arklab.demo.database.PersonDatabase
 import io.coderf.arklab.demo.repository.RoomPagingRepositoryImpl
 import javax.inject.Inject
 
@@ -18,19 +17,14 @@ import javax.inject.Inject
  * VM 只写 [createPagingQuery]；列表翻页走仓库默认 fetchPage；页内删除走 [launchRequest]。
  *
  * @author fz
- * @version 1.3
+ * @version 2.0
  * @since 1.0
- * @updated 2026/12/4
+ * @updated 2026/12/23
  */
 @HiltViewModel
 class DemoRoomPagingViewModel @Inject constructor(
-    application: Application
-) : RoomFlowPagingViewModel<Person, RoomPagingQuery>(
-    application,
-    RoomPagingRepositoryImpl(
-        PersonDatabase.getInstance(application).personDao
-    )
-) {
+    roomRepository: RoomPagingRepositoryImpl
+) : RoomFlowPagingViewModel<Person, RoomPagingQuery, EmptyUiState>(roomRepository) {
 
     fun setKeywords(keywords: String?) {
         pagingQuery.keywords = keywords

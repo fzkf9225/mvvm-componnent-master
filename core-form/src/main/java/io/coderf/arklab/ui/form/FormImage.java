@@ -342,7 +342,7 @@ public class FormImage extends FormMedia implements ImageAddAdapter.ImageViewAdd
                 .setImageSkipUnderKb(compressImageSize)
                 .builder();
         // 图片选择 / 压缩统一结果
-        mediaHelper.getMediaResultLiveData().observe(lifecycleOwner, result -> {
+        io.coderf.arklab.media.MediaUiStateBinder.bindResults(lifecycleOwner, mediaHelper, result -> {
             if (result == null || result.isEmpty()) {
                 return;
             }

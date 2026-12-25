@@ -1,8 +1,6 @@
 package io.coderf.arklab.ui.form;
 
-import android.app.Application;
 import android.content.Context;
-import android.content.ContextWrapper;
 import android.content.res.TypedArray;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -32,9 +30,7 @@ import java.util.List;
 import io.coderf.arklab.common.adapter.BaseMediaRecyclerViewAdapter;
 import io.coderf.arklab.common.api.Config;
 import io.coderf.arklab.common.bean.AttachmentBean;
-import io.coderf.arklab.common.base.NetworkRequestUiBinder;
 import io.coderf.arklab.common.enums.UploadStatusEnum;
-import io.coderf.arklab.core.request.RequestUi;
 import io.coderf.arklab.core.utils.DensityUtil;
 import io.coderf.arklab.common.widget.customview.CornerConstraintLayout;
 import io.coderf.arklab.common.inter.AttachmentPreviewConfigureListener;
@@ -494,7 +490,7 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
     }
 
     /**
-     * 记录页面并在 {@code autoUpload == true} 时创建上传 ViewModel、绑定 RequestUi、观察状态。
+     * 记录页面并在 {@code autoUpload == true} 时创建上传 ViewModel、收集 UiState 并回调上传状态。
      * 子类 {@code bindLifecycle} 开头应调用；{@code typeTag} 用于同页多 Form 的 ViewModel key。
      * {@code autoUpload == false} 时不创建 ViewModel，避免无上传场景的多余开销。
      */
@@ -524,43 +520,16 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
                     "bindLifecycle LifecycleOwner must be a ViewModelStoreOwner (Activity/Fragment)");
         }
         ViewModelStoreOwner storeOwner = (ViewModelStoreOwner) owner;
-        Application application = (Application) getContext().getApplicationContext();
         String key = resolveMediaResultKeyPrefix(typeTag + "Upload");
         uploadViewModel = new ViewModelProvider(
                 storeOwner,
-                new FormMediaUploadViewModel.Factory(application)
+                new FormMediaUploadViewModel.Factory()
         ).get(key, FormMediaUploadViewModel.class);
         uploadViewModel.setUploadUrl(uploadUrl);
 
-        RequestUi requestUi = resolveRequestUi(owner);
-        if (requestUi != null) {
-            NetworkRequestUiBinder.bind(owner, uploadViewModel.getNetworkRequestUiHost(), requestUi);
-        }
-
-        uploadViewModel.getUploadStatus().observe(owner, ui -> {
-            if (ui == null) {
-                return;
-            }
-            onUploadStatusChanged(ui.getMobileId(), ui.getStatus(), ui.getMessage());
-        });
-    }
-
-    /**
-     * 从页面 Host 解析 RequestUi（Activity / Fragment 实现）。
-     */
-    @Nullable
-    protected RequestUi resolveRequestUi(@NonNull LifecycleOwner owner) {
-        if (owner instanceof RequestUi) {
-            return (RequestUi) owner;
-        }
-        Context ctx = getContext();
-        while (ctx instanceof ContextWrapper) {
-            if (ctx instanceof RequestUi) {
-                return (RequestUi) ctx;
-            }
-            ctx = ((ContextWrapper) ctx).getBaseContext();
-        }
-        return null;
+        FormMediaUploadBinder.bind(owner, uploadViewModel, getContext(), ui ->
+                onUploadStatusChanged(ui.getMobileId(), ui.getStatus(), ui.getMessage())
+        );
     }
 
     /**

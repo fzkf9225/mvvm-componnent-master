@@ -5,7 +5,6 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteProgram
 import androidx.sqlite.db.SupportSQLiteQuery
 import io.coderf.arklab.common.api.Config
-import io.coderf.arklab.common.bean.RoomRequestOptions
 import io.coderf.arklab.common.utils.log.LogUtil
 import java.util.concurrent.Executor
 
@@ -26,7 +25,7 @@ import java.util.concurrent.Executor
  * ).build();
  * ```
  *
- * 未调用 [attachTo] 时，[io.coderf.arklab.common.dao.BaseRoomDao] 的动态 SQL 仍会打印。
+ * 未调用 [attachTo] 时，[io.coderf.arklab.core.db.dao.BaseRoomDao] 的动态 SQL 仍会打印。
  *
  * @author fz
  * @version 1.0
@@ -118,31 +117,6 @@ object RoomLog {
             tableName,
             timeoutSeconds,
             throwOnEmptyList,
-            options = null,
-            payload = payload
-        )
-    }
-
-    /**
-     * Rx 栈会话：仍传完整 [RoomRequestOptions]（含 Loading 摘要）。
-     */
-    @JvmStatic
-    fun begin(
-        repositoryName: String,
-        operation: String,
-        tableName: String,
-        options: RoomRequestOptions?,
-        payload: Any?
-    ): Session {
-        val traceId = Integer.toHexString(System.identityHashCode(Any()))
-        return Session(
-            traceId,
-            repositoryName,
-            operation,
-            tableName,
-            timeoutSeconds = options?.timeoutSeconds ?: 15L,
-            throwOnEmptyList = options?.isThrowOnEmptyList ?: false,
-            options = options,
             payload = payload
         )
     }
@@ -156,7 +130,6 @@ object RoomLog {
      * @param tableName        Dao 表名；未知时可为 "-"
      * @param timeoutSeconds   数据面超时（秒）
      * @param throwOnEmptyList 空列表是否按 NOT_FOUND
-     * @param options          Rx 栈 [RoomRequestOptions]；协程栈为 null
      * @param payload          入参摘要（实体、id、查询条件等）
      */
     class Session internal constructor(
@@ -166,7 +139,6 @@ object RoomLog {
         private val tableName: String,
         private val timeoutSeconds: Long,
         private val throwOnEmptyList: Boolean,
-        private val options: RoomRequestOptions?,
         private val payload: Any?
     ) {
         private val startMs = SystemClock.elapsedRealtime()
@@ -225,11 +197,6 @@ object RoomLog {
             log.append("Repository：").append(repositoryName).append('\n')
             log.append("Timeout Seconds：").append(timeoutSeconds).append('\n')
             log.append("Throw On Empty：").append(throwOnEmptyList).append('\n')
-            // Rx 栈额外打 UI 摘要；协程栈 UI 在 ViewModel，此处不记
-            if (options != null) {
-                log.append("Show Dialog：").append(options.isShowDialog).append('\n')
-                log.append("Dialog Message：").append(options.dialogMessage).append('\n')
-            }
             log.append("Payload：").append(formatValue(payload)).append('\n')
         }
     }

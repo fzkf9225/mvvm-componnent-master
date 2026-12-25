@@ -47,10 +47,10 @@ class MediaHelperGateway(
     private var compressCallback: MediaResultCallback? = null
 
     init {
-        mediaHelper.getMediaResultLiveData().observe(lifecycleOwner) { result ->
+        io.coderf.arklab.media.MediaUiStateBinder.bindResults(lifecycleOwner, mediaHelper) { result ->
             when (result) {
                 is MediaResult.Pick -> {
-                    val expected = expectedPickType ?: return@observe
+                    val expected = expectedPickType ?: return@bindResults
                     val bean = result.mediaBean
                     if (bean.mediaType == expected) {
                         pickCallback?.onResult(bean.mediaList.orEmpty())

@@ -8,7 +8,7 @@ import dagger.hilt.InstallIn;
 import dagger.hilt.components.SingletonComponent;
 import io.coderf.arklab.base.api.AppPropertiesConfig;
 import io.coderf.arklab.base.network.MockSignCalculator;
-import io.coderf.arklab.common.api.ApiRetrofit;
+import io.coderf.arklab.core.network.api.ApiRetrofit;
 import io.coderf.arklab.common.inter.ErrorService;
 import io.coderf.arklab.common.utils.log.LogUtil;
 import io.coderf.arklab.core.network.processor.SignRequestProcessor;

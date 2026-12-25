@@ -1,69 +1,60 @@
 package io.coderf.arklab.demo.viewmodel
 
 import android.app.Activity
-import android.app.Application
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import io.coderf.arklab.common.base.BaseViewModel
 import io.coderf.arklab.common.utils.download.DownloadClient
-import io.coderf.arklab.common.utils.download.core.BatchDownloadConfig
-import io.coderf.arklab.common.utils.download.core.DownloadConfig
+import io.coderf.arklab.common.utils.download.core.config.BatchDownloadConfig
+import io.coderf.arklab.common.utils.download.core.config.DownloadConfig
 import io.coderf.arklab.core.bean.RequestOptions
+import io.coderf.arklab.demo.state.DownloadUiState
 
 /**
- * 下载 Demo：数据面走 [DownloadClient]（协程栈），Loading / 错误走 [launchRequest]
- *（对齐 network / db）。Java / Rx 请走 [io.coderf.arklab.common.utils.download.DownloadManager]。
+ * 下载 Demo：数据面走 [DownloadClient]，进度与结果写入 [DownloadUiState]。
+ *
+ * Activity 仅作为本次下载配置的一次性参数，不保存在 ViewModel。
  *
  * @author fz
- * @version 2.2
+ * @version 3.1
  * @since 1.2.0
- * @updated 2026/12/21
+ * @updated 2026/12/25
  */
-class DownloadViewModel(application: Application) : BaseViewModel(application) {
+class DownloadViewModel : BaseViewModel<DownloadUiState>(DownloadUiState()) {
 
-    private val _toast = MutableLiveData<String>()
-    val toast: LiveData<String> = _toast
-
-    /** 进度百分比 0–100；仅 [downloadWithProgressExample] 会写入，Activity 可按需观察。 */
-    private val _progress = MutableLiveData<Int>()
-    val progress: LiveData<Int> = _progress
-
+    /**
+     * 单文件下载，进度写入 uiState。
+     *
+     * @param activity 用于权限与落盘目录，仅本次调用使用
+     * @param url 下载地址
+     */
     fun download(activity: Activity, url: String) {
         val config = DownloadConfig.Builder(activity, url.trim()).build()
-        // 默认无全屏 Loading（通知栏进度）；失败仍进 Host。需要转圈用 cancellable().copy(...)
-        launchRequest(RequestOptions.noLoading()) {
-            val file = DownloadClient.getInstance().downloadResult(config).awaitSuccess()
-            _toast.postValue("下载成功！\n${file.absolutePath}")
-        }
-    }
-
-    fun downloadBatch(activity: Activity, urls: List<String>) {
-        val config = BatchDownloadConfig.Builder(activity, urls).build()
-        launchRequest(RequestOptions.noLoading()) {
-            val files = DownloadClient.getInstance().downloadBatchResult(config).awaitSuccess()
-            _toast.postValue("批量下载成功：${files.size} 个文件")
+        val loadingMsg = "正在下载…"
+        launchRequest(RequestOptions.cancellable().copy(loadingMessage = loadingMsg)) {
+            updateState { it.copy(progress = 0, resultMessage = null) }
+            val file = DownloadClient.getInstance().downloadResultWithProgress(config) { percent ->
+                updateState { it.copy(progress = percent) }
+                refreshLoading("$loadingMsg $percent%")
+            }.awaitSuccess()
+            val msg = "下载成功！\n${file.absolutePath}"
+            updateState { it.copy(progress = 100, resultMessage = msg) }
+            showToast(msg)
         }
     }
 
     /**
-     * 进度示例（Activity 未接线，仅作写法参考）。
+     * 批量下载。
      *
-     * - 进度：[DownloadClient.downloadResultWithProgress] 的 onProgress → [_progress] /
-     *   [networkRequestUiHost.refreshLoading]
-     * - 成功 / 失败：终态 [RequestResult] + [awaitSuccess]，错误仍走 Host
+     * @param activity 用于权限与落盘目录，仅本次调用使用
+     * @param urls 下载地址列表
      */
-    @Suppress("unused")
-    fun downloadWithProgressExample(activity: Activity, url: String) {
-        val config = DownloadConfig.Builder(activity, url.trim()).build()
-        val loadingMsg = "正在下载…"
-        launchRequest(RequestOptions.cancellable().copy(loadingMessage = loadingMsg)) {
-            _progress.postValue(0)
-            val file = DownloadClient.getInstance().downloadResultWithProgress(config) { percent ->
-                    _progress.postValue(percent)
-                    networkRequestUiHost.refreshLoading("$loadingMsg $percent%")
-                }
-                .awaitSuccess()
-            _toast.postValue("下载成功！\n${file.absolutePath}")
+    fun downloadBatch(activity: Activity, urls: List<String>) {
+        val config = BatchDownloadConfig.Builder(activity, urls).build()
+        launchRequest(RequestOptions.noLoading()) {
+            updateState { it.copy(progress = 0, resultMessage = null) }
+            val files = DownloadClient.getInstance().downloadBatchResult(config).awaitSuccess()
+            val msg = "批量下载成功：${files.size} 个文件"
+            updateState { it.copy(progress = 100, resultMessage = msg) }
+            showToast(msg)
         }
     }
 }

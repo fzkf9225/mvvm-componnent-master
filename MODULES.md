@@ -1,6 +1,6 @@
 # 模块说明与使用指南
 
-> 对应版本（以各模块 `build.gradle` 为准）：**common `5.0.0`** · **core-base `3.0.0`** · **core-video `1.0.0`** · **core-scan `1.0.0`** · **core-gallery `1.0.0`** · **core-webview `1.0.0`** · **core-network `2.5.0`** · **core-db `2.1.2`** · **core-ui `1.3.3`** · **core-utils `1.3.0`** · **core-log `1.3.0`** · **room-processor `1.2.0`** · **core-ws `1.0.3`** · **core-form `4.0.0`** · **core-media `4.3.0`** · **core-speak `1.1.4`** · **core-gnss `4.2.0`** · **core-mqtt `1.6.4`**  
+> 对应版本（以各模块 `build.gradle` 为准）：**common `5.0.0`** · **core-base `3.0.0`** · **core-video `1.0.0`** · **core-scan `1.0.0`** · **core-gallery `1.0.0`** · **core-webview `1.0.0`** · **core-network `3.0.0`** · **core-db `3.0.0`** · **core-ui `1.3.3`** · **core-utils `1.3.0`** · **core-log `1.3.0`** · **room-processor `1.2.0`** · **core-ws `1.0.3`** · **core-form `5.0.0`** · **core-media `5.0.0`** · **core-speak `1.1.5`** · **core-gnss `4.2.0`** · **core-mqtt `1.6.4`**
 > **本轮（base 3.0）：** 扫码 / 视频 / 预览 / WebView 拆成独立能力模块。详见 [MIGRATION-3.0.0.md](./MIGRATION-3.0.0.md)。  
 > **core-base 2.2.0** ViewBinding 双轨见 [UPGRADE.md §0.0](./UPGRADE.md#00-core-base-220viewbinding-双轨兼容增补)；剔除 `BaseView` 见 [UPGRADE.md §2](./UPGRADE.md#2-120彻底剔除-baseview--mvp-页面绑定)。  
 > 本文说明各模块职责、依赖关系与日常用法。升级请看 [UPGRADE.md](./UPGRADE.md)。
@@ -62,20 +62,19 @@ implementation project(':userapi')  // 仅需要用户契约时
 |----|------|
 | 职责 | Host + **DataBinding / ViewBinding 双轨**页面基类、`BaseViewModel`、历史 widget、helper、**全部 common 资源** |
 | namespace | `io.coderf.arklab.common`（保留旧 R / 包名，业务 import 基本不用改） |
-| 何时用 | 一般通过 `common` 间接依赖；Maven 宿主请显式钉 `io.coderf.arklab.core:base:3.0.0` |
+| 何时用 | 一般通过 `common` 间接依赖；Maven 宿主请显式钉 `io.coderf.arklab.core:base:4.0.0` |
 | 双轨 | DB：`BaseActivity` / `BaseFragment` / `Base*Adapter`；VB：`base.viewbinding.BaseVb*`；共享 `base.host` + `ActivityToolbarShell`。空壳页推荐 VB，真 `@{}` 页留 DB。见 [core-base/README.md](./core-base/README.md#220) |
 | 能力 | 扫码 / 视频 / 预览 / WebView 已迁出，见下方独立模块。`core-base` 只保留打开回调 SPI |
 | 现状 | 主题为 Material3，`ActionToolbar` / `TitleBar` 为 `MaterialToolbar`。SmartPaging 壳已无 `<layout>`。 |
-| 请求 | **无泛型** `BaseViewModel` + 唯一入口 `launchRequest`（推荐 Flow 重载；多步 Session + `awaitSuccess` / `collectSuccess`）；页面 bind `networkRequestUiHost`。**【已过时】** `BaseRxViewModel`（Rx 存量）。已删除 `createRepository` / `ensureRepository` / `launchUiRequest`。 |
+| 请求 | `BaseViewModel<S : ScreenUiState>` + 唯一入口 `launchRequest`（推荐 Flow 重载；多步 Session + `awaitSuccess` / `collectSuccess`）；宿主 collect `uiState`，按 `chrome` 渲染 Loading / Toast / 错误 / 登录跳转。已删除 `createRepository` / `ensureRepository` / `launchUiRequest` / 页面 bind `networkRequestUiHost`。 |
 
 ### `core-network`
 
 | 项 | 说明 |
 |----|------|
-| 职责 | Retrofit / OkHttp 封装、旧 `RepositoryImpl*`、新 `BaseNetworkRepository` |
+| 职责 | Retrofit / OkHttp 封装、`BaseNetworkRepository` |
 | 依赖 | `api` → `core-base`；**不依赖** `core-db`（网络与 Room 分层独立） |
-| 新 API | `RequestOptions`（在 core-base）/ `RequestResult` / `AppError` / `RequestUi` |
-| 旧 API | `RepositoryImpl`（Rx）仍保留；过渡层 `FlowRepositoryImpl` **已删除**，协程请用 `BaseNetworkRepository` |
+| API | `RequestOptions`（在 core-base）/ `RequestResult` / `AppError` / `RequestUi` |
 
 **推荐：ViewModel Flow 重载 `launchRequest` + Repository 只返回 Flow（无 UI）：**
 
@@ -86,18 +85,16 @@ class XxxRepository @Inject constructor(
     fun load(): Flow<RequestResult<Xxx>> = request { api.getXxx() }
 }
 
-// ViewModel（内部强制 Host；showLoading / deliverErrorToUi 只写在这里）
+// ViewModel（Loading / 错误只写在这里）
 fun load() {
     launchRequest(
         options = RequestOptions.cancellable(),
         flow = { xxxRepository.load() }
-    ) { /* 更新 LiveData / StateFlow */ }
+    ) { /* 更新 uiState */ }
 }
 ```
 
 **分页**：列表翻页不走 `launchRequest`；用 `NetworkFlowPagingViewModel`（默认 `onAppError` → Host）。页内详情仍用上面的 `launchRequest`。
-
-**【已过时】Rx**：可用 `BaseRxViewModel.subscribeRequest`（Demo：`LegacyRxSampleViewModel`）；勿在新功能扩展 Repository 内 UI 耦合。
 
 Demo 参考：`SampleCoreNetworkRepository`、`LoginViewModel`、`DemoFlowPagingViewModel`（含 `awaitSuccess` 链式写法参考）、`VerifyViewModel`（Room 多步 `awaitRequest`）。
 
@@ -263,8 +260,8 @@ mediaGateway.previewImages(uris, 0);
 | core-scan | `io.coderf.arklab.core:scan:1.0.0` |
 | core-gallery | `io.coderf.arklab.core:gallery:1.0.0` |
 | core-webview | `io.coderf.arklab.core:webview:1.0.0` |
-| core-network | `io.coderf.arklab.core:network:2.5.0`（见 [core-network/README.md](./core-network/README.md)） |
-| core-db | `io.coderf.arklab.core:db:2.1.2`（见 [core-db/README.md](./core-db/README.md)） |
+| core-network | `io.coderf.arklab.core:network:3.0.0`（见 [core-network/README.md](./core-network/README.md)） |
+| core-db | `io.coderf.arklab.core:db:3.0.0`（见 [core-db/README.md](./core-db/README.md)） |
 | core-ui | `io.coderf.arklab.core:ui:1.3.3` |
 | core-utils | `io.coderf.arklab.core:utils:1.3.0` |
 | core-log | `io.coderf.arklab.core:log:1.3.0` |
@@ -272,9 +269,9 @@ mediaGateway.previewImages(uris, 0);
 | room-processor | `io.coderf.arklab.room:room-processor:1.2.0`（见 [room-processor/README.md](./room-processor/README.md)） |
 | core-mqtt | `io.coderf.arklab.mqtt:mqtt:1.6.4` |
 | core-ws | `io.coderf.arklab.ws:ws:1.0.3` |
-| core-media | `io.coderf.arklab.media:media:4.3.0`（原 `commonmedia`；预览走 gallery） |
-| core-speak | `io.coderf.arklab.speak:speak:1.1.4`（可选；见 [core-speak/README.md](./core-speak/README.md)） |
-| core-form | `io.coderf.arklab.ui:ui:4.0.0`（原 `commonui`；显式依赖 gallery + video） |
+| core-media | `io.coderf.arklab.media:media:5.0.0`（原 `commonmedia`；UiState 媒体会话；预览走 gallery） |
+| core-speak | `io.coderf.arklab.speak:speak:1.1.5`（可选；见 [core-speak/README.md](./core-speak/README.md)） |
+| core-form | `io.coderf.arklab.ui:ui:5.0.0`（原 `commonui`；上传状态使用 UiState；显式依赖 gallery + video + media） |
 | core-gnss | `io.coderf.arklab.gnss:core-gnss:4.2.0`（原 `googlegps`，包名 `io.coderf.arklab.gnss`，无旧坐标兼容） |
 | annotation | `io.coderf.arklab.annotation:annotation:3.3.2` |
 

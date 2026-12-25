@@ -3,7 +3,7 @@ package io.coderf.arklab.demo.database;
 import androidx.annotation.NonNull;
 import androidx.room.Dao;
 
-import io.coderf.arklab.common.annotation.RoomObservedEntity;
+import io.coderf.arklab.core.db.annotation.RoomObservedEntity;
 import io.coderf.arklab.demo.bean.Person;
 
 /**
@@ -13,7 +13,7 @@ import io.coderf.arklab.demo.bean.Person;
  * <ul>
  *   <li>{@link RoomObservedEntity} 指定实体，KSP 生成 {@link PersonDaoRawQueryBridge}；</li>
  *   <li>本类继承 Bridge，只需实现 {@link #getTableName()}；</li>
- *   <li>CRUD / 动态查询 / 分页见 {@link io.coderf.arklab.common.dao.BaseRoomDao}；</li>
+ *   <li>CRUD / 动态查询 / 分页见 {@link io.coderf.arklab.core.db.dao.BaseRoomDao}；</li>
  *   <li>仓库层使用 {@link io.coderf.arklab.demo.repository.RoomPagingRepositoryImpl}
  *       （协程 {@link io.coderf.arklab.core.db.RoomPagingRepository}），
  *       分页列表使用 {@link io.coderf.arklab.core.db.RoomFlowPagingViewModel} /

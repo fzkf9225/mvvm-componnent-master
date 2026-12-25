@@ -4,10 +4,8 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.lifecycle.Observer
 import androidx.paging.CombinedLoadStates
 import androidx.paging.LoadState
-import androidx.paging.PagingData
 import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -36,7 +34,7 @@ import io.coderf.arklab.core.utils.DensityUtil
  * @author fz
  * @since 1.8
  */
-abstract class BaseHostSmartPagingFragment<VM : BasePagingViewModel, T : Any> :
+abstract class BaseHostSmartPagingFragment<VM : BasePagingViewModel<*>, T : Any> :
     BaseHostFragment<VM>(),
     PagingAdapterListener<T>,
     EmptyLayout.OnEmptyLayoutClickListener,
@@ -175,14 +173,6 @@ abstract class BaseHostSmartPagingFragment<VM : BasePagingViewModel, T : Any> :
 
     protected open fun configureEmptyLayoutSkeleton(layout: EmptyLayout) {
         layout.setSkeletonRowCount(6)
-    }
-
-    protected val observer: Observer<PagingData<T>?> = Observer { pagingData ->
-        val ad = adapter
-        if (pagingData == null || ad == null || view == null) {
-            return@Observer
-        }
-        ad.submitData(viewLifecycleOwner.lifecycle, pagingData)
     }
 
     /** 列表 RecyclerView；[initView] 之后可用。 */
@@ -364,11 +354,11 @@ abstract class BaseHostSmartPagingFragment<VM : BasePagingViewModel, T : Any> :
         adapter?.refresh()
     }
 
-    override fun onItemClick(view: View?, item: T?, position: Int) {
+    override fun onItemClick(view: View, item: T?, position: Int) {
         // default no-op
     }
 
-    override fun onItemLongClick(view: View?, item: T?, position: Int) {
+    override fun onItemLongClick(view: View, item: T?, position: Int) {
         // default no-op
     }
 

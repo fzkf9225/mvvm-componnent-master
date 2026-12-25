@@ -63,6 +63,9 @@ class CompressScheduler(
     /** 透传到结果 [MediaBean]；压缩路径一般为 false */
     private var sendOriginal: Boolean = false
 
+    /** 与当前串行压缩批次对应的状态操作编号。 */
+    private var stateOperationId: Long = 0L
+
     /** 已成功产出的输出 Uri（含跳过时的源 Uri） */
     private val outputList = ArrayList<Uri>()
 
@@ -94,6 +97,9 @@ class CompressScheduler(
         sendOriginal: Boolean = false,
     ) {
         reset(Mode.IMAGE, uris, options, null, mergeDisplay, sendOriginal)
+        stateOperationId = mediaHelper.beginMediaOperation(
+            io.coderf.arklab.media.state.MediaOperationState.Kind.COMPRESS,
+        )
         showLoading(R.string.media_processing_images)
         sendEmptyMessage(0)
     }
@@ -114,6 +120,9 @@ class CompressScheduler(
         sendOriginal: Boolean = false,
     ) {
         reset(Mode.VIDEO, uris, null, options, mergeDisplay, sendOriginal)
+        stateOperationId = mediaHelper.beginMediaOperation(
+            io.coderf.arklab.media.state.MediaOperationState.Kind.COMPRESS,
+        )
         showLoading(R.string.media_processing_video)
         sendEmptyMessage(0)
     }
@@ -132,6 +141,9 @@ class CompressScheduler(
         sendOriginal: Boolean = false,
     ) {
         reset(Mode.MIXED, uris, null, null, mergeDisplay, sendOriginal)
+        stateOperationId = mediaHelper.beginMediaOperation(
+            io.coderf.arklab.media.state.MediaOperationState.Kind.COMPRESS,
+        )
         showLoading(R.string.media_compressing)
         sendEmptyMessage(0)
     }
@@ -249,6 +261,13 @@ class CompressScheduler(
     private fun compressImage(uri: Uri, index: Int) {
         /** 本批次总数，用于 Loading 进度文案 */
         val total = srcUriList.size
+        // 图片编码没有可读取的实时百分比；多图批次按已完成图片数报告进度。
+        if (total > 1) {
+            mediaHelper.updateMediaOperationProgress(
+                stateOperationId,
+                (index * 100) / total,
+            )
+        }
         if (mediaHelper.mediaBuilder.isShowLoading()) {
             mediaHelper.uiController.refreshLoading(
                 mediaHelper.mediaBuilder.getContext().getString(
@@ -268,6 +287,12 @@ class CompressScheduler(
                         ?: mediaHelper.mediaBuilder.getContext().getString(R.string.media_image_compress_error),
                 )
                 return@compress
+            }
+            if (total > 1) {
+                mediaHelper.updateMediaOperationProgress(
+                    stateOperationId,
+                    ((index + 1) * 100) / total,
+                )
             }
             sendMessage(obtainMessage(index + 1, item.outputUri))
         }
@@ -289,6 +314,8 @@ class CompressScheduler(
             options = options,
             onProgress = { percent ->
                 if (mediaHelper.isReleased()) return@compress
+                val batchPercent = (((index + percent / 100f) / total) * 100).toInt()
+                mediaHelper.updateMediaOperationProgress(stateOperationId, batchPercent)
                 if (!mediaHelper.mediaBuilder.isShowLoading()) return@compress
                 mediaHelper.uiController.refreshLoading(
                     mediaHelper.mediaBuilder.getContext().getString(
@@ -371,6 +398,7 @@ class CompressScheduler(
                 sendOriginal,
                 mergeDisplay,
             ),
+            stateOperationId,
         )
     }
 
@@ -380,6 +408,7 @@ class CompressScheduler(
      * @param message 展示给用户的错误文案
      */
     private fun failToast(message: String) {
+        mediaHelper.failMediaOperation(stateOperationId, message)
         mediaHelper.uiController.showToast(message)
         if (mediaHelper.mediaBuilder.isShowLoading()) {
             mediaHelper.uiController.hideLoading()

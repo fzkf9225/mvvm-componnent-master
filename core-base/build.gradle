@@ -69,11 +69,8 @@ dependencies {
     implementation libs.github.glide
     implementation libs.okhttp
     implementation libs.retrofit
-    implementation libs.reactivex.rxandroid
-    implementation libs.rxjava3.rxjava
     implementation libs.retrofit2.converter.scalars
     implementation libs.retrofit2.converter.gson
-    implementation libs.retrofit2.adapter.rxjava3
     implementation libs.scwang90.refresh.layout.kernel
     implementation libs.refresh.header.classics
     implementation libs.refresh.footer.classics
@@ -90,14 +87,12 @@ dependencies {
     implementation libs.google.hilt.android
     ksp libs.google.hilt.android.compiler
     implementation libs.androidx.paging.runtime
-    implementation libs.paging.rxjava3
     implementation libs.androidx.paging.runtime.ktx
     implementation libs.kotlinx.coroutines.core
     implementation libs.kotlinx.coroutines.android
     implementation libs.swiperefreshlayout
     implementation libs.androidx.room.ktx
     implementation libs.androidx.room.runtime
-    implementation libs.room.rxjava3
     implementation libs.room.paging
     implementation libs.bouncycastle.bcprov
     implementation(libs.camera.core)
@@ -119,7 +114,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.core'
                 artifactId = 'base'
-                version = '3.1.0'
+                version = '4.0.0'
             }
         }
         repositories {

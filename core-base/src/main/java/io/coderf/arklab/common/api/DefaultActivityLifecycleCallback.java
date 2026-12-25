@@ -68,7 +68,10 @@ public class DefaultActivityLifecycleCallback implements Application.ActivityLif
             } else {
                 bundle = new Bundle();
             }
-            bundle.putString(ConstantsHelper.TARGET_ACTIVITY, activity.getClass().getName());
+            bundle.putParcelable(
+                    ConstantsHelper.LOGIN_CONTINUATION_INTENT,
+                    new android.content.Intent(activity.getIntent())
+            );
             errorService.toLogin(activity, bundle);
             activity.finish();
         } catch (Exception e) {

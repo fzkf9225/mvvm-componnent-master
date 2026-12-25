@@ -48,7 +48,8 @@ import io.coderf.arklab.common.toolbar.ToolbarConfigApplier
  * <p>能力：网络 / assets / 沙盒 / 下载目录；JS 对话框；原生文件选择与拍照；
  * Cordova 精简 Bridge；主文档失败时内置静态错误页。</p>
  *
- * <p>状态见 [WebViewViewModel]；Bridge / 菜单见
+ * <p>会话状态见 [WebViewViewModel] 的 `uiState`（配置、错误页、Bridge pending id）。
+ * 页面内容由 WebView 自己绘制，因此本页不重写 `render`。Bridge / 菜单见
  * [WebViewBridgeCoordinator] / [WebViewMenuCoordinator]。</p>
  *
  * <p>文件选择走系统选择器；定位走系统定位。子类可覆盖
@@ -67,9 +68,9 @@ open class WebViewActivity :
     BridgeHost,
     WebViewMenuCoordinator.Host {
 
-    /** 与 [mViewModel.config] 同步，供子类读取 */
+    /** 与 [WebViewUiState.config] 同步，供子类读取 */
     protected val webViewConfig: WebViewConfig
-        get() = mViewModel.config
+        get() = mViewModel.pageState.config
 
     /** JS `alert` / `confirm` / `prompt` 原生对话框 */
     protected lateinit var dialogsHelper: CordovaDialogsHelper
@@ -177,7 +178,7 @@ open class WebViewActivity :
             showToast("目标地址不存在！")
             return
         }
-        mViewModel.originalLoadUrl = loadUrl
+        mViewModel.setOriginalLoadUrl(loadUrl)
 
         binding.webView.urlType = config.urlType
         val domainValue = config.domain
@@ -195,7 +196,7 @@ open class WebViewActivity :
             }
 
             override fun onMainFrameError(errorCode: Int, description: String) {
-                if (mViewModel.showingBuiltinErrorPage) {
+                if (mViewModel.pageState.showingBuiltinErrorPage) {
                     return
                 }
                 if (config.enableErrorPages) {
@@ -210,7 +211,7 @@ open class WebViewActivity :
                 reasonPhrase: String,
                 mimeType: String?,
             ) {
-                if (mViewModel.showingBuiltinErrorPage || !config.enableHttpErrorPages) {
+                if (mViewModel.pageState.showingBuiltinErrorPage || !config.enableHttpErrorPages) {
                     return
                 }
                 if (!WebViewErrorPages.shouldReplaceHttpError(
@@ -225,7 +226,7 @@ open class WebViewActivity :
             }
 
             override fun onSslError(error: SslError) {
-                if (BuildConfig.DEBUG || mViewModel.showingBuiltinErrorPage) {
+                if (BuildConfig.DEBUG || mViewModel.pageState.showingBuiltinErrorPage) {
                     return
                 }
                 if (config.enableErrorPages) {
@@ -305,7 +306,7 @@ open class WebViewActivity :
      */
     override fun refreshWebPage() {
         val originalUrl = resolveOriginalLoadUrl()
-        if (mViewModel.showingBuiltinErrorPage ||
+        if (mViewModel.pageState.showingBuiltinErrorPage ||
             mViewModel.isLoadedErrorPage(binding.webView.url)
         ) {
             if (originalUrl.isNullOrEmpty()) {
@@ -332,7 +333,7 @@ open class WebViewActivity :
 
     override fun webViewDomain(): String? = binding.webView.domain
 
-    override fun webViewConfig(): WebViewConfig = mViewModel.config
+    override fun webViewConfig(): WebViewConfig = mViewModel.pageState.config
 
     /**
      * 加载错误静态页。
@@ -395,8 +396,8 @@ open class WebViewActivity :
      * 释放定位资源，子类若使用 GpsStarter 需覆盖此方法。
      */
     protected open fun releaseLocationHelper() {
-        val watchId = mViewModel.pendingWatchCallbackId
-        mViewModel.pendingWatchCallbackId = null
+        val watchId = mViewModel.pageState.pendingWatchCallbackId
+        mViewModel.setPendingWatchCallbackId(null)
         if (!watchId.isNullOrEmpty()) {
             bridgeCoordinator?.pluginHub?.completeError(
                 watchId,
@@ -427,28 +428,28 @@ open class WebViewActivity :
                 )
                 return@runOnUiThread
             }
-            mViewModel.pendingScanCallbackId = callbackId
+            mViewModel.setPendingScanCallbackId(callbackId)
             session.launch(
                 object : QrScanBridgeLauncher.Callback {
                     override fun onSuccess(content: String) {
-                        val pending = mViewModel.pendingScanCallbackId
-                        mViewModel.pendingScanCallbackId = null
+                        val pending = mViewModel.pageState.pendingScanCallbackId
+                        mViewModel.setPendingScanCallbackId(null)
                         if (!pending.isNullOrEmpty()) {
                             bridgeCoordinator?.dispatchScanResult(pending, content)
                         }
                     }
 
                     override fun onCancel() {
-                        val pending = mViewModel.pendingScanCallbackId
-                        mViewModel.pendingScanCallbackId = null
+                        val pending = mViewModel.pageState.pendingScanCallbackId
+                        mViewModel.setPendingScanCallbackId(null)
                         if (!pending.isNullOrEmpty()) {
                             bridgeCoordinator?.dispatchScanResult(pending, "")
                         }
                     }
 
                     override fun onError(message: String) {
-                        val pending = mViewModel.pendingScanCallbackId
-                        mViewModel.pendingScanCallbackId = null
+                        val pending = mViewModel.pageState.pendingScanCallbackId
+                        mViewModel.setPendingScanCallbackId(null)
                         if (!pending.isNullOrEmpty()) {
                             bridgeCoordinator?.pluginHub?.completeError(
                                 pending,
@@ -518,7 +519,7 @@ open class WebViewActivity :
                 return@runOnUiThread
             }
             // 新 watch 前结束旧流
-            val previous = mViewModel.pendingWatchCallbackId
+            val previous = mViewModel.pageState.pendingWatchCallbackId
             if (!previous.isNullOrEmpty() && previous != callbackId) {
                 helper.stopWatch()
                 hub.completeError(
@@ -529,10 +530,10 @@ open class WebViewActivity :
                     "watch",
                 )
             }
-            mViewModel.pendingWatchCallbackId = callbackId
+            mViewModel.setPendingWatchCallbackId(callbackId)
             helper.startWatch(minTimeMs, minDistanceM, object : WebViewLocationEngine.WatchCallback {
                 override fun onLocation(location: android.location.Location) {
-                    if (mViewModel.pendingWatchCallbackId != callbackId) {
+                    if (mViewModel.pageState.pendingWatchCallbackId != callbackId) {
                         return
                     }
                     hub.completeSuccess(
@@ -549,10 +550,10 @@ open class WebViewActivity :
                 }
 
                 override fun onFailed() {
-                    if (mViewModel.pendingWatchCallbackId != callbackId) {
+                    if (mViewModel.pageState.pendingWatchCallbackId != callbackId) {
                         return
                     }
-                    mViewModel.pendingWatchCallbackId = null
+                    mViewModel.setPendingWatchCallbackId(null)
                     hub.completeError(
                         callbackId,
                         BridgeCodes.PERMISSION_DENIED,
@@ -569,9 +570,9 @@ open class WebViewActivity :
         runOnUiThread {
             val hub = bridgeCoordinator?.pluginHub
             val activeId = callbackId?.takeIf { it.isNotEmpty() }
-                ?: mViewModel.pendingWatchCallbackId
+                ?: mViewModel.pageState.pendingWatchCallbackId
             nativeLocationHelper?.stopWatch()
-            mViewModel.pendingWatchCallbackId = null
+            mViewModel.setPendingWatchCallbackId(null)
             if (!activeId.isNullOrEmpty() && hub != null && hub.hasPending(activeId)) {
                 hub.completeSuccess(
                     activeId,
@@ -780,7 +781,7 @@ open class WebViewActivity :
                 }
                 return@runOnUiThread
             }
-            mViewModel.pendingLoginCallbackId = callbackId?.takeIf { it.isNotEmpty() }
+            mViewModel.setPendingLoginCallbackId(callbackId?.takeIf { it.isNotEmpty() })
             val loginBundle = if (reason.isNullOrEmpty()) {
                 null
             } else {
@@ -812,8 +813,8 @@ open class WebViewActivity :
 
     override fun onAuthSuccess(data: Bundle?) {
         super.onAuthSuccess(data)
-        val callbackId = mViewModel.pendingLoginCallbackId
-        mViewModel.pendingLoginCallbackId = null
+        val callbackId = mViewModel.pageState.pendingLoginCallbackId
+        mViewModel.setPendingLoginCallbackId(null)
         if (!callbackId.isNullOrEmpty()) {
             bridgeCoordinator?.dispatchLoginSuccess(callbackId, errorService?.token)
         }
@@ -821,8 +822,8 @@ open class WebViewActivity :
 
     override fun onAuthFail(resultCode: Int, data: Bundle?) {
         super.onAuthFail(resultCode, data)
-        val callbackId = mViewModel.pendingLoginCallbackId
-        mViewModel.pendingLoginCallbackId = null
+        val callbackId = mViewModel.pageState.pendingLoginCallbackId
+        mViewModel.setPendingLoginCallbackId(null)
         if (!callbackId.isNullOrEmpty()) {
             bridgeCoordinator?.dispatchLoginFail(callbackId)
         }

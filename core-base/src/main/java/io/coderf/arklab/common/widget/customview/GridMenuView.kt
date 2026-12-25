@@ -469,7 +469,7 @@ open class GridMenuView : CornerConstraintLayout {
     private val adapterListener: PagingAdapterListener<GridMenuBean> =
         object : PagingAdapterListener<GridMenuBean> {
             override fun onItemClick(
-                view: View?,
+                view: View,
                 item: GridMenuBean?,
                 position: Int
             ) {
@@ -481,7 +481,7 @@ open class GridMenuView : CornerConstraintLayout {
             }
 
             override fun onItemLongClick(
-                view: View?,
+                view: View,
                 item: GridMenuBean?,
                 position: Int
             ) {

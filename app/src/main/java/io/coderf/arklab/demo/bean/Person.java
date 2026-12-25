@@ -26,7 +26,7 @@ import io.coderf.arklab.annotation.enums.CrossFieldOperator;
 import io.coderf.arklab.annotation.enums.VerifyType;
 import io.coderf.arklab.annotation.inter.VerifyGroup;
 import io.coderf.arklab.common.bean.BaseDaoBean;
-import io.coderf.arklab.common.converter.RoomListStringConverter;
+import io.coderf.arklab.core.db.converter.RoomListStringConverter;
 import io.coderf.arklab.demo.BR;
 
 /**

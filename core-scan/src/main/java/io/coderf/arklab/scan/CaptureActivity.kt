@@ -22,6 +22,8 @@ import com.journeyapps.barcodescanner.CaptureManager
 import dagger.hilt.android.AndroidEntryPoint
 import io.coderf.arklab.scan.R
 import io.coderf.arklab.common.base.BaseActivity
+import io.coderf.arklab.core.request.LoadingCancelPolicy
+import io.coderf.arklab.core.request.LoadingTicket
 import io.coderf.arklab.scan.databinding.ActivityCaptureBinding
 import io.coderf.arklab.scan.action.DefaultQrCodeActionHandler
 import io.coderf.arklab.scan.action.OnQrCodeActionListener
@@ -62,6 +64,8 @@ open class CaptureActivity : BaseActivity<EmptyViewModel, ActivityCaptureBinding
     private var pickingMulti: Boolean = false
     private val decodeExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
+    /** 相册识别占用的 chrome Loading 票据；未占用时为 [LoadingTicket.NONE]。 */
+    private var decodeLoadingTicket: LoadingTicket = LoadingTicket.NONE
 
     /** 与 MediaHelper PICK 一致：系统 Photo Picker */
     private val openGalleryRequest = registerForActivityResult(
@@ -309,13 +313,13 @@ open class CaptureActivity : BaseActivity<EmptyViewModel, ActivityCaptureBinding
     }
 
     private fun handleImage(uri: Uri) {
-        showLoading(getString(R.string.preview_qr_recognizing), true)
+        showDecodeLoading()
         decodeExecutor.execute {
             try {
                 val bitmap = QRCodeUtil.decodeUri(this, uri)
                 if (bitmap == null) {
                     mainHandler.post {
-                        hideLoading()
+                        hideDecodeLoading()
                         Toast.makeText(this, "识别失败", Toast.LENGTH_SHORT).show()
                     }
                     return@execute
@@ -323,7 +327,7 @@ open class CaptureActivity : BaseActivity<EmptyViewModel, ActivityCaptureBinding
                 val results = QRCodeUtil.getAllRawResults(bitmap)
                 val hits = results.mapNotNull { toHit(it, uri.toString()) }
                 mainHandler.post {
-                    hideLoading()
+                    hideDecodeLoading()
                     if (isFinishing || isDestroyed) {
                         return@post
                     }
@@ -333,17 +337,36 @@ open class CaptureActivity : BaseActivity<EmptyViewModel, ActivityCaptureBinding
                 e.printStackTrace()
                 LogUtil.logger(TAG, "识别失败：$e")
                 mainHandler.post {
-                    hideLoading()
+                    hideDecodeLoading()
                     Toast.makeText(this, "识别失败", Toast.LENGTH_SHORT).show()
                 }
             } catch (oom: OutOfMemoryError) {
                 LogUtil.logger(TAG, "识别失败 OOM：$oom")
                 mainHandler.post {
-                    hideLoading()
+                    hideDecodeLoading()
                     Toast.makeText(this, "图片过大，识别失败", Toast.LENGTH_SHORT).show()
                 }
             }
         }
+    }
+
+    /** 相册识别 Loading 写入 chrome，由宿主渲染。 */
+    private fun showDecodeLoading() {
+        hideDecodeLoading()
+        decodeLoadingTicket = mViewModel.openLoading(
+            getString(R.string.preview_qr_recognizing),
+            true,
+            LoadingCancelPolicy.None,
+        )
+    }
+
+    /** 关闭本次相册识别 Loading。 */
+    private fun hideDecodeLoading() {
+        if (!decodeLoadingTicket.isActive) {
+            return
+        }
+        mViewModel.closeLoading(decodeLoadingTicket)
+        decodeLoadingTicket = LoadingTicket.NONE
     }
 
     private fun applyGalleryDecodeResult(
@@ -394,7 +417,7 @@ open class CaptureActivity : BaseActivity<EmptyViewModel, ActivityCaptureBinding
     }
 
     override fun onDestroy() {
-        hideLoading()
+        hideDecodeLoading()
         decodeExecutor.shutdownNow()
         mainHandler.removeCallbacksAndMessages(null)
         super.onDestroy()

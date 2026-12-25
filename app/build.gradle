@@ -126,8 +126,6 @@ dependencies {
     implementation libs.androidx.navigation.ui
     implementation libs.androidx.navigation.ui.ktx
     implementation libs.mmkv
-    implementation libs.reactivex.rxandroid
-    implementation libs.rxjava3.rxjava
     implementation libs.gson
     implementation libs.scwang90.refresh.layout.kernel
     implementation libs.refresh.header.classics
@@ -140,8 +138,7 @@ dependencies {
     //paging3
     implementation libs.androidx.paging.runtime
     // 用于测试
-    testImplementation libs.androidx.paging.common// [可选] RxJava 支持
-    implementation libs.paging.rxjava3
+    testImplementation libs.androidx.paging.common
     implementation libs.swiperefreshlayout
 
     implementation libs.androidx.recyclerview
@@ -150,8 +147,6 @@ dependencies {
     implementation libs.androidx.room.runtime
     ksp libs.room.compiler
     ksp project(':room-processor')
-    // optional - RxJava3 support for Room
-    implementation libs.room.rxjava3
     // optional - Paging 3 Integration
     implementation libs.room.paging
 

@@ -82,14 +82,10 @@ dependencies {
     implementation libs.github.glide
     implementation libs.okhttp
     implementation libs.retrofit
-    implementation libs.reactivex.rxandroid
-    implementation libs.rxjava3.rxjava
     //ConverterFactory的String依赖包
     implementation libs.retrofit2.converter.scalars
     //ConverterFactory的Gson依赖包
     implementation libs.retrofit2.converter.gson
-    //CallAdapterFactory的Rx依赖包
-    implementation libs.retrofit2.adapter.rxjava3
     implementation project(":common")
     implementation project(":userapi")
     implementation project(":base")

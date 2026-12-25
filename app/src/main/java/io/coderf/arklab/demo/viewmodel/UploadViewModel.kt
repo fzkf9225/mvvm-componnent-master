@@ -1,126 +1,91 @@
 ﻿package io.coderf.arklab.demo.viewmodel
 
-import android.app.Application
+import android.content.Context
 import android.net.Uri
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.coderf.arklab.base.repository.AppFileRepository
 import io.coderf.arklab.common.base.BaseViewModel
 import io.coderf.arklab.common.utils.log.LogUtil
 import io.coderf.arklab.core.bean.RequestOptions
-import io.coderf.arklab.core.bean.RequestResult
 import io.coderf.arklab.core.network.upload.UploadConfig
+import io.coderf.arklab.demo.state.UploadUiState
 import javax.inject.Inject
 
 /**
- * 上传 Demo：注入 [DemoUploadRepository]（内部仅 FileApiService）。
- * 进度经 [io.coderf.arklab.core.bean.RequestResult.Progress] 在本类更新 UI。
+ * 上传 Demo：进度与结果写入 [UploadUiState]。
  *
  * @author fz
- * @version 3.0
+ * @version 4.0
  * @since 1.0
  * @created 2026/12/17 9:30
- * @updated 2026/12/17
+ * @updated 2026/12/23
  */
 @HiltViewModel
 class UploadViewModel @Inject constructor(
-    application: Application,
     private val iRepository: AppFileRepository
-) : BaseViewModel(application) {
-
-    private val _toast = MutableLiveData<String>()
-    val toast: LiveData<String> = _toast
-
-    private val _progress = MutableLiveData<RequestResult.Progress>()
-    val progress: LiveData<RequestResult.Progress> = _progress
+) : BaseViewModel<UploadUiState>(UploadUiState()) {
 
     var uploadPathOverride: String? = null
 
     fun defaultUploadPath(): String = DEFAULT_MULTIPART_PATH
 
-    fun uploadUri(uri: Uri, fileName: String? = null) {
-        val config = buildMultipart(uri = uri, fileName = fileName)
+    /** 单文件上传；[context] 仅用于解析 Uri，不在 ViewModel 内保存。 */
+    fun uploadUri(context: Context, uri: Uri, fileName: String? = null) {
+        val config = buildMultipart(context, uri, fileName)
         val loadingMsg = "正在上传"
         launchRequest(
             RequestOptions.cancellable().copy(loadingMessage = loadingMsg, showLoading = false)
         ) {
             iRepository.upload(config).collectRequest(
-                onProgress = { p ->
-                    _progress.postValue(p)
-//                    networkRequestUiHost.refreshLoading("$loadingMsg ${p.percent}%")
-                }
+                onProgress = { p -> updateState { it.copy(progress = p) } }
             ) { vo ->
                 LogUtil.logger(TAG, "uploadUri success: $vo")
-                _toast.postValue(vo.toString())
+                val msg = vo.toString()
+                updateState { it.copy(resultMessage = msg) }
+                showToast(msg)
             }
         }
     }
 
-    fun uploadBatchParallel(uris: List<Uri>) {
-        val configs = uris.map { buildMultipart(uri = it) }
+    /** 并行批量上传。 */
+    fun uploadBatchParallel(context: Context, uris: List<Uri>) {
+        val configs = uris.map { buildMultipart(context, it) }
         val loadingMsg = "并行上传"
         launchRequest(
             RequestOptions.cancellable().copy(loadingMessage = loadingMsg, showLoading = false)
         ) {
             iRepository.uploadBatchParallel(configs).collectRequest(
-                onProgress = { p ->
-                    _progress.postValue(p)
-                }
+                onProgress = { p -> updateState { it.copy(progress = p) } }
             ) { list ->
                 LogUtil.logger(TAG, "uploadBatchParallel success size=${list.size}")
-                _toast.postValue(
-                    "并行上传完成 ${list.size} 个\n" + list.joinToString("\n") { it.toString() }
-                )
+                val msg = "并行上传完成 ${list.size} 个\n" + list.joinToString("\n") { it.toString() }
+                updateState { it.copy(resultMessage = msg) }
+                showToast(msg)
             }
         }
     }
 
-    fun uploadBatchSequential(uris: List<Uri>) {
-        val configs = uris.map { buildMultipart(uri = it) }
+    /** 顺序批量上传。 */
+    fun uploadBatchSequential(context: Context, uris: List<Uri>) {
+        val configs = uris.map { buildMultipart(context, it) }
         val loadingMsg = "依次上传"
         launchRequest(
             RequestOptions.cancellable().copy(loadingMessage = loadingMsg, showLoading = false)
         ) {
             iRepository.uploadBatchSequential(configs).collectRequest(
-                onProgress = { p ->
-                    _progress.postValue(p)
-//                    networkRequestUiHost.refreshLoading("$loadingMsg ${p.percent}%")
-                }
+                onProgress = { p -> updateState { it.copy(progress = p) } }
             ) { list ->
                 LogUtil.logger(TAG, "uploadBatchSequential success size=${list.size}")
-                _toast.postValue(
-                    "顺序上传完成 ${list.size} 个\n" + list.joinToString("\n") { it.toString() }
-                )
+                val msg = "顺序上传完成 ${list.size} 个\n" + list.joinToString("\n") { it.toString() }
+                updateState { it.copy(resultMessage = msg) }
+                showToast(msg)
             }
         }
     }
 
-    /**
-     * 参考：多步链式 `awaitSuccess` + 上传进度。
-     * 进度走 [awaitSuccess] 的 [onProgress]；成功值仍返回，可继续下一步。
-     */
-    @Suppress("unused")
-    fun uploadThenBindExample(uri: Uri, fileName: String? = null) {
-        val config = buildMultipart(uri = uri, fileName = fileName)
-        val loadingMsg = "正在上传"
-        launchRequest(
-            RequestOptions.cancellable().copy(loadingMessage = loadingMsg, showLoading = false)
-        ) {
-            val vo = iRepository.upload(config).awaitSuccess { p ->
-                _progress.postValue(p)
-//                networkRequestUiHost.refreshLoading("$loadingMsg ${p.percent}%")
-            }
-            // 下一步示例：用上传结果继续业务请求（此处仅演示链式，无真实 bind API）
-            LogUtil.logger(TAG, "uploadThenBindExample uploaded: $vo")
-            networkRequestUiHost.refreshLoading("上传完成，处理结果…")
-            _toast.postValue(vo.toString())
-        }
-    }
-
-    private fun buildMultipart(uri: Uri, fileName: String? = null): UploadConfig {
+    private fun buildMultipart(context: Context, uri: Uri, fileName: String? = null): UploadConfig {
         val path = uploadPathOverride?.takeIf { it.isNotBlank() } ?: DEFAULT_MULTIPART_PATH
-        return UploadConfig.Builder(getApplication(), path)
+        return UploadConfig.Builder(context.applicationContext, path)
             .setUri(uri)
             .setFileName(fileName)
             .setPartName("file")

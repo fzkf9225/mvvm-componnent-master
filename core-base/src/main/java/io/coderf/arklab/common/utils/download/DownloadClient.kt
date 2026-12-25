@@ -1,11 +1,11 @@
 package io.coderf.arklab.common.utils.download
 
 import io.coderf.arklab.common.base.BaseException
-import io.coderf.arklab.common.utils.download.core.BatchDownloadConfig
-import io.coderf.arklab.common.utils.download.core.DownloadConfig
-import io.coderf.arklab.common.utils.download.core.DownloadEngine
-import io.coderf.arklab.common.utils.download.core.DownloadState
-import io.coderf.arklab.common.utils.download.core.DownloadTask
+import io.coderf.arklab.common.utils.download.core.config.BatchDownloadConfig
+import io.coderf.arklab.common.utils.download.core.config.DownloadConfig
+import io.coderf.arklab.common.utils.download.core.engine.DownloadEngine
+import io.coderf.arklab.common.utils.download.core.engine.DownloadState
+import io.coderf.arklab.common.utils.download.core.engine.DownloadTask
 import io.coderf.arklab.common.utils.download.listener.DownloadListener
 import io.coderf.arklab.core.bean.RequestResult
 import io.coderf.arklab.core.request.AppError
@@ -33,8 +33,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 /**
  * 协程文件下载客户端（单例，真内核）。
  *
- * 调度 / 权限 / 写盘均不经过 RxJava；与存量 [DownloadManager]（Java / Rx 入口）平行共存，
- * **本类不保证对 Java 调用方或 Rx 语义的兼容**——Kotlin 协程栈请只走本类。
+ * 调度 / 权限 / 写盘均使用协程。历史 Rx 下载实现见 https://github.com/fzkf9225/mvvm-rx-demo 。
  *
  * **只做下载数据面**，不管理 Loading / 错误 Toast：ViewModel 场景请用
  * [io.coderf.arklab.common.base.BaseViewModel.launchRequest] + [downloadResult] /
@@ -61,6 +60,12 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * @updated 2026/12/21
  */
 class DownloadClient private constructor() {
+
+    /** Java 调用协程下载时使用的轻量回调。 */
+    interface DownloadCallback {
+        fun onSuccess(file: File)
+        fun onError(error: Throwable)
+    }
 
     private val tasks = ConcurrentHashMap<String, DownloadTask>()
     private val waitingQueue = ConcurrentLinkedQueue<DownloadTask>()
@@ -177,7 +182,7 @@ class DownloadClient private constructor() {
      * [RequestResult]，失败进 Host；主动取消抛 [CancellationException]，不发 Error。
      *
      * [onProgress] 与底层 [io.coderf.arklab.common.utils.download.listener.DownloadListener]
-     * 一致，在**主线程**触发，可直接改 LiveData / 刷新 Loading 文案。
+     * 一致，在**主线程**触发，可直接写入 uiState / 刷新 Loading 文案。
      *
      * ```
      * launchRequest(RequestOptions.cancellable().copy(loadingMessage = "正在下载…")) {
@@ -513,6 +518,22 @@ class DownloadClient private constructor() {
     companion object {
         @JvmStatic
         fun getInstance(): DownloadClient = Holder.INSTANCE
+
+        /** Java 侧适配入口；下载仍由协程实现，并在传入的作用域内交付结果。 */
+        @JvmStatic
+        fun downloadAsync(
+            config: DownloadConfig,
+            scope: CoroutineScope,
+            callback: DownloadCallback
+        ): Job = scope.launch {
+            try {
+                callback.onSuccess(getInstance().downloadAwait(config))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                callback.onError(e)
+            }
+        }
 
         private object Holder {
             val INSTANCE = DownloadClient()

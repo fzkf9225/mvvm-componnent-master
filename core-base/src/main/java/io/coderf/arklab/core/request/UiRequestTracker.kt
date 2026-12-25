@@ -8,7 +8,7 @@ import java.util.Collections
  * <p>
  * 业务通过 [io.coderf.arklab.common.base.BaseViewModel.launchRequest] 启动请求时登记 [Job]；
  * 用户取消 Loading 时由 [io.coderf.arklab.common.base.BaseViewModel.cancelUiRequests] 调用 [cancelAll]。
- * Rx 存量 Disposable 由 [io.coderf.arklab.common.base.BaseRxViewModel] 管理。
+ * Rx 存量的 Disposable 生命周期由 [mvvm-rx-demo](https://github.com/fzkf9225/mvvm-rx-demo) 中的 Rx 版 ViewModel 自行管理，不再进入本表。
  *
  * @author fz
  * @version 1.1

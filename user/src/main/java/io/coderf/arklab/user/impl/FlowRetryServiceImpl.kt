@@ -1,6 +1,6 @@
 package io.coderf.arklab.user.impl
 
-import io.coderf.arklab.common.api.ApiRetrofit
+import io.coderf.arklab.core.network.api.ApiRetrofit
 import io.coderf.arklab.common.api.ConstantsHelper
 import io.coderf.arklab.common.base.BaseException
 import io.coderf.arklab.common.utils.log.LogUtil

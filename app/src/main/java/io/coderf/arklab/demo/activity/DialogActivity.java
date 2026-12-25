@@ -5,22 +5,24 @@ import android.os.Bundle;
 
 import dagger.hilt.android.AndroidEntryPoint;
 import io.coderf.arklab.common.base.BaseActivity;
+import io.coderf.arklab.common.viewmodel.EmptyViewModel;
 import io.coderf.arklab.demo.R;
 import io.coderf.arklab.demo.bean.UseCase;
 import io.coderf.arklab.demo.databinding.ActivityDialogBinding;
-import io.coderf.arklab.demo.viewmodel.DialogViewModel;
 
 /**
- * DialogActivity 类。
+ * Dialog 示例页。弹窗由页面 [DialogClicks] 处理，ViewModel 只提供空壳 chrome。
  *
  * @author fz
- * @version 1.0
+ * @version 2.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @updated 2026/12/25
  */
 @AndroidEntryPoint
-public class DialogActivity extends BaseActivity<DialogViewModel, ActivityDialogBinding> {
+public class DialogActivity extends BaseActivity<EmptyViewModel, ActivityDialogBinding> {
     private UseCase useCase;
+    private DialogClicks dialogClicks;
+
     @Override
     protected int getLayoutId() {
         return R.layout.activity_dialog;
@@ -33,7 +35,8 @@ public class DialogActivity extends BaseActivity<DialogViewModel, ActivityDialog
 
     @Override
     public void initView(Bundle savedInstanceState) {
-        getBinding().setDialogViewModel(getMViewModel());
+        dialogClicks = new DialogClicks(this);
+        binding.setDialogClicks(dialogClicks);
     }
 
     @Override

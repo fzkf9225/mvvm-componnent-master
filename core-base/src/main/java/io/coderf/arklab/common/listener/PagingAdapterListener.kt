@@ -17,7 +17,7 @@ interface PagingAdapterListener<T> {
      * @param item 当前列表数据
      * @param position 当前索引
      */
-    fun onItemClick(view: View?, item: T?, position: Int)
+    fun onItemClick(view: View, item: T?, position: Int)
 
     /**
      * 长按事件
@@ -25,5 +25,5 @@ interface PagingAdapterListener<T> {
      * @param item 当前列表数据
      * @param position 当前索引
      */
-    fun onItemLongClick(view: View?, item: T?, position: Int)
+    fun onItemLongClick(view: View, item: T?, position: Int)
 }

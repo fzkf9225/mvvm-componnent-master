@@ -18,7 +18,7 @@ import io.coderf.arklab.common.base.host.BaseHostActivity
  * @author fz
  * @since 1.8
  */
-abstract class BaseVbActivity<VM : BaseViewModel, VB : ViewBinding> :
+abstract class BaseVbActivity<VM : BaseViewModel<*>, VB : ViewBinding> :
     BaseHostActivity<VM>() {
 
     /** 正文 ViewBinding。inflate 之后可用。 */

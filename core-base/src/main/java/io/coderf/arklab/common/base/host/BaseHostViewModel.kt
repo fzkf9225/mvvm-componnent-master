@@ -1,41 +1,36 @@
 package io.coderf.arklab.common.base.host
 
-import android.app.Activity
-import android.app.Application
-import android.content.Context
-import android.content.Intent
-import android.os.Bundle
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * ViewModel 工具基类（启动页等），不含页面引用。
  *
- * @param application Application
+ * 继承普通 [ViewModel]，不持有 Application / Context。
+ *
  * @author fz
- * @version 1.0
+ * @version 2.0
  * @since 1.0
  * @created 2026/12/21 17:56
+ * @updated 2026/12/23
  */
-open class BaseHostViewModel(application: Application) : AndroidViewModel(application) {
+open class BaseHostViewModel<S : Any>(initialState: S) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(initialState)
+
+    /** Module-owned state without screen chrome semantics. */
+    val uiState: StateFlow<S> = _uiState.asStateFlow()
+
+    protected open fun updateState(transform: (S) -> S) {
+        _uiState.value = transform(_uiState.value)
+    }
+
+    protected fun replaceState(state: S) {
+        _uiState.value = state
+    }
 
     /** 日志 TAG，默认取当前类简单名。 */
     protected val TAG: String = this.javaClass.simpleName
-
-    /**
-     * 启动页面。[extras] 写入 Intent extras（不是 ActivityOptions）。
-     *
-     * @param context 启动上下文；非 Activity 时会加 NEW_TASK
-     * @param toClx 目标 Activity
-     * @param extras 可选页面参数
-     */
-    @JvmOverloads
-    fun startActivity(context: Context, toClx: Class<*>, extras: Bundle? = null) {
-        val intent = Intent(context, toClx).apply {
-            extras?.let(::putExtras)
-            if (context !is Activity) {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        }
-        context.startActivity(intent)
-    }
 }

@@ -5,7 +5,7 @@ import java.io.File
 /**
  * 协程下载事件（[DownloadClient.download] 的 Flow 元素）。
  * <p>
- * 主动取消发 [Canceled] 并正常结束流，不走 [Failed]（对齐 Rx 栈 cancel → onComplete）。
+ * 主动取消发 [Canceled] 并正常结束流，不走 [Failed]。
  *
  * @author fz
  * @version 1.0

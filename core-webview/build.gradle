@@ -65,7 +65,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.core'
                 artifactId = 'webview'
-                version = '1.0.1'
+                version = '1.1.0'
             }
         }
         repositories {

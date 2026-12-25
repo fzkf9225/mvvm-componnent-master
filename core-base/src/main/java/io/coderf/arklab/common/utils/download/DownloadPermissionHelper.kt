@@ -11,12 +11,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import io.coderf.arklab.common.base.BaseException
 import io.coderf.arklab.common.utils.log.LogUtil
-import io.reactivex.rxjava3.core.Observable
-import io.reactivex.rxjava3.functions.Consumer
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
-import java.util.function.Supplier
+import java.util.function.Consumer
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -59,33 +57,6 @@ object DownloadPermissionHelper {
     }
 
     /**
-     * 包装 Observable：无权限时挂起任务，授权后自动订阅 [supplier] 提供的下载流。
-     */
-    @JvmStatic
-    fun <T : Any> deferWithStoragePermission(
-        activity: Activity,
-        supplier: Supplier<Observable<T>>,
-    ): Observable<T> {
-        return Observable.defer {
-            if (hasStoragePermission(activity)) {
-                supplier.get()
-            } else {
-                Observable.create { emitter ->
-                    requestPermission(
-                        activity,
-                        {
-                            val disposable = supplier.get()
-                                .subscribe(emitter::onNext, emitter::onError, emitter::onComplete)
-                            emitter.setDisposable(disposable)
-                        },
-                        Consumer(emitter::onError),
-                    )
-                }
-            }
-        }
-    }
-
-    /**
      * 申请存储权限并在授权后执行 [onGranted]。
      * 已有权限时同步执行 [onGranted]，不弹窗。
      *
@@ -95,7 +66,7 @@ object DownloadPermissionHelper {
     fun requestPermission(
         activity: Activity,
         onGranted: Runnable,
-        onDenied: Consumer<Throwable>,
+        onDenied: Consumer<in Throwable>,
     ) {
         if (hasStoragePermission(activity)) {
             onGranted.run()
@@ -148,7 +119,7 @@ object DownloadPermissionHelper {
                         cont.resume(Unit)
                     }
                 },
-                Consumer { error ->
+                Consumer<Throwable> { error ->
                     if (cont.isActive) {
                         cont.resumeWithException(
                             error ?: BaseException(BaseException.ErrorType.DOWNLOAD_NOT_PERMISSION)
@@ -159,7 +130,7 @@ object DownloadPermissionHelper {
         }
     }
 
-    private fun notifyDenied(onDenied: Consumer<Throwable>) {
+    private fun notifyDenied(onDenied: Consumer<in Throwable>) {
         try {
             onDenied.accept(BaseException(BaseException.ErrorType.DOWNLOAD_NOT_PERMISSION))
         } catch (_: Throwable) {

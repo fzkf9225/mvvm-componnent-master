@@ -10,7 +10,7 @@ namespace：`io.coderf.arklab.common.facade`
 
 ## 5.0.0
 
-聚合新能力模块：`core-video` / `core-scan` / `core-gallery` / `core-webview`。`core-base` 升到 **3.0.0**，拆分说明见 [MIGRATION-3.0.0.md](../MIGRATION-3.0.0.md)。
+聚合能力模块：`core-video` / `core-scan` / `core-gallery` / `core-webview`。本预览版与 **core-base 4.0.0**、**core-network / core-db 3.0.0** 一起发布。迁移见 [MIGRATION-4.0.0.md](../MIGRATION-4.0.0.md)。
 
 ---
 
@@ -40,7 +40,7 @@ implementation 'io.coderf.arklab.common:common:5.0.0'
 implementation project(':common')
 ```
 
-也可不经 facade，直接依赖各个 `core-*`（见仓库根目录 [MODULES.md](../MODULES.md)）。
+也可不经 facade，直接依赖各个 `core-*`。坐标见根目录 [README.md](../README.md)。
 
 ---
 

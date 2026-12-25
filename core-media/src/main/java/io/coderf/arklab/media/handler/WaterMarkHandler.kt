@@ -26,16 +26,22 @@ class WaterMarkHandler(
     looper: Looper,
 ) : Handler(looper) {
 
+    companion object {
+        /** 通过 Message 携带水印操作编号，确保并发任务结果关联正确。 */
+        const val OPERATION_ID_KEY = "media.watermark.operation_id"
+    }
+
     override fun handleMessage(msg: Message) {
         super.handleMessage(msg)
         if (mediaHelper.isReleased()) {
             return
         }
+        val operationId = msg.data.getLong(OPERATION_ID_KEY)
         if (msg.obj == null) {
             if (mediaHelper.getMediaBuilder().isShowLoading()) {
                 mediaHelper.getUIController().hideLoading()
             }
-            mediaHelper.postWaterMarkResult(MediaBean(ArrayList(), MediaTypeEnum.IMAGE))
+            mediaHelper.postWaterMarkResult(MediaBean(ArrayList(), MediaTypeEnum.IMAGE), operationId)
             return
         }
         val bitmapOld = msg.obj as Bitmap
@@ -59,9 +65,10 @@ class WaterMarkHandler(
                     listOf(builder.fileProviderUri(outputFile)),
                     MediaTypeEnum.IMAGE,
                 ),
+                operationId,
             )
         } else {
-            mediaHelper.postWaterMarkResult(MediaBean(ArrayList(), MediaTypeEnum.IMAGE))
+            mediaHelper.postWaterMarkResult(MediaBean(ArrayList(), MediaTypeEnum.IMAGE), operationId)
         }
         if (bitmapNew != null && bitmapNew !== bitmapOld && !bitmapNew.isRecycled) {
             bitmapNew.recycle()

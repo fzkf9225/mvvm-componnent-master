@@ -18,8 +18,9 @@ import io.coderf.arklab.common.R
 import io.coderf.arklab.common.api.AppManager
 import io.coderf.arklab.common.api.Config
 import io.coderf.arklab.common.base.BaseViewModel
-import io.coderf.arklab.common.base.NetworkRequestUiBinder
 import io.coderf.arklab.common.base.RequestErrorPresenter
+import io.coderf.arklab.core.ui.state.ScreenUiState
+import io.coderf.arklab.core.ui.state.UiRoute
 import io.coderf.arklab.common.bean.base.ToolbarConfig
 import io.coderf.arklab.common.helper.AuthManager
 import io.coderf.arklab.common.helper.LoadingDelegate
@@ -30,7 +31,6 @@ import io.coderf.arklab.common.utils.theme.EdgeToEdgeHelper
 import io.coderf.arklab.common.utils.theme.ThemeUtils
 import io.coderf.arklab.core.request.AppError
 import io.coderf.arklab.core.request.LoadingCancelPolicy
-import io.coderf.arklab.core.request.LoadingTicket
 import io.coderf.arklab.core.request.RequestUi
 import io.coderf.arklab.core.ui.delegate.AlwaysInitData
 import io.coderf.arklab.core.ui.delegate.EdgeToEdgeDisabled
@@ -62,9 +62,10 @@ import javax.inject.Inject
  * @author fz
  * @since 1.8
  */
-abstract class BaseHostActivity<VM : BaseViewModel> : AppCompatActivity(),
+abstract class BaseHostActivity<VM : BaseViewModel<*>> : AppCompatActivity(),
     RequestUi,
-    AuthManager.AuthCallback {
+    AuthManager.AuthCallback,
+    ScreenChromeHost {
 
     /** 日志 TAG，默认取当前类简单名。 */
     protected val TAG: String = this.javaClass.simpleName
@@ -143,6 +144,7 @@ abstract class BaseHostActivity<VM : BaseViewModel> : AppCompatActivity(),
         if (shouldRunInitData(savedInstanceState)) {
             initData(resolvePageArguments())
         }
+        bindScreenUiState()
         applyHideStatusBarIfNeeded()
     }
 
@@ -173,11 +175,6 @@ abstract class BaseHostActivity<VM : BaseViewModel> : AppCompatActivity(),
     }
 
     protected fun isFirstCreation(savedInstanceState: Bundle?): Boolean = savedInstanceState == null
-
-    protected open fun isUiSafe(): Boolean {
-        ensureDelegates()
-        return checkNotNull(uiSafetyChecker) { "uiSafetyChecker is null" }.isUiSafe()
-    }
 
     protected open fun createAuthManager() {
         val manager = authManager ?: AuthManager(
@@ -341,12 +338,45 @@ abstract class BaseHostActivity<VM : BaseViewModel> : AppCompatActivity(),
             val modelClass = ViewModelHelper.resolveViewModelClass(javaClass)
             mViewModel = ViewModelProvider(this)[modelClass] as VM
         }
-        bindNetworkRequestUi()
     }
 
-    protected open fun bindNetworkRequestUi() {
-        NetworkRequestUiBinder.bind(this, mViewModel.networkRequestUiHost, this)
+    /** 订阅 uiState：渲染 chrome，再交给 [renderScreen]。 */
+    protected open fun bindScreenUiState() {
+        ScreenChromeBinder.bind(this, mViewModel, renderChrome = true, host = this)
     }
+
+    override fun isUiSafe(): Boolean {
+        ensureDelegates()
+        return checkNotNull(uiSafetyChecker) { "uiSafetyChecker is null" }.isUiSafe()
+    }
+
+    /** chrome 弹窗、Toast、跳转使用当前 Activity。 */
+    override fun chromeContext(): android.content.Context = this
+
+    /** 注入的错误处理服务；未注入时为 `null`，框架路由会跳过。 */
+    override fun errorService(): ErrorService? = errorService
+
+    /** 注入的登录态管理；未注入时为 `null`。 */
+    override fun authManager(): AuthManager? = authManager
+
+    /**
+     * chrome 已由 [ScreenChromeBinder] 画完后回调。
+     * 转给页面 [render]，只刷新本页业务字段。
+     */
+    override fun renderScreen(state: ScreenUiState) {
+        render(state)
+    }
+
+    /**
+     * 渲染本页业务内容。chrome（Loading / Toast / 错误 / 框架路由）已由基类处理。
+     * 无业务字段的空壳页可不重写。
+     */
+    protected open fun render(state: ScreenUiState) {}
+
+    /**
+     * 处理 [UiRoute.Custom]。默认忽略；业务页按 [UiRoute.Custom.key] 自行跳转或执行。
+     */
+    override fun handleCustomRoute(route: UiRoute.Custom) {}
 
     override fun onAuthSuccess(data: Bundle?) {
         // default no-op
@@ -426,24 +456,7 @@ abstract class BaseHostActivity<VM : BaseViewModel> : AppCompatActivity(),
         loadingDelegate?.hideLoading()
     }
 
-    override fun openLoading(
-        message: String,
-        enableDynamicEllipsis: Boolean,
-        cancelPolicy: LoadingCancelPolicy
-    ): LoadingTicket {
-        showLoading(message, enableDynamicEllipsis, cancelPolicy)
-        return LoadingTicket.NONE
-    }
-
-    override fun closeLoading(ticket: LoadingTicket) {
-        hideLoading()
-    }
-
-    override fun refreshLoading(ticket: LoadingTicket, message: String) {
-        refreshLoading(message)
-    }
-
-    open fun showToast(msg: String?) {
+    override fun showToast(msg: String?) {
         msg?.let { loadingDelegate?.showToast(it) }
     }
 
@@ -456,10 +469,6 @@ abstract class BaseHostActivity<VM : BaseViewModel> : AppCompatActivity(),
             return
         }
         RequestErrorPresenter.show(error, this, errorService, authManager) { msg -> showToast(msg) }
-    }
-
-    override fun onBusinessCode(code: String, message: String) {
-        showError(AppError.Business(code, message, null))
     }
 
     @JvmOverloads

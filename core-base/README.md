@@ -2,14 +2,27 @@
 
 框架核心 UI / MVVM 基座：Activity / Fragment / ViewModel、历史 widget、helper，以及 **common 体系的资源与 Binding**（R 包名保持 `io.coderf.arklab.common`）。
 
-当前版本：**3.0.0**  
-Maven：`io.coderf.arklab.core:base:3.0.0`  
+当前版本：**4.0.0**  
+Maven：`io.coderf.arklab.core:base:4.0.0`  
 namespace：`io.coderf.arklab.common`
 
 > 注意：本模块 ≠ Demo case 的 Gradle `:base`。Maven 坐标是 `core:base`，对应工程模块是 **`:core-base`**。  
-> 业务工程升级见 [UPGRADE.md](../UPGRADE.md)（**§0.0e：能力模块拆分**）、[MIGRATION-3.0.0.md](../MIGRATION-3.0.0.md)；Loading 可取消见 [QuickStart.md](../QuickStart.md)。
+> 升到本预览版见 [MIGRATION-4.0.0.md](../MIGRATION-4.0.0.md)；接入见 [QuickStart.md](../QuickStart.md)。
 
 ---
+## 4.0.0
+
+破坏性：页面统一由 `BaseViewModel<S : ScreenUiState>` 的 `uiState` 驱动。宿主收集状态并渲染 `ScreenChrome`，页面通过 `render(state)` 绘制业务内容；不再使用 `NetworkRequestUiHost` / `NetworkRequestUiBinder` 作为新页面绑定入口。
+
+- 迁移步骤见 [MIGRATION-4.0.0.md](../MIGRATION-4.0.0.md)
+- 请求 Loading、错误提示和路由由 ViewModel 写入 `ScreenChrome`，由宿主统一消费
+- `PagingData` 仍走 `dataFlow`，不放入页面 `StateFlow`
+- `EmptyUiState` 用于无业务字段页面；有页面字段时定义本页 UiState
+- 防连点：`RxView` / `RxMenuView` 改为 `ClickView` / `MenuClickView`，回调 `androidx.core.util.Consumer`，返回 `ClickDisposable`
+- 删除 `IRepository`；业务接口不要再继承它
+- 同升 `core-ui 1.4.0`、能力模块 `video/scan/webview 1.1.0`
+- Rx 网络 / DB / 下载源码见 [mvvm-rx-demo](https://github.com/fzkf9225/mvvm-rx-demo)
+
 ## 3.0.0
 
 破坏性：扫码、视频播放、大图预览、WebView / JsBridge 迁到独立模块。本库不再携带 GSY / ZXing / webkit。
@@ -246,10 +259,10 @@ implementation 'io.coderf.arklab.core:base:2.2.0'
 |------|------|
 | `DownloadClient` | 新推荐入口：数据面 `download` / `downloadResult` / `downloadAwait` / `downloadBatch*`，调度 / 权限 / 写盘不经 RxJava |
 | `DownloadEngine` + `DownloadWriter` + `DownloadCoroutineApi` | suspend 拉流 + 协程写盘、断点续传、通知栏进度 |
-| `DownloadHttpClients` / `DownloadFileNames` | OkHttp·Retrofit 构建与文件名解析，**Rx / 协程双栈共用** |
+| `DownloadHttpClients` / `DownloadFileNames` | ??????? OkHttp / Retrofit ???????? |
 | Loading / 错误 UI | 与 network / db 相同：外层 `launchRequest(RequestOptions)`；Client **不管**遮罩 |
 | `UpdateManager`（Kotlin） | 静默 / 对话框更新委托 `DownloadClient`；`update()` 返回 `Job`（原 `Disposable`） |
-| `DownloadManager`（Rx） | **冻结保留**，存量 `.subscribe` 可继续用；新代码请走 Client |
+| 下载内核 | 仅保留协程 `DownloadClient` |
 
 推荐写法（业务通常只处理成功）：
 
@@ -358,7 +371,7 @@ Material3 控件落地补丁：官方已经能表达的圆角 / 描边不再包�
 - `BaseActivity` / `BaseFragment`（DataBinding）与 `BaseVb*`（ViewBinding）等页面基类；共享 Host
 - Toolbar（`ActionToolbar` / `TitleBar` / `ActivityToolbarShell`）、Loading、通用工具与大量历史 UI 组件
 - 统一资源、M3 色板（含 `values-night`）；DataBinding + ViewBinding 双开
-- 文件下载 / APK 更新：`DownloadClient`（协程，推荐）与 `DownloadManager`（Rx，存量）
+- 文件下载 / APK 更新走协程 `DownloadClient`
 
 ---
 

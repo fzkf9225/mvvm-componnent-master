@@ -14,7 +14,7 @@ import io.coderf.arklab.common.base.host.BaseHostFragment
  * @author fz
  * @since 1.8
  */
-abstract class BaseVbFragment<VM : BaseViewModel, VB : ViewBinding> :
+abstract class BaseVbFragment<VM : BaseViewModel<*>, VB : ViewBinding> :
     BaseHostFragment<VM>() {
 
     /** 正文 ViewBinding。inflate 之后、[onDestroyView] 之前可用。 */

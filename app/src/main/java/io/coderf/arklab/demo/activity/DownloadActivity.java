@@ -9,24 +9,26 @@ import java.util.List;
 import java.util.Objects;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.api.ApiRetrofit;
+import io.coderf.arklab.core.network.api.ApiRetrofit;
 import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
-import io.coderf.arklab.common.utils.download.UpdateManager;
-import io.coderf.arklab.common.utils.download.core.UpdateConfig;
+import io.coderf.arklab.common.utils.download.update.UpdateManager;
+import io.coderf.arklab.common.utils.download.update.UpdateConfig;
 import io.coderf.arklab.common.utils.download.listener.DownloadListener;
 import io.coderf.arklab.common.utils.log.LogUtil;
+import io.coderf.arklab.core.ui.state.ScreenUiState;
 import io.coderf.arklab.demo.bean.UseCase;
 import io.coderf.arklab.demo.databinding.ActivityDownloadBinding;
+import io.coderf.arklab.demo.state.DownloadUiState;
 import io.coderf.arklab.demo.viewmodel.DownloadViewModel;
 
 /**
- * 下载 Demo：单文件 / 批量 / APK 更新均走协程 {@link io.coderf.arklab.common.utils.download.DownloadClient} 真内核
- * （页面经 {@link DownloadViewModel} / {@link UpdateManager}）。
+ * 下载 Demo：单文件 / 批量 / APK 更新均走协程 {@link io.coderf.arklab.common.utils.download.DownloadClient}。
+ * 进度与结果由 {@link DownloadUiState} 驱动 {@link #render(ScreenUiState)}。
  *
  * @author fz
- * @version 1.0
+ * @version 2.0
  * @since 1.0
- * @updated 2026/11/12
+ * @updated 2026/12/25
  */
 @AndroidEntryPoint
 public class DownloadActivity extends BaseVbActivity<DownloadViewModel, ActivityDownloadBinding> {
@@ -40,26 +42,19 @@ public class DownloadActivity extends BaseVbActivity<DownloadViewModel, Activity
 
     @Override
     public void initView(Bundle savedInstanceState) {
-        getMViewModel().getToast().observe(this, msg -> {
-            if (!TextUtils.isEmpty(msg)) {
-                showToast(msg);
-            }
-        });
-
-        getBinding().buttonDownload.setOnClickListener(v -> {
-            String url = getBinding().editUrl.getText().toString().trim();
+        binding.buttonDownload.setOnClickListener(v -> {
+            String url = binding.editUrl.getText().toString().trim();
             if (TextUtils.isEmpty(url)) {
                 return;
             }
-            // 权限由 DownloadClient 内部 awaitStoragePermission 处理
             getMViewModel().download(this, url);
         });
 
-        getBinding().buttonUpdate.setOnClickListener(v -> {
-            if (TextUtils.isEmpty(Objects.requireNonNull(getBinding().editApk.getText()).toString().trim())) {
+        binding.buttonUpdate.setOnClickListener(v -> {
+            if (TextUtils.isEmpty(Objects.requireNonNull(binding.editApk.getText()).toString().trim())) {
                 return;
             }
-            UpdateConfig updateConfig = new UpdateConfig.Builder(this, getBinding().editApk.getText().toString().trim())
+            UpdateConfig updateConfig = new UpdateConfig.Builder(this, binding.editApk.getText().toString().trim())
                     .setSaveFileName("app_v2.0.apk")
                     .setUpdateMessage("1. 修复已知问题\n2. 优化用户体验")
                     .setCurrentVersionName("1.0.0")
@@ -89,8 +84,8 @@ public class DownloadActivity extends BaseVbActivity<DownloadViewModel, Activity
             UpdateManager.getInstance().checkUpdateInfo(updateConfig);
         });
 
-        getBinding().buttonMulti.setOnClickListener(v -> {
-            String raw = getBinding().editMulti.getText().toString().trim();
+        binding.buttonMulti.setOnClickListener(v -> {
+            String raw = binding.editMulti.getText().toString().trim();
             if (TextUtils.isEmpty(raw)) {
                 return;
             }
@@ -107,5 +102,15 @@ public class DownloadActivity extends BaseVbActivity<DownloadViewModel, Activity
             useCase = bundle.getParcelable("args");
         }
         getToolbarBind().getToolbarConfig().setTitle(useCase.getName());
+    }
+
+    @Override
+    protected void render(ScreenUiState state) {
+        if (!(state instanceof DownloadUiState downloadState)) {
+            return;
+        }
+        binding.progressDownload.setProgress(downloadState.getProgress());
+        String message = downloadState.getResultMessage();
+        binding.tvResult.setText(message == null ? "" : message);
     }
 }

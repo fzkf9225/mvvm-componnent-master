@@ -60,10 +60,6 @@
 -keep class com.bumptech.glide.** { *; }
 -dontwarn com.bumptech.glide.**
 
-# RxJava3
--keep class io.reactivex.rxjava3.** { *; }
--dontwarn io.reactivex.rxjava3.**
-
 # Room
 -keep class * extends androidx.room.RoomDatabase
 -keep class * extends androidx.room.Entity

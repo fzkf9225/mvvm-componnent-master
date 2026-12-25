@@ -65,8 +65,5 @@ dependencies {
     implementation libs.google.hilt.android
     ksp libs.google.hilt.android.compiler
 
-    implementation libs.reactivex.rxandroid
-    implementation libs.rxjava3.rxjava
-
     implementation libs.gson
 }

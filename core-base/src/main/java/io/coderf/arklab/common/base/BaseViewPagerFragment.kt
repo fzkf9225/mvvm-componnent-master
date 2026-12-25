@@ -23,7 +23,7 @@ import io.coderf.arklab.common.bean.PagerInfo
  * @since 1.0
  * @created 2026/12/21 17:56
  */
-abstract class BaseViewPagerFragment<VM : BaseViewModel, VB : ViewBinding> :
+abstract class BaseViewPagerFragment<VM : BaseViewModel<*>, VB : ViewBinding> :
     BaseVbFragment<VM, VB>() {
 
     /** ViewPager2；[initView] 之后、[onDestroyView] 之前可用。 */

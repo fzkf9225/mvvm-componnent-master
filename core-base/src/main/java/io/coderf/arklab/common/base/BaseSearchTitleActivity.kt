@@ -24,7 +24,7 @@ import io.coderf.arklab.common.widget.customview.CustomSearchEditText
  * @since 1.0
  * @created 2026/12/21 17:56
  */
-abstract class BaseSearchTitleActivity<VM : BaseViewModel, VB : ViewBinding> :
+abstract class BaseSearchTitleActivity<VM : BaseViewModel<*>, VB : ViewBinding> :
     BaseVbActivity<VM, VB>() {
 
     /** 搜索标题栏外壳 Binding；[initToolbar] 之后可用。 */

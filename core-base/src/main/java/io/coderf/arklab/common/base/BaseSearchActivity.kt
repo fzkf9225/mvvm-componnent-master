@@ -22,7 +22,7 @@ import io.coderf.arklab.common.widget.customview.CustomSearchEditText
  * @since 1.0
  * @created 2026/12/21 17:56
  */
-abstract class BaseSearchActivity<VM : BaseViewModel> :
+abstract class BaseSearchActivity<VM : BaseViewModel<*>> :
     BaseVbActivity<VM, BaseSearchActivityBinding>(),
     CustomSearchEditText.OnInputSubmitListener {
 

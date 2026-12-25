@@ -38,15 +38,15 @@ private static final long MOCK_LOAD_DELAY_MS = 1500L;
 
     @Override
     public void initView(Bundle savedInstanceState) {
-        getBinding().demoEmptyLayout.setOnEmptyLayoutClickListener(this::onEmptyLayoutClick);
-        getBinding().btnSkeletonLoading.setOnClickListener(v -> simulateSkeletonFirstLoad(6));
-        getBinding().btnSkeleton4Rows.setOnClickListener(v -> simulateSkeletonFirstLoad(4));
-        getBinding().btnSkeleton8Rows.setOnClickListener(v -> simulateSkeletonFirstLoad(8));
-        getBinding().btnSpinnerLoading.setOnClickListener(v -> simulateFirstLoad(false));
-        getBinding().btnSkeletonRefresh.setOnClickListener(v -> simulateRefreshLoad(6));
-        getBinding().btnNoData.setOnClickListener(v -> showNoData());
-        getBinding().btnError.setOnClickListener(v -> showError());
-        getBinding().btnHide.setOnClickListener(v -> showContent());
+        binding.demoEmptyLayout.setOnEmptyLayoutClickListener(this::onEmptyLayoutClick);
+        binding.btnSkeletonLoading.setOnClickListener(v -> simulateSkeletonFirstLoad(6));
+        binding.btnSkeleton4Rows.setOnClickListener(v -> simulateSkeletonFirstLoad(4));
+        binding.btnSkeleton8Rows.setOnClickListener(v -> simulateSkeletonFirstLoad(8));
+        binding.btnSpinnerLoading.setOnClickListener(v -> simulateFirstLoad(false));
+        binding.btnSkeletonRefresh.setOnClickListener(v -> simulateRefreshLoad(6));
+        binding.btnNoData.setOnClickListener(v -> showNoData());
+        binding.btnError.setOnClickListener(v -> showError());
+        binding.btnHide.setOnClickListener(v -> showContent());
         updateStateLabel();
         // 进入页面默认展示 6 行骨架屏首刷
         simulateSkeletonFirstLoad(6);
@@ -68,15 +68,15 @@ private static final long MOCK_LOAD_DELAY_MS = 1500L;
     }
 
     private void onEmptyLayoutClick(View v) {
-        EmptyLayout.State state = getBinding().demoEmptyLayout.getCurrentState();
+        EmptyLayout.State state = binding.demoEmptyLayout.getCurrentState();
         if (state == EmptyLayout.State.NETWORK_LOADING_REFRESH) {
-            showToast("点击重试：骨架屏刷新（" + getBinding().demoEmptyLayout.getSkeletonRowCount() + " 行）");
-            simulateRefreshLoad(getBinding().demoEmptyLayout.getSkeletonRowCount());
+            showToast("点击重试：骨架屏刷新（" + binding.demoEmptyLayout.getSkeletonRowCount() + " 行）");
+            simulateRefreshLoad(binding.demoEmptyLayout.getSkeletonRowCount());
         } else if (state == EmptyLayout.State.LOADING_ERROR
                 || state == EmptyLayout.State.NO_DATA_ENABLE_CLICK) {
             showToast("点击重试：重新加载");
-            if (getBinding().demoEmptyLayout.isSkeletonLoadingEnabled()) {
-                simulateSkeletonFirstLoad(getBinding().demoEmptyLayout.getSkeletonRowCount());
+            if (binding.demoEmptyLayout.isSkeletonLoadingEnabled()) {
+                simulateSkeletonFirstLoad(binding.demoEmptyLayout.getSkeletonRowCount());
             } else {
                 simulateFirstLoad(false);
             }
@@ -87,8 +87,8 @@ private static final long MOCK_LOAD_DELAY_MS = 1500L;
     private void simulateSkeletonFirstLoad(int rowCount) {
         cancelPendingLoad();
         applySkeletonConfig(rowCount);
-        getBinding().mockListContent.setVisibility(View.GONE);
-        getBinding().demoEmptyLayout.setState(EmptyLayout.State.NETWORK_LOADING);
+        binding.mockListContent.setVisibility(View.GONE);
+        binding.demoEmptyLayout.setState(EmptyLayout.State.NETWORK_LOADING);
         updateStateLabel();
         scheduleLoadSuccess(false);
     }
@@ -100,9 +100,9 @@ private static final long MOCK_LOAD_DELAY_MS = 1500L;
             return;
         }
         cancelPendingLoad();
-        getBinding().demoEmptyLayout.setLoadingStyle(EmptyLayout.LoadingStyle.DEFAULT);
-        getBinding().mockListContent.setVisibility(View.GONE);
-        getBinding().demoEmptyLayout.setState(EmptyLayout.State.NETWORK_LOADING);
+        binding.demoEmptyLayout.setLoadingStyle(EmptyLayout.LoadingStyle.DEFAULT);
+        binding.mockListContent.setVisibility(View.GONE);
+        binding.demoEmptyLayout.setState(EmptyLayout.State.NETWORK_LOADING);
         updateStateLabel();
         scheduleLoadSuccess(false);
     }
@@ -111,22 +111,22 @@ private static final long MOCK_LOAD_DELAY_MS = 1500L;
     private void simulateRefreshLoad(int rowCount) {
         cancelPendingLoad();
         applySkeletonConfig(rowCount);
-        getBinding().mockListContent.setVisibility(View.VISIBLE);
-        getBinding().demoEmptyLayout.setState(EmptyLayout.State.NETWORK_LOADING_REFRESH);
+        binding.mockListContent.setVisibility(View.VISIBLE);
+        binding.demoEmptyLayout.setState(EmptyLayout.State.NETWORK_LOADING_REFRESH);
         updateStateLabel();
         scheduleLoadSuccess(true);
     }
 
     private void applySkeletonConfig(int rowCount) {
-        getBinding().demoEmptyLayout.setSkeletonLoadingEnabled(true);
-        getBinding().demoEmptyLayout.setSkeletonRowCount(rowCount);
-        getBinding().demoEmptyLayout.setSkeletonShimmerEnabled(true);
+        binding.demoEmptyLayout.setSkeletonLoadingEnabled(true);
+        binding.demoEmptyLayout.setSkeletonRowCount(rowCount);
+        binding.demoEmptyLayout.setSkeletonShimmerEnabled(true);
     }
 
     private void scheduleLoadSuccess(boolean keepListVisible) {
         pendingLoadFinish = () -> {
-            getBinding().demoEmptyLayout.setState(EmptyLayout.State.HIDE_LAYOUT);
-            getBinding().mockListContent.setVisibility(View.VISIBLE);
+            binding.demoEmptyLayout.setState(EmptyLayout.State.HIDE_LAYOUT);
+            binding.mockListContent.setVisibility(View.VISIBLE);
             updateStateLabel();
             showToast(keepListVisible ? "刷新完成" : "首刷加载完成");
         };
@@ -135,24 +135,24 @@ private static final long MOCK_LOAD_DELAY_MS = 1500L;
 
     private void showNoData() {
         cancelPendingLoad();
-        getBinding().mockListContent.setVisibility(View.GONE);
-        getBinding().demoEmptyLayout.setNoDataContent("暂无列表数据，可点击下方重试");
-        getBinding().demoEmptyLayout.setState(EmptyLayout.State.NO_DATA_ENABLE_CLICK);
+        binding.mockListContent.setVisibility(View.GONE);
+        binding.demoEmptyLayout.setNoDataContent("暂无列表数据，可点击下方重试");
+        binding.demoEmptyLayout.setState(EmptyLayout.State.NO_DATA_ENABLE_CLICK);
         updateStateLabel();
     }
 
     private void showError() {
         cancelPendingLoad();
-        getBinding().mockListContent.setVisibility(View.GONE);
-        getBinding().demoEmptyLayout.setState(EmptyLayout.State.LOADING_ERROR);
-        getBinding().demoEmptyLayout.setErrorMessage("网络异常，请点击重试");
+        binding.mockListContent.setVisibility(View.GONE);
+        binding.demoEmptyLayout.setState(EmptyLayout.State.LOADING_ERROR);
+        binding.demoEmptyLayout.setErrorMessage("网络异常，请点击重试");
         updateStateLabel();
     }
 
     private void showContent() {
         cancelPendingLoad();
-        getBinding().demoEmptyLayout.setState(EmptyLayout.State.HIDE_LAYOUT);
-        getBinding().mockListContent.setVisibility(View.VISIBLE);
+        binding.demoEmptyLayout.setState(EmptyLayout.State.HIDE_LAYOUT);
+        binding.mockListContent.setVisibility(View.VISIBLE);
         updateStateLabel();
     }
 
@@ -164,9 +164,9 @@ private static final long MOCK_LOAD_DELAY_MS = 1500L;
     }
 
     private void updateStateLabel() {
-        EmptyLayout emptyLayout = getBinding().demoEmptyLayout;
+        EmptyLayout emptyLayout = binding.demoEmptyLayout;
         String style = emptyLayout.isSkeletonLoadingEnabled() ? "skeleton" : "spinner";
-        getBinding().tvCurrentState.setText(getString(
+        binding.tvCurrentState.setText(getString(
                 R.string.empty_layout_demo_state_fmt,
                 emptyLayout.getCurrentState().name(),
                 style,

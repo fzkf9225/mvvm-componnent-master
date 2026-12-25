@@ -1,76 +1,64 @@
 package io.coderf.arklab.user.viewmodel
 
-import android.app.Application
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.coderf.arklab.common.base.BaseViewModel
 import io.coderf.arklab.core.bean.RequestOptions
 import io.coderf.arklab.core.request.LoadingCancelPolicy
 import io.coderf.arklab.user.api.UserAccountHelper
-import io.coderf.arklab.user.bean.GraphicVerificationCodeBean
+import io.coderf.arklab.user.state.LoginUiState
 import io.coderf.arklab.user.bean.RequestLoginBean
 import io.coderf.arklab.user.domain.model.LoginSubmitResult
-import io.coderf.arklab.user.domain.model.PostLoginRoute
 import io.coderf.arklab.user.domain.usecase.HashLoginPasswordUseCase
 import io.coderf.arklab.user.domain.usecase.PersistLoginAndDecideNavigationUseCase
 import io.coderf.arklab.user.domain.usecase.ValidateLoginFormUseCase
 import io.coderf.arklab.user.repository.LoginRepositoryImpl
 import io.coderf.arklab.userapi.bean.UserInfo
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 import kotlin.random.Random
 
 /**
- * 登录页 ViewModel：Flow 请求 + 导航事件（MVVM，不持有页面）。
+ * 登录页 ViewModel：单一 [LoginUiState] 驱动（MVVM + UDF，不持有页面）。
  *
  * @author fz
- * @version 1.0
+ * @version 2.0
  * @since 1.0
- * @updated 2026/11/13
+ * @updated 2026/12/23
  */
 @HiltViewModel
 class LoginViewModel @Inject constructor(
-    application: Application,
     private val loginRepository: LoginRepositoryImpl,
     private val validateLoginForm: ValidateLoginFormUseCase,
     private val hashLoginPassword: HashLoginPasswordUseCase,
     private val persistLoginAndDecideNavigation: PersistLoginAndDecideNavigationUseCase
-) : BaseViewModel(application) {
+) : BaseViewModel<LoginUiState>(
+    LoginUiState(userName = UserAccountHelper.getAccount().orEmpty())
+) {
 
-    val liveData: MutableLiveData<UserInfo> by lazy { MutableLiveData() }
+    private var loginRequest = RequestLoginBean(UserAccountHelper.getAccount())
 
-    private val _loginState = MutableStateFlow(RequestLoginBean(UserAccountHelper.getAccount()))
-    val loginState: StateFlow<RequestLoginBean> = _loginState.asStateFlow()
-
-    val imageLiveData: MutableLiveData<GraphicVerificationCodeBean> by lazy { MutableLiveData() }
-
-    private val _postLoginRoute = MutableLiveData<PostLoginRoute>()
-    /** 登录成功后的导航，页面 observe 后消费。 */
-    val postLoginRoute: LiveData<PostLoginRoute> = _postLoginRoute
-
+    /** 更新账号。 */
     fun updateUserName(name: String?) {
-        // 展示字段可缺省：Java 传 null 按空串，不崩在 copy。
-        _loginState.update { it.copy(userName = name.orEmpty()) }
+        val userName = name.orEmpty()
+        loginRequest = loginRequest.copy(userName = userName)
+        updateState { it.copy(userName = userName) }
     }
 
+    /** 更新验证码输入。 */
     fun updateCode(code: String?) {
-        _loginState.update { it.copy(code = code.orEmpty()) }
+        val value = code.orEmpty()
+        loginRequest = loginRequest.copy(code = value)
+        updateState { it.copy(code = value) }
     }
 
     /**
      * 校验并发起登录；由 Activity 根据 [LoginSubmitResult] 展示 Toast 或协议弹窗。
      */
     fun attemptLogin(rawPassword: String?, agreementChecked: Boolean): LoginSubmitResult {
-        val state = _loginState.value
         when (
             val v = validateLoginForm(
-                state.userName,
+                loginRequest.userName,
                 rawPassword,
-                state.code,
+                loginRequest.code,
                 agreementChecked
             )
         ) {
@@ -83,38 +71,51 @@ class LoginViewModel @Inject constructor(
 
         val plain = rawPassword ?: return LoginSubmitResult.Toast("请填写密码")
         val hashed = hashLoginPassword(plain)
-        _loginState.update { it.copy(password = hashed) }
-        // launchRequest：Loading 取消时才能 Job.cancel → 中断 Retrofit suspend
+        loginRequest = loginRequest.copy(password = hashed)
         launchRequest(
             RequestOptions(
                 loadingMessage = "登录中，请稍后...",
                 loadingCancelPolicy = LoadingCancelPolicy.CancelRequest
             )
         ) {
-            loginRepository.login(_loginState.value).collectSuccess { liveData.value = it }
+            loginRepository.login(loginRequest).collectSuccess { user ->
+                updateState { it.copy(loggedInUser = user) }
+            }
         }
         return LoginSubmitResult.Submitted
     }
 
+    /**
+     * 登录成功后决定导航，写入 [LoginUiState.postLoginRoute]。
+     */
     fun onLoginSuccess(
         userInfo: UserInfo?,
         userName: String,
         activityStackSize: Int,
         hasTarget: Boolean
     ) {
-        _postLoginRoute.value = persistLoginAndDecideNavigation.execute(
+        val route = persistLoginAndDecideNavigation.execute(
             userInfo,
             userName,
             activityStackSize,
             hasTarget
         )
+        updateState { it.copy(postLoginRoute = route, loggedInUser = null) }
     }
 
+    /** 页面完成登录后导航后清空路由，避免旋转重复跳转。 */
+    fun consumePostLoginRoute() {
+        updateState { it.copy(postLoginRoute = null) }
+    }
+
+    /** 刷新图形验证码。 */
     fun refreshCaptchaAndLoadImage() {
         val num = Random.nextInt(10000000, 100000000).toString()
-        _loginState.update { it.copy(num = num) }
+        loginRequest = loginRequest.copy(num = num)
         launchRequest(RequestOptions(showLoading = false)) {
-            loginRepository.getImageCode(num).collectSuccess { imageLiveData.value = it }
+            loginRepository.getImageCode(num).collectSuccess { bean ->
+                updateState { it.copy(captchaImage = bean.imageBase64) }
+            }
         }
     }
 }

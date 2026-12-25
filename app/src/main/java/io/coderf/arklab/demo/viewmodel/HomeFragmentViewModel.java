@@ -1,12 +1,11 @@
 package io.coderf.arklab.demo.viewmodel;
 
 
-import android.app.Application;
 
-import androidx.annotation.NonNull;
 import androidx.lifecycle.DefaultLifecycleObserver;
 
 import io.coderf.arklab.common.base.BaseViewModel;
+import io.coderf.arklab.core.ui.state.EmptyUiState;
 
 /**
  * HomeFragmentViewModel 类。
@@ -16,10 +15,10 @@ import io.coderf.arklab.common.base.BaseViewModel;
  * @since 1.0
  * @created 2023/4/27 14:58
  */
-public class HomeFragmentViewModel extends BaseViewModel implements DefaultLifecycleObserver {
+public class HomeFragmentViewModel extends BaseViewModel<EmptyUiState> implements DefaultLifecycleObserver {
 
-    public HomeFragmentViewModel(@NonNull Application application) {
-        super(application);
+    public HomeFragmentViewModel() {
+        super(EmptyUiState.INITIAL);
     }
 
 }

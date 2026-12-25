@@ -47,7 +47,7 @@
                 app:rightIconWidth="12dp"
                 app:showLeftIcon="false"
                 app:showRightIcon="true"
-                app:value="@{setViewModel.getCacheSize()}"
+                app:value=""
                 app:valueTextColor="?attr/colorOnSurfaceVariant"
                 app:valueTextSize="@dimen/font_size_l" />
 

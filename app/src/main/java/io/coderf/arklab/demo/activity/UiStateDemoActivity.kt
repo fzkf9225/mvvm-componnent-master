@@ -2,109 +2,157 @@ package io.coderf.arklab.demo.activity
 
 import android.os.Bundle
 import android.view.View
-import androidx.recyclerview.widget.LinearLayoutManager
+import android.widget.LinearLayout
+import androidx.core.widget.doAfterTextChanged
+import com.google.android.material.textview.MaterialTextView
 import dagger.hilt.android.AndroidEntryPoint
-import io.coderf.arklab.common.base.BaseViewHolder
 import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
-import io.coderf.arklab.common.base.viewbinding.BaseVbRecyclerViewAdapter
-import io.coderf.arklab.core.ui.state.UiState
-import io.coderf.arklab.core.ui.state.collectUiState
+import io.coderf.arklab.core.ui.state.ContentState
+import io.coderf.arklab.core.ui.state.ScreenUiState
 import io.coderf.arklab.demo.R
+import io.coderf.arklab.demo.state.UiStateDemoUiState
 import io.coderf.arklab.demo.databinding.ActivityUiStateDemoBinding
-import io.coderf.arklab.demo.databinding.ItemUiStateTextBinding
 import io.coderf.arklab.demo.viewmodel.UiStateDemoViewModel
 
 /**
- * UiState 用法演示：整页内容状态 vs RequestUi 遮罩。
+ * UiState 用法演示：本页自定义 [UiStateDemoUiState]，只在 [render] 里画业务字段。
  *
- * - 上方内容区由 [UiState] 驱动（Loading / Success / Empty / Error）
- * - 「仅 RequestUi 遮罩」走 ViewModel [UiStateDemoViewModel.demoRequestUiMask]，不改变 UiState
+ * - 点击只调 ViewModel，不在页面里直接改状态
+ * - chrome（遮罩 / Toast）由基类处理
+ * - 内容区四态是 uiState 里的一个字段
+ *
+ * @author fz
+ * @version 3.0
+ * @since 1.0
+ * @updated 2026/12/23 11:41
  */
 @AndroidEntryPoint
 class UiStateDemoActivity : BaseVbActivity<UiStateDemoViewModel, ActivityUiStateDemoBinding>() {
-private val listAdapter = SimpleStringAdapter()
 
     override fun getLayoutId(): Int = R.layout.activity_ui_state_demo
 
     override fun setTitleBar(): String = "UiState 演示"
 
     override fun initView(savedInstanceState: Bundle?) {
-        binding.recycler.layoutManager = LinearLayoutManager(this)
-        binding.recycler.adapter = listAdapter
-
+        binding.editKeyword.doAfterTextChanged { text ->
+            val value = text?.toString().orEmpty()
+            if (value != currentDemoState()?.keyword) {
+                mViewModel.updateKeyword(value)
+            }
+        }
+        binding.btnLike.setOnClickListener { mViewModel.incrementLike() }
         binding.btnSuccess.setOnClickListener { mViewModel.loadSuccess() }
         binding.btnEmpty.setOnClickListener { mViewModel.loadEmpty() }
         binding.btnError.setOnClickListener { mViewModel.loadError() }
         binding.btnRetry.setOnClickListener { mViewModel.loadSuccess() }
-        binding.btnRequestUi.setOnClickListener { demoRequestUiOnly() }
-
-        collectUiState(mViewModel.uiState) { state ->
-            render(state)
-        }
+        binding.btnOverlay.setOnClickListener { mViewModel.demoOverlayMask() }
+        binding.btnToast.setOnClickListener { mViewModel.demoToast() }
     }
 
     override fun initData(bundle: Bundle?) {
-        // 仅在尚未有业务数据时拉一次（配置变更后 ViewModel 仍在，不重复请求）
-        if (mViewModel.uiState.value is UiState.Loading) {
+        val content = currentDemoState()?.content
+        if (content is ContentState.Loading) {
             mViewModel.loadSuccess()
         }
     }
 
-    private fun render(state: UiState<List<String>>) {
-        binding.tvState.text = "当前 UiState：${mViewModel.currentStateLabel()}"
-        when (state) {
-            is UiState.Loading -> {
-                binding.progress.visibility = View.VISIBLE
-                binding.recycler.visibility = View.GONE
-                binding.emptyPanel.visibility = View.GONE
-                binding.errorPanel.visibility = View.GONE
-            }
-            is UiState.Success -> {
-                binding.progress.visibility = View.GONE
-                binding.recycler.visibility = View.VISIBLE
-                binding.emptyPanel.visibility = View.GONE
-                binding.errorPanel.visibility = View.GONE
-                listAdapter.submit(state.data)
-            }
-            is UiState.Empty -> {
-                binding.progress.visibility = View.GONE
-                binding.recycler.visibility = View.GONE
-                binding.emptyPanel.visibility = View.VISIBLE
-                binding.errorPanel.visibility = View.GONE
-                binding.tvEmpty.text = state.message ?: "暂无数据"
-            }
-            is UiState.Error -> {
-                binding.progress.visibility = View.GONE
-                binding.recycler.visibility = View.GONE
-                binding.emptyPanel.visibility = View.GONE
-                binding.errorPanel.visibility = View.VISIBLE
-                binding.tvError.text = state.message ?: "加载失败"
-                binding.btnRetry.visibility =
-                    if (state.retryable) View.VISIBLE else View.GONE
-            }
-        }
+    override fun render(state: ScreenUiState) {
+        val demo = state as? UiStateDemoUiState ?: return
+        binding.tvSnapshot.text = buildSnapshot(demo)
+        syncKeyword(demo.keyword)
+        binding.tvLikeCount.text = "点赞 ${demo.likeCount}"
+        binding.chipContent.text = UiStateDemoViewModel.contentLabel(demo.content)
+        renderContent(demo.content)
     }
 
-/**
-     * 只走 RequestUi：遮罩 Loading，内容区 UiState 不变。
-     * 演示可取消遮罩：系统返回 / 手势返回会 cancelUiRequests，留在本页（点外侧不取消）。
+    /**
+     * 按内容区四态切换可见性，数据来自 [UiStateDemoUiState.content]。
+     *
+     * @param content 当前页的内容区状态
      */
-    private fun demoRequestUiOnly() {
-        mViewModel.demoRequestUiMask {
-            showToast("遮罩已关闭，UiState 未变：${mViewModel.currentStateLabel()}")
+    private fun renderContent(content: ContentState<List<String>>) {
+        binding.progress.visibility = View.GONE
+        binding.successPanel.visibility = View.GONE
+        binding.emptyPanel.visibility = View.GONE
+        binding.errorPanel.visibility = View.GONE
+        when (content) {
+            is ContentState.Loading -> binding.progress.visibility = View.VISIBLE
+            is ContentState.Success -> {
+                binding.successPanel.visibility = View.VISIBLE
+                bindSuccessLines(content.data)
+            }
+            is ContentState.Empty -> {
+                binding.emptyPanel.visibility = View.VISIBLE
+                binding.tvEmpty.text = content.message ?: "暂无数据"
+            }
+            is ContentState.Error -> {
+                binding.errorPanel.visibility = View.VISIBLE
+                binding.tvError.text = content.message ?: "加载失败"
+                binding.btnRetry.visibility =
+                    if (content.retryable) View.VISIBLE else View.GONE
+            }
         }
     }
 
-    /** 演示用列表，走框架 [BaseVbRecyclerViewAdapter]。 */
-    private class SimpleStringAdapter :
-        BaseVbRecyclerViewAdapter<String, ItemUiStateTextBinding>() {
-
-        fun submit(data: List<String>) {
-            setList(data)
+    /**
+     * 把 Success 列表画进内容区；文案未变时跳过，避免输入关键字时反复重建。
+     *
+     * @param lines 成功态要展示的说明行
+     */
+    private fun bindSuccessLines(lines: List<String>) {
+        val panel = binding.successPanel
+        if (panel.childCount == lines.size &&
+            (0 until panel.childCount).all { index ->
+                (panel.getChildAt(index) as? MaterialTextView)?.text == lines[index]
+            }
+        ) {
+            return
         }
-
-        override fun onBindHolder(holder: BaseViewHolder<ItemUiStateTextBinding>, pos: Int) {
-            holder.binding.tvText.text = getItem(pos)
+        panel.removeAllViews()
+        val density = resources.displayMetrics.density
+        lines.forEach { line ->
+            panel.addView(
+                MaterialTextView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
+                    text = line
+                    textSize = 14f
+                    setPadding(0, (6 * density).toInt(), 0, (6 * density).toInt())
+                }
+            )
         }
+    }
+
+    /**
+     * 把 uiState.keyword 同步到输入框；本地已一致则不改光标。
+     *
+     * @param keyword 状态中的关键字
+     */
+    private fun syncKeyword(keyword: String) {
+        val edit = binding.editKeyword
+        if (edit.text?.toString() == keyword) {
+            return
+        }
+        edit.setText(keyword)
+        edit.setSelection(keyword.length)
+    }
+
+    /** 读取当前演示页状态；类型不匹配时返回 null。 */
+    private fun currentDemoState(): UiStateDemoUiState? =
+        mViewModel.uiState.value as? UiStateDemoUiState
+
+    /**
+     * 生成实时快照文案，方便对照字段如何跟着 uiState 变化。
+     *
+     * @param state 当前演示页状态
+     */
+    private fun buildSnapshot(state: UiStateDemoUiState): String = buildString {
+        appendLine("lastAction = ${state.lastAction}")
+        appendLine("keyword = \"${state.keyword}\"")
+        appendLine("likeCount = ${state.likeCount}")
+        appendLine("content = ${UiStateDemoViewModel.contentLabel(state.content)}")
+        append("chrome.overlay = ${if (state.chrome.overlay.visible) "显示" else "隐藏"}")
     }
 }

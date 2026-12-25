@@ -51,7 +51,7 @@ class SpeakSmartPagingFragment :
         refreshLayout?.let { onRefresh(it) }
     }
 
-    override fun onItemClick(view: View?, item: VoiceMessage?, position: Int) {
+    override fun onItemClick(view: View, item: VoiceMessage?, position: Int) {
         super.onItemClick(view, item, position)
         val data = item ?: return
         val path = data.filePath
@@ -59,7 +59,7 @@ class SpeakSmartPagingFragment :
         view.findViewById<SpeakerView>(R.id.speakerView)?.start(path)
     }
 
-    override fun onItemLongClick(view: View?, item: VoiceMessage?, position: Int) {
+    override fun onItemLongClick(view: View, item: VoiceMessage?, position: Int) {
         super.onItemLongClick(view, item, position)
         val data = item ?: return
         ConfirmDialog(requireContext())

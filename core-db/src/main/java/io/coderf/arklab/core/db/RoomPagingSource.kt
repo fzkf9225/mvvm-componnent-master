@@ -2,7 +2,7 @@ package io.coderf.arklab.core.db
 
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
-import io.coderf.arklab.core.bean.RoomPagingQuery
+import io.coderf.arklab.core.db.bean.RoomPagingQuery
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.firstOrNull
 

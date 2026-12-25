@@ -15,7 +15,7 @@ import io.coderf.arklab.common.viewmodel.BasePagingViewModel
  * @since 1.8
  */
 abstract class BaseVbSmartPagingFragment<
-        VM : BasePagingViewModel,
+        VM : BasePagingViewModel<*>,
         VB : ViewBinding,
         T : Any
         > : BaseHostSmartPagingFragment<VM, T>() {

@@ -7,6 +7,8 @@ import android.provider.OpenableColumns
 import androidx.activity.result.contract.ActivityResultContracts
 import dagger.hilt.android.AndroidEntryPoint
 import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
+import io.coderf.arklab.core.ui.state.ScreenUiState
+import io.coderf.arklab.demo.state.UploadUiState
 import io.coderf.arklab.demo.bean.UseCase
 import io.coderf.arklab.demo.databinding.ActivityUploadBinding
 import io.coderf.arklab.demo.viewmodel.UploadViewModel
@@ -41,20 +43,6 @@ class UploadActivity : BaseVbActivity<UploadViewModel, ActivityUploadBinding>() 
     override fun initView(savedInstanceState: Bundle?) {
         binding.editUploadPath.setText(mViewModel.defaultUploadPath())
 
-        mViewModel.toast.observe(this) { msg ->
-            if (!msg.isNullOrEmpty()) {
-                binding.tvResult.text = msg
-                showToast(msg)
-            }
-        }
-
-        mViewModel.progress.observe(this) { p ->
-            val percent = p?.percent ?: 0
-            binding.progressUpload.progress = percent
-            binding.tvProgress.text = "$percent%"
-            binding.tvProgressLabel.text = "上传进度（${p.index}/${p.total}）"
-        }
-
         binding.btnPickFiles.setOnClickListener {
             pickFiles.launch(arrayOf("*/*"))
         }
@@ -74,7 +62,7 @@ class UploadActivity : BaseVbActivity<UploadViewModel, ActivityUploadBinding>() 
                 showToast("请先选择文件")
                 return@setOnClickListener
             }
-            mViewModel.uploadUri(uri, displayName(uri))
+            mViewModel.uploadUri(this, uri, displayName(uri))
         }
 
         binding.btnUploadParallel.setOnClickListener {
@@ -83,7 +71,7 @@ class UploadActivity : BaseVbActivity<UploadViewModel, ActivityUploadBinding>() 
                 showToast("请先选择文件")
                 return@setOnClickListener
             }
-            mViewModel.uploadBatchParallel(selectedUris.toList())
+            mViewModel.uploadBatchParallel(this, selectedUris.toList())
         }
         binding.btnUploadSequential.setOnClickListener {
             applyPathFromInput()
@@ -91,8 +79,18 @@ class UploadActivity : BaseVbActivity<UploadViewModel, ActivityUploadBinding>() 
                 showToast("请先选择文件")
                 return@setOnClickListener
             }
-            mViewModel.uploadBatchSequential(selectedUris.toList())
+            mViewModel.uploadBatchSequential(this, selectedUris.toList())
         }
+    }
+
+    override fun render(state: ScreenUiState) {
+        val upload = state as? UploadUiState ?: return
+        upload.resultMessage?.let { binding.tvResult.text = it }
+        val p = upload.progress
+        val percent = p?.percent ?: 0
+        binding.progressUpload.progress = percent
+        binding.tvProgress.text = "$percent%"
+        binding.tvProgressLabel.text = "上传进度（${p?.index ?: 0}/${p?.total ?: 1}）"
     }
 
     override fun initData(bundle: Bundle?) {

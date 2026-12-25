@@ -65,15 +65,6 @@
     java.lang.Object readResolve();
 }
 
-# ==================== 响应式编程 ====================
-# RxJava/RxAndroid
--keep class io.reactivex.rxjava3.** { *; }
--dontwarn io.reactivex.rxjava3.**
--keepclassmembers class rx.internal.util.unsafe.*ArrayQueue*Field* {
-    long producerIndex;
-    long consumerIndex;
-}
-
 # ==================== 网络请求相关 ====================
 # Retrofit2
 -keep class retrofit2.** { *; }

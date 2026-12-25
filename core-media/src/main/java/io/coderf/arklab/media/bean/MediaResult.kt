@@ -5,8 +5,8 @@ import io.coderf.arklab.media.enums.MediaTypeEnum
 /**
  * 媒体操作唯一结果模型：选择 / 压缩 / 水印。
  *
- * 通过 [io.coderf.arklab.media.MediaHelper.getMediaResultLiveData] 或
- * [io.coderf.arklab.media.MediaHelper.getMediaResultFlow] 单路观察。
+ * 作为 [io.coderf.arklab.media.state.MediaUiState.pendingResults] 中的一次性结果事件发布，
+ * 由宿主在 Lifecycle STARTED 时收集并消费。
  *
  * @author fz
  * @version 1.0

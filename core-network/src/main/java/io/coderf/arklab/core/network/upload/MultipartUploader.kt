@@ -1,9 +1,9 @@
 package io.coderf.arklab.core.network.upload
 
 import android.webkit.MimeTypeMap
-import io.coderf.arklab.common.api.ApiRetrofit
+import io.coderf.arklab.core.network.api.ApiRetrofit
 import io.coderf.arklab.common.base.BaseException
-import io.coderf.arklab.common.impl.DefaultExceptionConverter
+import io.coderf.arklab.core.network.impl.DefaultExceptionConverter
 import io.coderf.arklab.common.utils.log.LogUtil
 import io.coderf.arklab.core.network.UploadProgressListener
 import kotlinx.coroutines.CancellationException

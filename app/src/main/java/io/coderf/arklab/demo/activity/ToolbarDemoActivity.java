@@ -36,7 +36,7 @@ private ToolbarDemoAdapter adapter;
         adapter = new ToolbarDemoAdapter();
         adapter.setList(buildEntries());
         adapter.setOnItemClickListener(this);
-        getBinding().demoList.setAdapter(adapter);
+        binding.demoList.setAdapter(adapter);
     }
 
     @Override

@@ -1,7 +1,7 @@
 package io.coderf.arklab.speak.db
 
 import io.coderf.arklab.core.bean.RequestResult
-import io.coderf.arklab.core.bean.RoomPagingQuery
+import io.coderf.arklab.core.db.bean.RoomPagingQuery
 import io.coderf.arklab.core.db.RoomPagingRepository
 import io.coderf.arklab.speak.file.VoiceFileStore
 import io.coderf.arklab.speak.model.VoiceRecordResult

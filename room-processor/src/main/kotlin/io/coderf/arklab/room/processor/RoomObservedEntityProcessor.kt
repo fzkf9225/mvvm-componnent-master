@@ -18,17 +18,17 @@ import java.io.OutputStreamWriter
  * @since 1.0
  * @updated 2026/9/1 22:51
  */
-private const val ANNOTATION_NAME = "io.coderf.arklab.common.annotation.RoomObservedEntity"
-private const val BASE_DAO_NAME = "io.coderf.arklab.common.dao.BaseRoomDao"
+private const val ANNOTATION_NAME = "io.coderf.arklab.core.db.annotation.RoomObservedEntity"
+private const val BASE_DAO_NAME = "io.coderf.arklab.core.db.dao.BaseRoomDao"
 
 /**
- * 处理 [@RoomObservedEntity][io.coderf.arklab.common.annotation.RoomObservedEntity] 注解，
+ * 处理 [@RoomObservedEntity][io.coderf.arklab.core.db.annotation.RoomObservedEntity] 注解，
  * 为每个 DAO 生成 `{DaoName}RawQueryBridge` 抽象类。
  *
  * ## 生成内容
  * - 继承 `BaseRoomDao<Entity>`
  * - 实现 `@RawQuery(observedEntities = [Entity::class])` 的 `do*` 方法
- *   （Rx / sync / LiveData + 协程 suspend：doFindSuspend / doQueryListSuspend /
+ *   （sync + 协程 suspend：doFindSuspend / doQueryListSuspend /
  *   doCountSuspend / doExecuteSuspend）
  *
  * ## 开发者操作
@@ -70,12 +70,9 @@ class RoomObservedEntityProcessor(
                 """
                 package $packageName
 
-                import androidx.lifecycle.LiveData
                 import androidx.room.RawQuery
                 import androidx.sqlite.db.SupportSQLiteQuery
-                import io.coderf.arklab.common.dao.BaseRoomDao
-                import io.reactivex.rxjava3.core.Flowable
-                import io.reactivex.rxjava3.core.Single
+                import io.coderf.arklab.core.db.dao.BaseRoomDao
                 import ${entityType.declaration.packageName.asString()}.$entityName
 
                 /**
@@ -83,21 +80,6 @@ class RoomObservedEntityProcessor(
                  * 请勿手动修改。请将 [$daoName] 的父类声明为 [$bridgeName]。
                  */
                 abstract class $bridgeName : BaseRoomDao<$entityName>() {
-
-                    @RawQuery(observedEntities = [$entityName::class])
-                    protected abstract override fun doFindLiveData(query: SupportSQLiteQuery): LiveData<$entityName>
-
-                    @RawQuery(observedEntities = [$entityName::class])
-                    protected abstract override fun doFindListLiveData(query: SupportSQLiteQuery): LiveData<List<$entityName>>
-
-                    @RawQuery(observedEntities = [$entityName::class])
-                    protected abstract override fun doFind(query: SupportSQLiteQuery): Single<$entityName>
-
-                    @RawQuery(observedEntities = [$entityName::class])
-                    protected abstract override fun doFindList(query: SupportSQLiteQuery): Single<List<$entityName>>
-
-                    @RawQuery(observedEntities = [$entityName::class])
-                    protected abstract override fun doQueryFlowable(query: SupportSQLiteQuery): Flowable<List<$entityName>>
 
                     @RawQuery(observedEntities = [$entityName::class])
                     protected abstract override fun doQueryList(query: SupportSQLiteQuery): List<$entityName>

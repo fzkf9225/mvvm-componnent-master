@@ -1,9 +1,9 @@
 package io.coderf.arklab.demo.repository
 
 import io.coderf.arklab.common.bean.AttachmentBean
-import io.coderf.arklab.common.repository.AttachmentRepositoryImpl
+import io.coderf.arklab.core.db.repository.AttachmentRepositoryImpl
 import io.coderf.arklab.core.bean.RequestResult
-import io.coderf.arklab.core.bean.RoomPagingQuery
+import io.coderf.arklab.core.db.bean.RoomPagingQuery
 import io.coderf.arklab.core.db.RoomPagingRepository
 import io.coderf.arklab.demo.bean.Person
 import io.coderf.arklab.demo.bean.PersonEditModel
@@ -37,6 +37,7 @@ class RoomPagingRepositoryImpl : RoomPagingRepository<Person, RoomPagingQuery, P
 
     /**
      * 用最新附件列表替换旧 ID 集合，并回写到 [person] 的 image/video/media/fileIds。
+     * 传入空列表会清空该类附件；`null` 表示该类附件保持原 ID。
      * 与 [upsertPerson] 拆开，便于 ViewModel 用 `await*` 串行编排。
      */
     fun bindAttachments(

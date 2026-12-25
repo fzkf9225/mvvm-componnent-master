@@ -1,10 +1,8 @@
 # 五分钟快速入门
 
-> 对应各模块 `build.gradle` 发布号：**common `5.0.0`** · **core-base `3.0.0`** · **core-video `1.0.0`** · **core-scan `1.0.0`** · **core-gallery `1.0.0`** · **core-webview `1.0.0`** · **core-network `2.5.0`** · **core-db `2.1.2`** · **core-ui `1.3.3`** · **core-utils `1.3.0`** · **core-log `1.3.0`** · **core-form `4.0.0`** · **core-media `4.3.0`** · **core-speak `1.1.4`** · **core-ws `1.0.3`** · **core-mqtt `1.6.4`** · **core-gnss `4.2.0`**。主题为 **Material3 DayNight**（Views + Material Components，不是 Compose）。
-> **本轮：** 扫码 / 视频 / 预览 / WebView 拆成独立模块。见 [MIGRATION-3.0.0.md](./MIGRATION-3.0.0.md)、[UPGRADE.md §0.0e](./UPGRADE.md#00e-本轮-base-300-能力模块拆分)。
-> **core-base 2.2.0**：页面可走 DataBinding 或 ViewBinding（`BaseVb*`）；空壳页推荐 VB。见 [UPGRADE.md §0.0](./UPGRADE.md#00-core-base-220viewbinding-双轨兼容增补)。
-> 新代码只走协程：网络用 `BaseNetworkRepository`，本地库用 `RoomDataRepository`。RxJava3 的 `RepositoryImpl` / `RoomRepositoryImpl` 只留给存量，不要再写新接口。
-> 模块说明见 [MODULES.md](MODULES.md)。升级见 [UPGRADE.md](UPGRADE.md)。2.0 破坏性变更见 [MIGRATION-2.0.0.md](./MIGRATION-2.0.0.md)。
+> 对应各模块 `build.gradle` 发布号：**common `5.0.0`** · **core-base `4.0.0`** · **core-video `1.1.0`** · **core-scan `1.1.0`** · **core-gallery `1.0.1`** · **core-webview `1.1.0`** · **core-network `3.0.0`** · **core-db `3.0.0`** · **core-ui `1.4.0`** · **core-utils `1.3.2`** · **core-log `1.3.0`** · **room-processor `1.3.0`** · **core-form `5.0.0`** · **core-media `5.0.0`** · **core-speak `1.1.5`** · **core-ws `1.0.3`** · **core-mqtt `1.6.4`** · **core-gnss `4.2.0`**。主题为 **Material3 DayNight**（Views + Material Components，不是 Compose）。
+> 新代码只走协程：网络用 `BaseNetworkRepository`，本地库用 `RoomDataRepository`。页面由单一 `uiState` 驱动。
+> 从旧版升级见 [MIGRATION-4.0.0.md](./MIGRATION-4.0.0.md)。模块当前说明见各模块 `README.md`。
 
 ## 1. 创建项目
 
@@ -45,24 +43,24 @@
 
 ### 2.2 版本目录
 
-`libs.versions.toml` 按当前发布号填写。`common` 是门面，Maven 宿主仍要显式钉住 `core-base` / `core-network` / `core-db`，不要只升 `common`。`core-base` 请钉 **3.0.0**。不走 `common` 时再按需钉 `core-video` / `core-scan` / `core-gallery` / `core-webview`。
+`libs.versions.toml` 按当前发布号填写。`common` 是门面，Maven 宿主仍要显式钉住 `core-base` / `core-network` / `core-db`，不要只升 `common`。`core-base` 请钉 **4.0.0**。不走 `common` 时再按需钉 `core-video` / `core-scan` / `core-gallery` / `core-webview`。
 
 ```toml
 annotation = "3.3.2"
-roomProcessor = "1.2.0"
-coreForm = "4.0.0"
+roomProcessor = "1.3.0"
+coreForm = "5.0.0"
 coreGnss = "4.2.0"
-coreMedia = "4.3.0"
+coreMedia = "5.0.0"
 commonVersion = "5.0.0"
-coreNetwork = "2.5.0"
-coreDb = "2.1.2"
-coreBase = "3.0.0"
-coreVideo = "1.0.0"
-coreScan = "1.0.0"
-coreGallery = "1.0.0"
-coreWebview = "1.0.0"
-coreUi = "1.3.3"
-coreUtils = "1.3.0"
+coreNetwork = "3.0.0"
+coreDb = "3.0.0"
+coreBase = "4.0.0"
+coreVideo = "1.1.0"
+coreScan = "1.1.0"
+coreGallery = "1.0.1"
+coreWebview = "1.1.0"
+coreUi = "1.4.0"
+coreUtils = "1.3.2"
 coreLog = "1.3.0"
 coreAutosize = "1.1.0"
 coreWs = "1.0.3"
@@ -89,7 +87,7 @@ base-annotation = { module = "io.coderf.arklab.annotation:annotation", version.r
 room-processor = { module = "io.coderf.arklab.room:room-processor", version.ref = "roomProcessor" }
 ```
 
-业务模块（建议显式钉 base，确保拿到 3.0.0 API）：
+业务模块（建议显式钉 base，确保拿到 4.0.0 API）：
 
 ```groovy
 implementation libs.base.common
@@ -178,7 +176,7 @@ Kotlin、KSP、Gradle 插件版本与框架 `libs.versions.toml` 对齐。
 
 ## 4. Material3 主题适配
 
-框架主题、暗色色板和默认控件样式都在 `core-base`。宿主只覆盖品牌色，并按 Material 控件的属性写布局。细项对照见 [Material3主题升级API差异说明.md](Material3主题升级API差异说明.md) 和 [UPGRADE.md](UPGRADE.md) §1。
+框架主题、暗色色板和默认控件样式都在 `core-base`。宿主只覆盖品牌色，并按 Material 控件的属性写布局。细项对照见 [Material3主题升级API差异说明.md](Material3主题升级API差异说明.md)。
 
 ### 4.1 覆盖品牌色
 
@@ -441,32 +439,35 @@ class EventRepository @Inject constructor(
 
 ### 7.4 ViewModel 与页面
 
-ViewModel 继承无泛型的 `BaseViewModel`，构造注入仓库。单次请求用 Flow 重载；多步用 Session 版，块里须用 `collectSuccess` / `collectRequest` / `awaitSuccess` / `awaitRequest`（依赖上一步结果优先 `awaitSuccess`），禁止对网络 Flow 裸 `collect`。
+ViewModel 继承 `BaseViewModel<S : ScreenUiState>`，构造注入仓库，不持有 Application。单次请求用 Flow 重载；多步用 Session 版，块里须用 `collectSuccess` / `collectRequest` / `awaitSuccess` / `awaitRequest`（依赖上一步结果优先 `awaitSuccess`），禁止对网络 Flow 裸 `collect`。成功结果写入本页 `uiState`。页面状态类放到模块 `state` 包。
 
 ```kotlin
+data class EventUiState(
+    override val chrome: ScreenChrome = ScreenChrome(),
+    val detail: EventReportingBean? = null,
+) : ScreenUiState {
+    override fun withChrome(chrome: ScreenChrome) = copy(chrome = chrome)
+}
+
 @HiltViewModel
 class EventViewModel @Inject constructor(
-    application: Application,
     private val repository: EventRepository
-) : BaseViewModel(application) {
-
-    private val _detail = MutableLiveData<EventReportingBean>()
-    val detail: LiveData<EventReportingBean> = _detail
+) : BaseViewModel<EventUiState>(EventUiState()) {
 
     fun load(id: String) {
         launchRequest(
             options = RequestOptions.cancellable(),
             flow = { repository.loadDetail(id) }
         ) { data ->
-            _detail.value = data
+            updateState { it.copy(detail = data) }
         }
     }
 }
 ```
 
-登录成功后的跳转用 ViewModel 的 `LiveData` / `SharedFlow`，页面 observe 后再导航。不要再写页面契约接口回调 ViewModel。
+导航写入 `chrome.route`（或业务字段），由宿主 / 页面 `render` 执行。不要再写页面契约接口回调 ViewModel。
 
-`Activity` / `Fragment` 按选轨继承 `BaseActivity` / `BaseVbActivity`（或对应 Fragment），并加上 `@AndroidEntryPoint`。基类会绑定 `NetworkRequestUiHost`，一般不用自己弹 Dialog。
+`Activity` / `Fragment` 按选轨继承 `BaseActivity` / `BaseVbActivity`（或对应 Fragment），并加上 `@AndroidEntryPoint`。基类会 collect `uiState` 并渲染 Loading / Toast / 错误 / 登录跳转。有业务字段时重写 `render(state)`。
 
 ## 8. 协程数据库
 
@@ -508,7 +509,7 @@ fun loadAll() = execute(RoomRequestOptions.silent()) {
 
 ## 9. 请求过程 UI
 
-加载框、错误 Toast、登录过期，统一走 `RequestUi`。`BaseActivity` / `BaseFragment` 已实现，并在创建 ViewModel 后 `NetworkRequestUiBinder.bind`。
+加载框、错误 Toast、登录过期，统一写入 `uiState.chrome`。`BaseActivity` / `BaseFragment` 已实现 `RequestUi`，并在创建 ViewModel 后 collect `uiState` 渲染 chrome。
 
 已删除，不要再写：`createRepository`、`ensureRepository`、`launchUiRequest`、`BaseViewModel<IR>`、`FlowRepositoryImpl`。
 
@@ -525,20 +526,24 @@ fun loadDetail(id: String) {
     launchRequest(
         options = RequestOptions.cancellable(),
         flow = { repository.loadDetail(id) }
-    ) { detailLiveData.value = it }
+    ) { detail ->
+        updateState { it.copy(detail = detail) }
+    }
 }
 
 fun refreshSilent() {
     launchRequest(
         options = RequestOptions.silent(),
         flow = { repository.loadDetail(id) }
-    ) { detailLiveData.value = it }
+    ) { detail ->
+        updateState { it.copy(detail = detail) }
+    }
 }
 ```
 
 约定：
 
-1. 页面只 observe ViewModel，不要在 Activity / Fragment 里 collect 仓库 Flow。
+1. 页面只 `render` ViewModel 的 `uiState`，不要在 Activity / Fragment 里 collect 仓库 Flow。
 2. `showLoading` / `deliverErrorToUi` 对 `launchRequest` 与 `collect*` / `await*` 生效。
 3. 静默请求用 `RequestOptions.silent()`。
 4. 业务码（登录过期、无权限）走 `showError(AppError)`，不要再覆写已删除的 `onErrorCode`。
@@ -550,7 +555,7 @@ fun refreshSilent() {
 
 网络列表继承 `NetworkFlowPagingViewModel`，仓库继承 `NetworkPagingRepository`，实现 `fetchPage` 并调用 suspend 接口。筛选条件放在 `PagingQuery` 里，由 PagingSource 快照传给 `fetchPage`。页内的详情、删除仍用 `launchRequest`。
 
-分页失败经 `onAppError` 交给 `NetworkRequestUiHost`，不需要再包一层 Rx `PagingRepositoryImpl`。
+分页失败经 `onAppError` 写入 chrome（`showError`），不需要再包一层 Rx `PagingRepositoryImpl`。列表仍 collect `dataFlow`。纯列表页用默认 `EmptyUiState`；筛选、选中等字段放进本页 `UiState`，由 `render` 刷新。
 
 ## 11. 模块怎么拆
 
@@ -566,6 +571,6 @@ mediaGateway.pickImages(1) { uris -> }
 messageGateway.connect()
 ```
 
-绑定示例见 `MediaGatewayModule`、`GatewayModule`。说明见 [MODULES.md](MODULES.md) §4。
+绑定示例见 `MediaGatewayModule`、`GatewayModule`。
 
-存量 Rx 页面如果暂时不能改，留在原来的 `RepositoryImpl` / `RoomRepositoryImpl` 上，不要和协程仓库互相桥接。新页面按第 7、8 节写。
+Rx 轨源码与示例见 [mvvm-rx-demo](https://github.com/fzkf9225/mvvm-rx-demo)。本仓库新页面按第 7、8 节写，不要和 Rx 仓库互相桥接。

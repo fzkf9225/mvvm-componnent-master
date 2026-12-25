@@ -17,7 +17,7 @@ import io.coderf.arklab.core.ui.delegate.FirstCreateOnlyInitData
  * @author fz
  * @since 1.0
  */
-abstract class BaseStatefulActivity<VM : BaseViewModel, VDB : ViewDataBinding> :
+abstract class BaseStatefulActivity<VM : BaseViewModel<*>, VDB : ViewDataBinding> :
     BaseActivity<VM, VDB>() {
 
     init {

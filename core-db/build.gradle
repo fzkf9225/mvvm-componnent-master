@@ -46,14 +46,8 @@ dependencies {
     implementation libs.androidx.room.runtime
     ksp libs.room.compiler
     ksp project(':room-processor')
-    implementation libs.room.rxjava3
     implementation libs.room.paging
-    // RxRoomPagingSource 对外暴露 RxPagingSource，需 api 传递
     implementation libs.androidx.paging.runtime
-    implementation libs.paging.rxjava3
-    implementation libs.reactivex.rxandroid
-    implementation libs.rxjava3.rxjava
-    implementation libs.androidx.lifecycle.lifecycle.livedata.ktx
     implementation libs.androidx.lifecycle.viewmodel.ktx
     implementation libs.androidx.paging.runtime.ktx
     implementation libs.kotlinx.coroutines.core
@@ -72,7 +66,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.core'
                 artifactId = 'db'
-                version = '2.1.2'
+                version = '3.0.0'
             }
         }
         repositories {

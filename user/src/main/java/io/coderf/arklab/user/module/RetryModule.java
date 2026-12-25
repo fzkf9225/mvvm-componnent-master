@@ -4,10 +4,8 @@ import dagger.Binds;
 import dagger.Module;
 import dagger.hilt.InstallIn;
 import dagger.hilt.components.SingletonComponent;
-import io.coderf.arklab.common.inter.RetryService;
 import io.coderf.arklab.core.network.TokenRefresher;
 import io.coderf.arklab.user.impl.FlowRetryServiceImpl;
-import io.coderf.arklab.user.impl.RetryServiceImpl;
 
 import javax.inject.Singleton;
 
@@ -27,10 +25,6 @@ import javax.inject.Singleton;
 @Module
 @InstallIn(SingletonComponent.class)
 public abstract class RetryModule {
-
-    @Binds
-    @Singleton
-    abstract RetryService bindRetryService(RetryServiceImpl retryServiceImpl);
 
     /** 鉴权刷新统一入口：业务实现 TokenRefresher 并在需要鉴权的 Builder 上 setTokenRefresher。 */
     @Binds

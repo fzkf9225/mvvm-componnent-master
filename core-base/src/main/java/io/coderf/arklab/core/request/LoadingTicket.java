@@ -5,8 +5,8 @@ import androidx.annotation.NonNull;
 /**
  * 一次 Loading 占用的票据。
  * <p>
- * {@link io.coderf.arklab.common.base.NetworkRequestUiHost#openLoading} 发出，
- * {@link io.coderf.arklab.common.base.NetworkRequestUiHost#closeLoading} 按票据关闭。
+ * {@link io.coderf.arklab.common.base.BaseViewModel#openLoading} 发出，
+ * {@link io.coderf.arklab.common.base.BaseViewModel#closeLoading} 按票据关闭。
  * 并发请求完成顺序不一致时，不能靠先进先出猜测该关哪一次。
  * <p>
  * {@link #NONE} 表示这次没有真正占住 Host 上的会话（例如未展示 Loading）。

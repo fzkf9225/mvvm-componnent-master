@@ -28,26 +28,26 @@ private static final String MEDIA_COVER =
 
     @Override
     public void initView(Bundle savedInstanceState) {
-        Glide.with(this).load(MEDIA_COVER).into(getBinding().cardMediaImage);
+        Glide.with(this).load(MEDIA_COVER).into(binding.cardMediaImage);
 
-        getBinding().cardElevated.setOnClickListener(v ->
+        binding.cardElevated.setOnClickListener(v ->
                 ToastHelper.showShort(this, "Elevated：阴影分层，适合独立内容块"));
-        getBinding().cardMediaImage.setOnClickListener(v ->
+        binding.cardMediaImage.setOnClickListener(v ->
                 ToastHelper.showShort(this, "媒体卡：点封面进详情"));
-        getBinding().btnMediaShare.setOnClickListener(v ->
+        binding.btnMediaShare.setOnClickListener(v ->
                 ToastHelper.showShort(this, "分享"));
-        getBinding().btnMediaBookmark.setOnClickListener(v ->
+        binding.btnMediaBookmark.setOnClickListener(v ->
                 ToastHelper.showShort(this, "已收藏"));
 
-        getBinding().cardSettingNotify.setOnClickListener(v -> getBinding().cardSettingNotify.toggle());
-        getBinding().cardPlanBasic.setOnClickListener(v -> selectPlan(true));
-        getBinding().cardPlanPro.setOnClickListener(v -> selectPlan(false));
-        getBinding().cardIconTop.setOnClickListener(v -> getBinding().cardIconTop.toggle());
-        getBinding().cardIconBottom.setOnClickListener(v -> getBinding().cardIconBottom.toggle());
+        binding.cardSettingNotify.setOnClickListener(v -> binding.cardSettingNotify.toggle());
+        binding.cardPlanBasic.setOnClickListener(v -> selectPlan(true));
+        binding.cardPlanPro.setOnClickListener(v -> selectPlan(false));
+        binding.cardIconTop.setOnClickListener(v -> binding.cardIconTop.toggle());
+        binding.cardIconBottom.setOnClickListener(v -> binding.cardIconBottom.toggle());
 
-        getBinding().cardStroke.setOnClickListener(v ->
+        binding.cardStroke.setOnClickListener(v ->
                 ToastHelper.showShort(this, "自定义描边 + Ripple"));
-        getBinding().cardRipple.setOnClickListener(v ->
+        binding.cardRipple.setOnClickListener(v ->
                 ToastHelper.showShort(this, "clickable=true 才有水波"));
     }
 
@@ -65,8 +65,8 @@ private static final String MEDIA_COVER =
     }
 
     private void selectPlan(boolean basic) {
-        getBinding().cardPlanBasic.setChecked(basic);
-        getBinding().cardPlanPro.setChecked(!basic);
+        binding.cardPlanBasic.setChecked(basic);
+        binding.cardPlanPro.setChecked(!basic);
         ToastHelper.showShort(this, basic ? "套餐：基础版" : "套餐：专业版");
     }
 }

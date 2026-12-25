@@ -22,7 +22,6 @@ import kotlin.time.Duration.Companion.seconds
  * `collectSuccess` / `awaitSuccess` 处理。
  *
  * 本类只接受数据面参数：[timeoutSeconds] / [throwOnEmptyList]。
- * Rx 栈请继续使用 [io.coderf.arklab.common.bean.RoomRequestOptions]。
  *
  * ```kotlin
  * class PersonRoomRepository(private val dao: PersonDao) : BaseRoomRepository() {

@@ -1,6 +1,6 @@
 package io.coderf.arklab.demo.repository
 
-import io.coderf.arklab.core.bean.RoomPagingQuery
+import io.coderf.arklab.core.db.bean.RoomPagingQuery
 import io.coderf.arklab.core.db.RoomPagingRepository
 import io.coderf.arklab.demo.bean.LocalChatMessage
 import io.coderf.arklab.demo.database.LocalChatMessageDao

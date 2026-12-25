@@ -11,7 +11,7 @@ import com.google.devtools.ksp.processing.SymbolProcessorProvider
  * `ksp project(':room-processor')`
  *
  * @see RoomObservedEntityProcessor
- * @see io.coderf.arklab.common.annotation.RoomObservedEntity
+ * @see io.coderf.arklab.core.db.annotation.RoomObservedEntity
  *
  * @author fz
  * @version 1.0

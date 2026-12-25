@@ -1,6 +1,6 @@
 ﻿package io.coderf.arklab.core.network.upload
 
-import io.coderf.arklab.common.api.ApiRetrofit
+import io.coderf.arklab.core.network.api.ApiRetrofit
 import java.lang.reflect.Type
 
 /**

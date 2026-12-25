@@ -134,14 +134,14 @@ class DemoSmartPagingLiveFragment :
         onLoadMore(refreshLayout)
     }
 
-    override fun onItemClick(view: View?, item: LocalChatMessage?, position: Int) {
+    override fun onItemClick(view: View, item: LocalChatMessage?, position: Int) {
         super.onItemClick(view, item, position)
         val data = item ?: return
         val side = if (data.isMine) "我" else "对方"
         showToast("$side：${data.content}")
     }
 
-    override fun onItemLongClick(view: View?, item: LocalChatMessage?, position: Int) {
+    override fun onItemLongClick(view: View, item: LocalChatMessage?, position: Int) {
         super.onItemLongClick(view, item, position)
         val data = item ?: return
         ConfirmDialog(requireContext())

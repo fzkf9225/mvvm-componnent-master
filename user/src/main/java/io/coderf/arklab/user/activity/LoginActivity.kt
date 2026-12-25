@@ -4,14 +4,10 @@ import io.coderf.arklab.common.utils.theme.ThemeAttrs
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
-import android.text.TextUtils
 import android.text.method.LinkMovementMethod
 import android.view.KeyEvent
 import android.widget.EditText
 import androidx.core.widget.doAfterTextChanged
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.RequestOptions
 import dagger.hilt.android.AndroidEntryPoint
@@ -21,18 +17,19 @@ import io.coderf.arklab.common.api.ConstantsHelper
 import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
 import io.coderf.arklab.common.base.BaseResponse
 import io.coderf.arklab.common.utils.common.KeyBoardUtil
-import io.coderf.arklab.common.utils.common.RxView
+import io.coderf.arklab.common.utils.common.ClickView
 import io.coderf.arklab.common.widget.dialog.ConfirmDialog
 import io.coderf.arklab.common.widget.dialog.MessageDialog
 import io.coderf.arklab.userapi.bean.UserInfo
 import io.coderf.arklab.user.R
 import io.coderf.arklab.user.api.UserAccountHelper
+import io.coderf.arklab.core.ui.state.ScreenUiState
+import io.coderf.arklab.user.state.LoginUiState
 import io.coderf.arklab.user.databinding.ActivityLoginBinding
 import io.coderf.arklab.user.domain.model.LoginSubmitResult
 import io.coderf.arklab.user.domain.model.PostLoginRoute
 import io.coderf.arklab.user.ui.LoginAgreementMarkup
 import io.coderf.arklab.user.viewmodel.LoginViewModel
-import kotlinx.coroutines.launch
 
 /**
  * 登录，登录方式：账号密码登录
@@ -65,18 +62,9 @@ private var bundle: Bundle? = null
             ThemeAttrs.primary(this)
         )
         binding.cbAgreement.movementMethod = LinkMovementMethod.getInstance()
-        RxView.setOnClickListener(binding.loginSubmit) {
+        ClickView.setOnClickListener(binding.loginSubmit) {
             submitLogin(binding.editPassword.text?.toString(), binding.cbAgreement.isChecked)
         }
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                mViewModel.loginState.collect { state ->
-                    syncEditTextIfChanged(binding.editAccount, state.userName.orEmpty())
-                    syncEditTextIfChanged(binding.editVerificationCode, state.code.orEmpty())
-                }
-            }
-        }
-
         binding.editAccount.doAfterTextChanged { text ->
             mViewModel.updateUserName(text.toString())
         }
@@ -98,7 +86,7 @@ private var bundle: Bundle? = null
         when (val result = mViewModel.attemptLogin(rawPassword, agreementChecked)) {
             is LoginSubmitResult.Toast -> showToast(result.message)
             LoginSubmitResult.NeedAgreementDialog -> showAgreementConsentDialog(rawPassword)
-            LoginSubmitResult.Submitted -> { /* 网络结果走 liveData */ }
+            LoginSubmitResult.Submitted -> { /* 网络结果写入 LoginUiState */ }
         }
     }
 
@@ -123,7 +111,22 @@ private var bundle: Bundle? = null
         this.bundle = bundle
         binding.tvAppVersion.text =
             "版本 ${AppManager.getAppManager().getVersion(this@LoginActivity)}"
-        mViewModel.liveData.observe(this) { userInfo: UserInfo? ->
+        mViewModel.refreshCaptchaAndLoadImage()
+    }
+
+    override fun render(state: ScreenUiState) {
+        val login = state as? LoginUiState ?: return
+        syncEditTextIfChanged(binding.editAccount, login.userName)
+        syncEditTextIfChanged(binding.editVerificationCode, login.code)
+        val image = login.captchaImage
+        if (!image.isNullOrBlank()) {
+            Glide.with(this).load(image).apply(
+                RequestOptions()
+                    .error(Config.getInstance().defaultErrorImageRes)
+                    .placeholder(Config.getInstance().defaultPlaceholderRes)
+            ).into(binding.imageVerificationCode)
+        }
+        login.loggedInUser?.let { userInfo: UserInfo? ->
             hideKeyboard()
             mViewModel.onLoginSuccess(
                 userInfo,
@@ -132,32 +135,27 @@ private var bundle: Bundle? = null
                 hasTarget()
             )
         }
-        mViewModel.postLoginRoute.observe(this) { route ->
-            when (route) {
-                PostLoginRoute.OPEN_MAIN -> navigateToMain()
-                PostLoginRoute.OPEN_TARGET -> navigateToTarget()
-                PostLoginRoute.FINISH_TO_LAST -> navigateToLast()
-                null -> Unit
+        when (login.postLoginRoute) {
+            PostLoginRoute.OPEN_MAIN -> {
+                mViewModel.consumePostLoginRoute()
+                navigateToMain()
             }
-        }
-        mViewModel.imageLiveData.observe(this) { data ->
-            val image = data?.imageBase64
-            if (image.isNullOrBlank()) {
-                return@observe
+            PostLoginRoute.OPEN_TARGET -> {
+                mViewModel.consumePostLoginRoute()
+                navigateToTarget()
             }
-            Glide.with(this).load(image).apply(
-                RequestOptions()
-                    .error(Config.getInstance().defaultErrorImageRes)
-                    .placeholder(Config.getInstance().defaultPlaceholderRes)
-            ).into(binding.imageVerificationCode)
+            PostLoginRoute.FINISH_TO_LAST -> {
+                mViewModel.consumePostLoginRoute()
+                navigateToLast()
+            }
+            null -> Unit
         }
-        mViewModel.refreshCaptchaAndLoadImage()
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             // Loading 可取消时先交给 Dialog / OnBackPressed（取消请求），不要直接回桌面
-            if (loadingDelegate?.isLoading() == true) {
+            if (loadingDelegate?.isLoading == true) {
                 return super.onKeyDown(keyCode, event)
             }
             val mIntent = Intent(Intent.ACTION_MAIN)
@@ -180,16 +178,7 @@ private var bundle: Bundle? = null
     }
 
     private fun hasTarget(): Boolean {
-        val targetActivity = bundle?.getString(ConstantsHelper.TARGET_ACTIVITY)
-        if (TextUtils.isEmpty(targetActivity)) {
-            return false
-        }
-        return try {
-            Class.forName(targetActivity)
-            true
-        } catch (e: ClassNotFoundException) {
-            false
-        }
+        return continuationIntent() != null
     }
 
     @SuppressLint("UnsafeIntentLaunch")
@@ -205,20 +194,18 @@ private var bundle: Bundle? = null
 
     private fun navigateToTarget() {
         val extras = bundle
-        val targetActivity = extras?.getString(ConstantsHelper.TARGET_ACTIVITY)
-        if (TextUtils.isEmpty(targetActivity) || extras == null) {
+        val targetIntent = continuationIntent()
+        if (targetIntent == null || extras == null) {
             navigateToLast()
             return
         }
-        try {
-            val intent = Intent(this, Class.forName(targetActivity))
-            intent.putExtras(extras)
-            startActivity(intent)
-            finish()
-        } catch (e: ClassNotFoundException) {
-            navigateToLast()
-        }
+        startActivity(targetIntent)
+        finish()
     }
+
+    @Suppress("DEPRECATION")
+    private fun continuationIntent(): Intent? =
+        bundle?.getParcelable(ConstantsHelper.LOGIN_CONTINUATION_INTENT)
 
     private fun navigateToMain() {
         showToast("登录成功！")

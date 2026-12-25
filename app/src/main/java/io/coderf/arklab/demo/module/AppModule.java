@@ -8,9 +8,8 @@ import dagger.hilt.InstallIn;
 import dagger.hilt.components.SingletonComponent;
 import io.coderf.arklab.base.api.AppPropertiesConfig;
 import io.coderf.arklab.base.network.MockSignCalculator;
-import io.coderf.arklab.common.api.ApiRetrofit;
+import io.coderf.arklab.core.network.api.ApiRetrofit;
 import io.coderf.arklab.common.inter.ErrorService;
-import io.coderf.arklab.common.inter.RetryService;
 import io.coderf.arklab.core.network.processor.SignRequestProcessor;
 import io.coderf.arklab.core.network.TokenRefresher;
 import io.coderf.arklab.core.network.processor.TraceIdRequestProcessor;
@@ -36,7 +35,6 @@ public class AppModule {
             Application application,
             AppPropertiesConfig config,
             ErrorService errorService,
-            RetryService retryService,
             TokenRefresher tokenRefresher
     ) {
         return new ApiRetrofit
@@ -46,7 +44,6 @@ public class AppModule {
                 .setProtocolVersion(config.getProtocolVersion())
                 .addRequestProcessor(new TraceIdRequestProcessor())
                 .addRequestProcessor(new SignRequestProcessor(new MockSignCalculator(config.getAppId())))
-                .setRetryService(retryService)
                 .setTokenRefresher(tokenRefresher)
                 .setErrorService(errorService)
                 .builder()

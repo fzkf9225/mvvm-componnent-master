@@ -15,5 +15,5 @@ import io.coderf.arklab.common.viewmodel.BasePagingViewModel
  * @author fz
  * @since 1.0
  */
-abstract class BaseSmartPagingFragment<VM : BasePagingViewModel, T : Any> :
+abstract class BaseSmartPagingFragment<VM : BasePagingViewModel<*>, T : Any> :
     BaseHostSmartPagingFragment<VM, T>()

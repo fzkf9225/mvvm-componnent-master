@@ -1,83 +1,72 @@
 package io.coderf.arklab.webview
 
-import android.app.Application
 import android.os.Bundle
 import android.webkit.WebViewClient
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.coderf.arklab.common.base.BaseViewModel
 import io.coderf.arklab.webview.error.WebViewErrorPages
+import io.coderf.arklab.webview.state.WebViewUiState
 import javax.inject.Inject
 
 /**
- * WebView 页状态 ViewModel：配置、原地址、错误页标记、Bridge 异步 pending id。
- * <p>不持有 WebView / Dialog / ActivityResult；UI 与系统能力仍由 Activity / Coordinator 处理。</p>
+ * WebView 页 ViewModel：配置、错误页标记、Bridge pending id 都写入 [WebViewUiState]。
+ *
+ * 不持有 WebView / Dialog / ActivityResult；UI 与系统能力仍由 Activity / Coordinator 处理。
  *
  * @author fz
- * @version 1.0
+ * @version 2.1
  * @since 1.0
  * @created 2026/12/11 16:25
+ * @updated 2026/12/25
  */
 @HiltViewModel
-class WebViewViewModel @Inject constructor(
-    application: Application,
-) : BaseViewModel(application) {
+class WebViewViewModel @Inject constructor() : BaseViewModel<WebViewUiState>(WebViewUiState()) {
 
-    /** Intent 解析后的启动配置 */
-    var config: WebViewConfig = WebViewConfig.defaults()
-        private set
-
-    /** 业务原始加载地址（与 config 分离，避免 Toolbar 重读 Intent 覆盖） */
-    var originalLoadUrl: String? = null
-
-    /** 是否正在展示错误静态页 */
-    var showingBuiltinErrorPage: Boolean = false
-
-    /** 最近一次错误页实际 load 的 URL */
-    var loadedErrorPageUrl: String? = null
-
-    /** User.requestLogin 的 callbackId */
-    var pendingLoginCallbackId: String? = null
-
-    /** Scan.start 的 callbackId */
-    var pendingScanCallbackId: String? = null
-
-    /** Location.watch 的 callbackId（keepCallback 流） */
-    var pendingWatchCallbackId: String? = null
+    /** 当前屏幕状态快照，供 Activity / Coordinator 读取。 */
+    val pageState: WebViewUiState
+        get() = uiState.value
 
     /**
-     * 从 Bundle 解析配置并写入 [config]。
+     * 从 Bundle 解析配置并写入 uiState。
+     *
+     * @return 解析后的配置
      */
     fun applyBundle(bundle: Bundle?): WebViewConfig {
-        config = WebViewConfig.fromBundle(bundle)
+        val config = WebViewConfig.fromBundle(bundle)
+        updateState { it.copy(config = config) }
         return config
     }
 
+    /** 写入业务原始加载地址。 */
+    fun setOriginalLoadUrl(url: String?) {
+        updateState { it.copy(originalLoadUrl = url) }
+    }
+
     /**
-     * 业务原始地址：优先 [originalLoadUrl]，其次 config，最后可用 WebView 侧 fallback。
+     * 业务原始地址：优先 originalLoadUrl，其次 config，最后可用 WebView 侧 fallback。
      */
     fun resolveOriginalLoadUrl(webViewFallback: String?): String? {
-        return originalLoadUrl?.takeIf { it.isNotEmpty() }
-            ?: config.loadUrl?.takeIf { it.isNotEmpty() }
+        val state = pageState
+        return state.originalLoadUrl?.takeIf { it.isNotEmpty() }
+            ?: state.config.loadUrl?.takeIf { it.isNotEmpty() }
             ?: webViewFallback?.takeIf { it.isNotEmpty() }
     }
 
     /** 标记进入错误页。 */
     fun markShowingErrorPage(loadedUrl: String) {
-        showingBuiltinErrorPage = true
-        loadedErrorPageUrl = loadedUrl
+        updateState { it.copy(showingBuiltinErrorPage = true, loadedErrorPageUrl = loadedUrl) }
     }
 
     /** 离开错误页（开始加载非错误页）。 */
     fun clearErrorPageState() {
-        showingBuiltinErrorPage = false
-        loadedErrorPageUrl = null
+        updateState { it.copy(showingBuiltinErrorPage = false, loadedErrorPageUrl = null) }
     }
 
     /**
      * onPageStarted：若已在错误页且新 URL 不是错误页，则清标记。
      */
     fun onPageStarted(pageUrl: String) {
-        if (showingBuiltinErrorPage && !isLoadedErrorPage(pageUrl)) {
+        if (pageState.showingBuiltinErrorPage && !isLoadedErrorPage(pageUrl)) {
             clearErrorPageState()
         }
     }
@@ -90,8 +79,23 @@ class WebViewViewModel @Inject constructor(
         if (WebViewErrorPages.isBuiltinErrorAssetUrl(pageUrl)) {
             return true
         }
-        val loaded = loadedErrorPageUrl ?: return false
+        val loaded = pageState.loadedErrorPageUrl ?: return false
         return pageUrl == loaded || pageUrl.startsWith(loaded)
+    }
+
+    /** 写入登录 Bridge pending callbackId。 */
+    fun setPendingLoginCallbackId(callbackId: String?) {
+        updateState { it.copy(pendingLoginCallbackId = callbackId) }
+    }
+
+    /** 写入扫码 Bridge pending callbackId。 */
+    fun setPendingScanCallbackId(callbackId: String?) {
+        updateState { it.copy(pendingScanCallbackId = callbackId) }
+    }
+
+    /** 写入定位 watch pending callbackId。 */
+    fun setPendingWatchCallbackId(callbackId: String?) {
+        updateState { it.copy(pendingWatchCallbackId = callbackId) }
     }
 
     /**

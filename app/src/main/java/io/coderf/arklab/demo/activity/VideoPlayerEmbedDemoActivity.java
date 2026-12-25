@@ -62,14 +62,14 @@ private static final String DEMO_URL =
                 new VideoPlayerClarityOption("流畅", DEMO_URL, "节省流量")
             ));
         VideoPlayerViewHelper.setupPlayer(
-            getBinding().embedVideoPlayer, DEMO_URL, false, "嵌入播放 Demo", DEMO_URL, config);
-        controller = new VideoPlayerController(this, getBinding().embedVideoPlayer, config);
+            binding.embedVideoPlayer, DEMO_URL, false, "嵌入播放 Demo", DEMO_URL, config);
+        controller = new VideoPlayerController(this, binding.embedVideoPlayer, config);
         controller.attach(this::finish, () -> {
             createdToolbarConfig().applyStatusBar();
             applyToolbarHeight();
         });
         controller.bindLifecycle(this);
         controller.bindBackPressed(getOnBackPressedDispatcher(), this);
-        VideoPlayerViewHelper.startPlay(getBinding().embedVideoPlayer);
+        VideoPlayerViewHelper.startPlay(binding.embedVideoPlayer);
     }
 }

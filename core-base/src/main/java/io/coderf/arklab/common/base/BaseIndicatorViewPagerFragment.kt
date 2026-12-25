@@ -23,7 +23,7 @@ import io.coderf.arklab.common.widget.customview.IndicatorTabLayout
  * @since 1.0
  * @created 2026/12/21 17:56
  */
-abstract class BaseIndicatorViewPagerFragment<VM : BaseViewModel, VB : ViewBinding> :
+abstract class BaseIndicatorViewPagerFragment<VM : BaseViewModel<*>, VB : ViewBinding> :
     BaseVbFragment<VM, VB>() {
 
     /** ViewPager2；[initView] 之后、[onDestroyView] 之前可用。 */

@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.Flow
  * Loading / 错误由 ViewModel `launchRequest` + `collectSuccess` / `awaitSuccess` 处理。
  * 业务块内使用 Dao 的 Room 原生 suspend。
  *
- * Rx 栈仍使用 [io.coderf.arklab.common.bean.RoomRequestOptions]，与本接口无关。
  *
  * @author fz
  * @version 2.1

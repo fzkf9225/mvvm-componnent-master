@@ -115,10 +115,12 @@ abstract class BaseHostRecyclerViewAdapter<T, VB : ViewBinding> :
                 @Suppress("UNCHECKED_CAST")
                 createHeaderViewHold(inflateHeaderBinding(parent)) as BaseViewHolder<VB>
             }
+
             TYPE_HEAD if headerView != null -> {
                 @Suppress("UNCHECKED_CAST")
                 createHeaderViewHold(checkNotNull(headerView)) as BaseViewHolder<VB>
             }
+
             else -> createViewHold(inflateItemBinding(parent, viewType))
         }
     }

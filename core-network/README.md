@@ -1,12 +1,30 @@
 # core-network
 
+> 当前模块只包含协程网络栈。Rx 轨见 [mvvm-rx-demo](https://github.com/fzkf9225/mvvm-rx-demo)。
+
 网络层：Retrofit / OkHttp、Repository 基类、**文件上传（FileApiService → Uploader）**、`RequestProcessor`，以及 `RequestOptions` / `RequestResult` / `RequestUi`。
 
-当前版本：**2.5.0**  
-Maven：`io.coderf.arklab.core:network:2.5.0`  
+当前版本：**3.0.0**  
+Maven：`io.coderf.arklab.core:network:3.0.0`  
 namespace：`io.coderf.arklab.core.network`  
-建议同升 **core-base ≥ 2.7.0**（`RequestResult.Progress`）。
+建议同升 **core-base ≥ 4.0.0**。
 
+
+
+## 3.0.0 migration
+
+这是一次破坏性的包与源码拆分。当前模块仅包含协程实现。
+
+| Previous package | 3.0.0 package | Notes |
+|---|---|---|
+| `io.coderf.arklab.common.api` (`ApiRetrofit`, `BaseApiService`) | `io.coderf.arklab.core.network.api` | Retrofit 配置与服务契约（接口定义） |
+| `io.coderf.arklab.common.base` (converter classes) | `io.coderf.arklab.core.network.converter` | Retrofit 转换器 |
+| `io.coderf.arklab.common.impl` | `io.coderf.arklab.core.network.impl` | 服务包装器与异常转换器 |
+| `io.coderf.arklab.common.inter` (network contracts) | `io.coderf.arklab.core.network.inter` | 请求头与异常转换契约 |
+
+删除：`RepositoryImpl`、`PagingRepositoryImpl` 及本模块内 Rx 实现。协程入口仍是 `BaseNetworkRepository` / `NetworkPagingRepository`。
+
+同轮页面契约见 [MIGRATION-4.0.0.md](../MIGRATION-4.0.0.md)。
 ---
 ## 2.5.0
 
@@ -106,7 +124,7 @@ class FileRepo @Inject constructor(private val api: FileApiService) :
 // ViewModel
 launchRequest(RequestOptions.cancellable().copy(loadingMessage = "正在上传")) {
     repo.upload(config).collectRequest(
-        onProgress = { p -> networkRequestUiHost.refreshLoading("正在上传 ${p.percent}%") }
+        onProgress = { p -> refreshLoading("正在上传 ${p.percent}%") }
     ) { vo -> /* success */ }
 }
 ```
@@ -188,7 +206,7 @@ Flow 分页统一走 `dataFlow`；与 Room 侧 `RoomFlowPagingViewModel`（**cor
 
 | 项 | 说明 |
 |----|------|
-| `NetworkFlowPagingViewModel.items` | **删除** `LiveData<PagingData<T>>`；仅保留 `dataFlow: StateFlow`。原先 `observe(items)` 须改 `repeatOnLifecycle` + `collect(dataFlow)` |
+| `NetworkFlowPagingViewModel.items` | **删除** `LiveData<PagingData<T>>`；仅保留 `dataFlow: Flow<PagingData<T>>`。原先 `observe(items)` 须改 `repeatOnLifecycle` + `collect(dataFlow)` |
 
 ### 兼容增补
 
@@ -225,7 +243,7 @@ implementation 'io.coderf.arklab.core:network:2.0.7'
 equest(options) 忽略 showLoading / deliverErrorToUi |
 | 分页 | NetworkPagingSource.onAppError **非空**；默认 NetworkFlowPagingViewModel.defaultPagingAppErrorHandler → Host |
 | 分页约定 | 列表翻页**不**走 launchRequest；override createPagingSource 必须接 Host |
-| Rx | RepositoryImpl 保留 @Deprecated；勿再依赖 ensureRepository 注 RequestUi |
+| 请求出口 | 仓库只返回 `Flow<RequestResult>`；UI 由 ViewModel `launchRequest` 与宿主 `uiState` 处理 |
 
 旧版网络栈细项仍见 [MIGRATION.md](./MIGRATION.md)（其中 1.x 写法请按 2.0 改为 ViewModel 侧 UI）。
 
@@ -305,14 +323,12 @@ Loading 可取消（配合 **core-base ≥1.9.0**）：
 需要 HTTP / Repository 网络栈时：
 
 ```gradle
-implementation 'io.coderf.arklab.core:network:2.5.0'
+implementation 'io.coderf.arklab.core:network:3.0.0'
 // 或
 implementation project(':core-network')
 ```
 
-用法见仓库 [QuickStart.md](../QuickStart.md)、[UPGRADE.md](../UPGRADE.md)。
-
-**从 RxJava3 / 旧 Flow 迁到新版 `request { }`：** 见本模块 [MIGRATION.md](./MIGRATION.md)（含完整对照与示例）。
+用法见 [QuickStart.md](../QuickStart.md)。升到本预览版见 [MIGRATION-4.0.0.md](../MIGRATION-4.0.0.md)。
 
 ---
 

@@ -71,17 +71,17 @@ public class MqttDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityMqt
 
     @Override
     public void initView(Bundle savedInstanceState) {
-        getBinding().editClientId.setText("android_demo_" + System.currentTimeMillis());
+        binding.editClientId.setText("android_demo_" + System.currentTimeMillis());
         appendLog("请填写 Broker 与账号，点击「连接」开始演示。");
         appendLog("连接后可关闭网络模拟断连，观察自动重连与弹窗。");
 
-        getBinding().btnConnect.setOnClickListener(v -> connectMqtt());
-        getBinding().btnDisconnect.setOnClickListener(v -> disconnectMqtt());
-        getBinding().btnPublish.setOnClickListener(v -> publishMessage());
-        getBinding().btnPresenceHeartbeat.setOnClickListener(v -> demoPresenceHeartbeat());
-        getBinding().btnClearLog.setOnClickListener(v -> {
+        binding.btnConnect.setOnClickListener(v -> connectMqtt());
+        binding.btnDisconnect.setOnClickListener(v -> disconnectMqtt());
+        binding.btnPublish.setOnClickListener(v -> publishMessage());
+        binding.btnPresenceHeartbeat.setOnClickListener(v -> demoPresenceHeartbeat());
+        binding.btnClearLog.setOnClickListener(v -> {
             logBuffer.setLength(0);
-            getBinding().tvLog.setText("");
+            binding.tvLog.setText("");
         });
     }
 
@@ -95,13 +95,13 @@ public class MqttDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityMqt
      * 配置自定义重连策略后，意外断连将自动重试并在 UI 展示 {@link MqttReconnectDialog}。
      */
     private void connectMqtt() {
-        String broker = textOf(getBinding().editBroker);
-        String clientId = textOf(getBinding().editClientId);
-        String username = textOf(getBinding().editUsername);
-        String password = textOf(getBinding().editPassword);
-        String subscribeTopic = textOf(getBinding().editSubscribeTopic);
-        int maxReconnectAttempts = parsePositiveInt(textOf(getBinding().editMaxReconnectAttempts), 20);
-        int reconnectIntervalSeconds = parsePositiveInt(textOf(getBinding().editReconnectIntervalSeconds), 5);
+        String broker = textOf(binding.editBroker);
+        String clientId = textOf(binding.editClientId);
+        String username = textOf(binding.editUsername);
+        String password = textOf(binding.editPassword);
+        String subscribeTopic = textOf(binding.editSubscribeTopic);
+        int maxReconnectAttempts = parsePositiveInt(textOf(binding.editMaxReconnectAttempts), 20);
+        int reconnectIntervalSeconds = parsePositiveInt(textOf(binding.editReconnectIntervalSeconds), 5);
 
         if (TextUtils.isEmpty(broker) || TextUtils.isEmpty(clientId)
                 || TextUtils.isEmpty(username) || TextUtils.isEmpty(password)) {
@@ -198,8 +198,8 @@ public class MqttDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityMqt
             showToast("请先连接 MQTT");
             return;
         }
-        String topic = textOf(getBinding().editPublishTopic);
-        String payload = textOf(getBinding().editPublishMessage);
+        String topic = textOf(binding.editPublishTopic);
+        String payload = textOf(binding.editPublishMessage);
         if (TextUtils.isEmpty(topic) || TextUtils.isEmpty(payload)) {
             showToast("发布主题与消息不能为空");
             return;
@@ -237,9 +237,9 @@ public class MqttDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityMqt
      * 与上方 {@link #mqttClient} 使用不同 clientId，可同时在线。
      */
     private void demoPresenceHeartbeat() {
-        String broker = textOf(getBinding().editBroker);
-        String username = textOf(getBinding().editUsername);
-        String password = textOf(getBinding().editPassword);
+        String broker = textOf(binding.editBroker);
+        String username = textOf(binding.editUsername);
+        String password = textOf(binding.editPassword);
         if (TextUtils.isEmpty(broker) || TextUtils.isEmpty(username) || TextUtils.isEmpty(password)) {
             showToast("请先填写 Broker 与账号");
             return;
@@ -247,8 +247,8 @@ public class MqttDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityMqt
 
         stopPresenceDemo();
 
-        String presenceClientId = textOf(getBinding().editClientId) + "_presence";
-        String heartbeatTopic = textOf(getBinding().editPublishTopic) + "/heartbeat";
+        String presenceClientId = textOf(binding.editClientId) + "_presence";
+        String heartbeatTopic = textOf(binding.editPublishTopic) + "/heartbeat";
 
         PresenceConfig info = new PresenceConfig(
                 broker,
@@ -316,7 +316,7 @@ public class MqttDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityMqt
     }
 
     private void updateStatus(String status) {
-        getBinding().tvStatus.setText("状态：" + status);
+        binding.tvStatus.setText("状态：" + status);
     }
 
     private void appendLog(String line) {
@@ -326,7 +326,7 @@ public class MqttDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityMqt
                     .append("] ")
                     .append(line)
                     .append('\n');
-            getBinding().tvLog.setText(logBuffer.toString());
+            binding.tvLog.setText(logBuffer.toString());
         });
     }
 

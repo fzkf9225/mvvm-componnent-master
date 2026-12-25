@@ -1,13 +1,13 @@
 package io.coderf.arklab.core.db
 
-import io.coderf.arklab.common.dao.BaseRoomDao
+import io.coderf.arklab.core.db.dao.BaseRoomDao
 import io.coderf.arklab.core.bean.RequestResult
 import kotlinx.coroutines.flow.Flow
 
 /**
  * 带实体类型的 Room 协程数据仓库：在 [BaseRoomRepository] 上封装常用 CRUD。
  *
- * 与 Rx 栈 [io.coderf.arklab.common.repository.RoomRepositoryImpl] **并行独立**，内部只调 Dao 的
+ * 内部只调 Dao 的
  * Room 原生 `*Suspend`，无 Rx / blocking 桥接。UI 由 ViewModel `launchRequest` +
  * `collectSuccess` / `awaitSuccess` 处理。
  *

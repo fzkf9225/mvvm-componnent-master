@@ -1,7 +1,7 @@
 package io.coderf.arklab.core.network.api
 
-import io.coderf.arklab.common.api.ApiRetrofit
-import io.coderf.arklab.common.api.BaseApiService
+import io.coderf.arklab.core.network.api.ApiRetrofit
+import io.coderf.arklab.core.network.api.BaseApiService
 import io.coderf.arklab.core.network.upload.MultipartUploader
 import io.coderf.arklab.core.network.upload.Uploader
 
@@ -24,7 +24,7 @@ interface FileApiService : BaseApiService {
 
     /**
      * 本 [ApiRetrofit] 绑定的上传执行器。
-     * 由 [io.coderf.arklab.common.impl.ApiServiceWrapper] 转发到 [ApiRetrofit.getUploader]。
+     * 由 [io.coderf.arklab.core.network.impl.ApiServiceWrapper] 转发到 [ApiRetrofit.getUploader]。
      */
     fun uploader(): Uploader
 }

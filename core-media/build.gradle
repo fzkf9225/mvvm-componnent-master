@@ -88,6 +88,7 @@ dependencies {
     // 半屏相册等仍使用 core-base 类型 → api 透传
     api project(':core-utils')
     api project(':core-gallery')
+    api project(':core-base')
 }
 
 
@@ -101,7 +102,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.media'
                 artifactId = 'media'
-                version = '4.3.0'
+                version = '5.0.0'
             }
         }
         repositories {

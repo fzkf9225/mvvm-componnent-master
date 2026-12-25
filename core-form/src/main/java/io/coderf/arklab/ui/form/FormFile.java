@@ -292,7 +292,7 @@ public class FormFile extends FormMedia implements FileAddAdapter.FileClearListe
                     }
                 })
                 .builder();
-        mediaHelper.getMediaResultLiveData().observe(lifecycleOwner, result -> {
+        io.coderf.arklab.media.MediaUiStateBinder.bindResults(lifecycleOwner, mediaHelper, result -> {
             if (!(result instanceof MediaResult.Pick) || result.isEmpty()) {
                 return;
             }

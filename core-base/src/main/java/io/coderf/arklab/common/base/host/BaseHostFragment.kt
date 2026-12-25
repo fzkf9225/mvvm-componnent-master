@@ -10,15 +10,15 @@ import androidx.annotation.StringRes
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import io.coderf.arklab.common.base.BaseViewModel
-import io.coderf.arklab.common.base.NetworkRequestUiBinder
 import io.coderf.arklab.common.base.RequestErrorPresenter
+import io.coderf.arklab.core.ui.state.ScreenUiState
+import io.coderf.arklab.core.ui.state.UiRoute
 import io.coderf.arklab.common.helper.AuthManager
 import io.coderf.arklab.common.helper.LoadingDelegate
 import io.coderf.arklab.common.helper.ViewModelHelper
 import io.coderf.arklab.common.inter.ErrorService
 import io.coderf.arklab.core.request.AppError
 import io.coderf.arklab.core.request.LoadingCancelPolicy
-import io.coderf.arklab.core.request.LoadingTicket
 import io.coderf.arklab.core.request.RequestUi
 import io.coderf.arklab.core.ui.delegate.AlwaysInitData
 import io.coderf.arklab.core.ui.delegate.InitDataPolicy
@@ -37,9 +37,10 @@ import javax.inject.Inject
  * @author fz
  * @since 1.8
  */
-abstract class BaseHostFragment<VM : BaseViewModel> : Fragment(),
+abstract class BaseHostFragment<VM : BaseViewModel<*>> : Fragment(),
     RequestUi,
-    AuthManager.AuthCallback {
+    AuthManager.AuthCallback,
+    ScreenChromeHost {
 
     /** 日志 TAG，默认取当前类简单名。 */
     protected val TAG: String = this.javaClass.simpleName
@@ -114,7 +115,7 @@ abstract class BaseHostFragment<VM : BaseViewModel> : Fragment(),
 
     protected fun isFirstCreation(savedInstanceState: Bundle?): Boolean = savedInstanceState == null
 
-    protected open fun isUiSafe(): Boolean {
+    override fun isUiSafe(): Boolean {
         ensureDelegates()
         return checkNotNull(uiSafetyChecker) { "uiSafetyChecker is null" }.isUiSafe()
     }
@@ -159,27 +160,51 @@ abstract class BaseHostFragment<VM : BaseViewModel> : Fragment(),
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        bindNetworkRequestUi()
+        bindScreenUiState()
     }
 
-    protected open fun bindNetworkRequestUi() {
-        // useActivityViewModel 时 VM 在 Activity 作用域，类型可能与 Activity 主 VM 不同，
-        // 仍须 bind 本 Host；与 Activity 同实例时由 Host.tryClaimErrorBinder 保证单消费者。
+    /**
+     * 订阅 uiState。
+     * [useActivityViewModel] 为 true 时 chrome 由 Activity 渲染，本 Fragment 只 [render]。
+     */
+    protected open fun bindScreenUiState() {
         val owner = if (useActivityViewModel()) requireActivity() else viewLifecycleOwner
-        NetworkRequestUiBinder.bind(owner, mViewModel.networkRequestUiHost, resolveRequestUi())
+        ScreenChromeBinder.bind(
+            owner,
+            mViewModel,
+            renderChrome = !useActivityViewModel(),
+            host = this,
+        )
     }
 
-    protected open fun resolveRequestUi(): RequestUi {
-        if (!useActivityViewModel()) {
-            return this
-        }
-        val activity = requireActivity()
-        require(activity is RequestUi) {
-            "${javaClass.simpleName}.useActivityViewModel()==true 时，宿主 Activity 必须实现 RequestUi" +
-                "（如 BaseHostActivity / BaseActivity / BaseVbActivity）"
-        }
-        return activity
+    /** chrome 弹窗、Toast、跳转使用当前 Fragment 的 Context。 */
+    override fun chromeContext(): android.content.Context = requireContext()
+
+    /** 注入的错误处理服务；未注入时为 `null`，框架路由会跳过。 */
+    override fun errorService(): ErrorService? = errorService
+
+    /** 注入的登录态管理；未注入时为 `null`。 */
+    override fun authManager(): AuthManager? = authManager
+
+    /**
+     * chrome 已由 [ScreenChromeBinder] 画完后回调。
+     * [useActivityViewModel] 为 true 时 chrome 由 Activity 处理，这里仍只转给 [render]。
+     */
+    override fun renderScreen(state: ScreenUiState) {
+        render(state)
     }
+
+    /**
+     * 渲染本页业务内容。chrome（Loading / Toast / 错误 / 框架路由）已由宿主处理。
+     * 无业务字段的空壳页可不重写。
+     */
+    protected open fun render(state: ScreenUiState) {}
+
+    /**
+     * 处理 [UiRoute.Custom]。默认忽略；业务页按 [UiRoute.Custom.key] 自行跳转或执行。
+     * [useActivityViewModel] 为 true 时自定义路由由 Activity 处理，本方法不会被走到。
+     */
+    override fun handleCustomRoute(route: UiRoute.Custom) {}
 
     open fun useActivityViewModel(): Boolean = false
 
@@ -217,35 +242,38 @@ abstract class BaseHostFragment<VM : BaseViewModel> : Fragment(),
         enableDynamicEllipsis: Boolean,
         cancelPolicy: LoadingCancelPolicy
     ) {
+        val activityUi = activityChromeUi()
+        if (activityUi != null) {
+            activityUi.showLoading(message, enableDynamicEllipsis, cancelPolicy)
+            return
+        }
         loadingDelegate?.showLoading(message, enableDynamicEllipsis, cancelPolicy)
     }
 
     override fun hideLoading() {
+        val activityUi = activityChromeUi()
+        if (activityUi != null) {
+            activityUi.hideLoading()
+            return
+        }
         loadingDelegate?.hideLoading()
     }
 
-    override fun openLoading(
-        message: String,
-        enableDynamicEllipsis: Boolean,
-        cancelPolicy: LoadingCancelPolicy
-    ): LoadingTicket {
-        showLoading(message, enableDynamicEllipsis, cancelPolicy)
-        return LoadingTicket.NONE
-    }
-
-    override fun closeLoading(ticket: LoadingTicket) {
-        hideLoading()
-    }
-
-    override fun refreshLoading(ticket: LoadingTicket, message: String) {
-        refreshLoading(message)
-    }
-
     override fun refreshLoading(message: String) {
+        val activityUi = activityChromeUi()
+        if (activityUi != null) {
+            activityUi.refreshLoading(message)
+            return
+        }
         loadingDelegate?.refreshLoading(message)
     }
 
-    open fun showToast(msg: String?) {
+    override fun showToast(msg: String?) {
+        val activityUi = activityChromeUi()
+        if (activityUi != null) {
+            activityUi.showToast(msg)
+            return
+        }
         msg?.let { loadingDelegate?.showToast(it) }
     }
 
@@ -254,6 +282,11 @@ abstract class BaseHostFragment<VM : BaseViewModel> : Fragment(),
     }
 
     override fun showError(error: AppError) {
+        val activityUi = activityChromeUi()
+        if (activityUi != null) {
+            activityUi.showError(error)
+            return
+        }
         if (!isUiSafe()) {
             return
         }
@@ -265,8 +298,21 @@ abstract class BaseHostFragment<VM : BaseViewModel> : Fragment(),
         ) { msg -> showToast(msg) }
     }
 
-    override fun onBusinessCode(code: String, message: String) {
-        showError(AppError.Business(code, message, null))
+    /**
+     * [useActivityViewModel] 为 true 时，Loading / 错误画在宿主 Activity 上。
+     *
+     * @return 宿主 Activity；本页自己渲染时为 `null`
+     */
+    private fun activityChromeUi(): ScreenChromeHost? {
+        if (!useActivityViewModel()) {
+            return null
+        }
+        val activity = requireActivity()
+        require(activity is ScreenChromeHost) {
+            "${javaClass.simpleName}.useActivityViewModel()==true 时，宿主 Activity 必须实现 ScreenChromeHost" +
+                "（如 BaseHostActivity / BaseActivity / BaseVbActivity）"
+        }
+        return activity
     }
 
     @JvmOverloads

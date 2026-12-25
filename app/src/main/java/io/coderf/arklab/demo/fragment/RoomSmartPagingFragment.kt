@@ -9,7 +9,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
-import io.coderf.arklab.common.api.ApiRetrofit
+import io.coderf.arklab.core.network.api.ApiRetrofit
 import io.coderf.arklab.common.base.BasePagingAdapter
 import io.coderf.arklab.common.base.BaseSmartPagingFragment
 import io.coderf.arklab.common.utils.log.LogUtil
@@ -56,7 +56,7 @@ class RoomSmartPagingFragment : BaseSmartPagingFragment<DemoRoomPagingViewModel,
         refreshLayout?.let { onRefresh(it) }
     }
 
-    override fun onItemClick(view: View?, item: Person?, position: Int) {
+    override fun onItemClick(view: View, item: Person?, position: Int) {
         super.onItemClick(view, item, position)
         val data = item ?: return
         LogUtil.logger(ApiRetrofit.TAG, "点击编辑：$position,${data.name}")
@@ -77,7 +77,7 @@ class RoomSmartPagingFragment : BaseSmartPagingFragment<DemoRoomPagingViewModel,
         refreshLayout?.let { onRefresh(it) }
     }
 
-    override fun onItemLongClick(view: View?, item: Person?, position: Int) {
+    override fun onItemLongClick(view: View, item: Person?, position: Int) {
         super.onItemLongClick(view, item, position)
         val data = item ?: return
         ConfirmDialog(requireContext())

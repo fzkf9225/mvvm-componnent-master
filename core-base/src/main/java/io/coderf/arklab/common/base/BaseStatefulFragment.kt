@@ -9,7 +9,7 @@ import io.coderf.arklab.core.ui.delegate.FirstCreateOnlyInitData
  * @author fz
  * @since 1.0
  */
-abstract class BaseStatefulFragment<VM : BaseViewModel, VDB : ViewDataBinding> :
+abstract class BaseStatefulFragment<VM : BaseViewModel<*>, VDB : ViewDataBinding> :
     BaseFragment<VM, VDB>() {
 
     init {

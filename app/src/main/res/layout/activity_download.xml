@@ -89,5 +89,30 @@
             app:layout_constraintTop_toBottomOf="@+id/edit_multi"
             app:layout_constraintStart_toStartOf="parent"/>
 
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/progress_download"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/horizontal_margin_l"
+            android:layout_marginTop="@dimen/vertical_margin_m"
+            android:layout_marginEnd="@dimen/horizontal_margin_l"
+            android:max="100"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/button_multi" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/tv_result"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/horizontal_margin_l"
+            android:layout_marginTop="@dimen/vertical_margin_m"
+            android:layout_marginEnd="@dimen/horizontal_margin_l"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="@dimen/font_size_m"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/progress_download"
+            tools:text="下载结果" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>

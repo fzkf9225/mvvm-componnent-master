@@ -1,6 +1,5 @@
 package io.coderf.arklab.core.db
 
-import android.app.Application
 import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
@@ -8,7 +7,9 @@ import androidx.paging.PagingData
 import androidx.paging.PagingSource
 import androidx.paging.cachedIn
 import io.coderf.arklab.common.viewmodel.BasePagingViewModel
-import io.coderf.arklab.core.bean.RoomPagingQuery
+import io.coderf.arklab.core.db.bean.RoomPagingQuery
+import io.coderf.arklab.core.ui.state.EmptyUiState
+import io.coderf.arklab.core.ui.state.ScreenUiState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
@@ -35,25 +36,40 @@ import kotlinx.coroutines.yield
  * [dataFlow] 为 `flatMapLatest` + [cachedIn] 的 [Flow]，**不再**把 [PagingData] 塞进
  * StateFlow（PagingData 只能被成功收集一次）。
  *
+ * 屏幕状态默认 [EmptyUiState]。列表之外还有业务字段时，指定本页 `S` 并传入初始状态。
+ *
  * @param T  列表元素 / 实体类型（Paging3 要求非空）
  * @param Q  查询参数类型，须为 [RoomPagingQuery] 或其子类
- * @param application      Android Application，交给 [BasePagingViewModel]
+ * @param S  本页屏幕状态，默认 [EmptyUiState]
  * @param pagingRepository Room 分页仓库；[createPagingSource] 默认据此创建 [RoomPagingSource]
  *                         （Dao 类型以 `*` 擦除，业务扩展方法可对具体实现强转或单独注入）
+ * @param initialState 初始 uiState；纯列表页可省略，走 [EmptyUiState.INITIAL]
  *
  * @author fz
- * @version 1.4
+ * @version 1.5
  * @since 1.0
  * @created 2026/12/4 12:10
- * @updated 2026/12/10 分页流改为 flatMapLatest
+ * @updated 2026/12/23 分页 ViewModel 支持自定义 ScreenUiState
  */
 abstract class RoomFlowPagingViewModel<
         T : Any,
-        Q : RoomPagingQuery
+        Q : RoomPagingQuery,
+        S : ScreenUiState,
         >(
-    application: Application,
-    protected val pagingRepository: RoomPagingRepository<T, Q, *>
-) : BasePagingViewModel(application) {
+    protected val pagingRepository: RoomPagingRepository<T, Q, *>,
+    initialState: S,
+) : BasePagingViewModel<S>(initialState) {
+
+    /**
+     * 纯列表页：状态为 [EmptyUiState]。
+     *
+     * @param pagingRepository Room 分页仓库
+     */
+    @Suppress("UNCHECKED_CAST")
+    constructor(pagingRepository: RoomPagingRepository<T, Q, *>) : this(
+        pagingRepository,
+        EmptyUiState.INITIAL as S,
+    )
 
     companion object {
         /**

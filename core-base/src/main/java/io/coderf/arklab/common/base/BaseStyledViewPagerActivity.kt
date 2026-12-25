@@ -22,7 +22,7 @@ import io.coderf.arklab.common.widget.customview.StyledTabLayout
  * @since 1.0
  * @created 2026/12/21 17:56
  */
-abstract class BaseStyledViewPagerActivity<VM : BaseViewModel, VB : ViewBinding> :
+abstract class BaseStyledViewPagerActivity<VM : BaseViewModel<*>, VB : ViewBinding> :
     BaseVbActivity<VM, VB>() {
 
     /** ViewPager2；[initView] 之后可用。 */

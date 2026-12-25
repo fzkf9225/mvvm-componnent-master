@@ -14,7 +14,7 @@ import java.lang.reflect.Type
 
 /**
  * 文件仓库模板：只注入 [io.coderf.arklab.core.network.api.FileApiService]，上传经 `uploader()` + [uploadRequest] / [uploadMultiRequest]。
- * 具体 Uploader 由该 FileApiService 所属 [io.coderf.arklab.common.api.ApiRetrofit.Builder.setUploader] 决定。
+ * 具体 Uploader 由该 FileApiService 所属 [io.coderf.arklab.core.network.api.ApiRetrofit.Builder.setUploader] 决定。
  *
  * 泛型 [T] 为单文件上传成功 data 类型；批量上传返回 `List<T>`。
  * 框架只内置最基础的 [buildConfig] 骨架（Uri / partName / fileName 推断），

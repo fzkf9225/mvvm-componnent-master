@@ -3,7 +3,7 @@ package io.coderf.arklab.demo.database;
 import androidx.annotation.NonNull;
 import androidx.room.Dao;
 
-import io.coderf.arklab.common.annotation.RoomObservedEntity;
+import io.coderf.arklab.core.db.annotation.RoomObservedEntity;
 import io.coderf.arklab.demo.bean.LocalChatMessage;
 
 /**

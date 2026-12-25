@@ -1,9 +1,9 @@
 package io.coderf.arklab.core.network
 
-import io.coderf.arklab.common.api.BaseApiService
+import io.coderf.arklab.core.network.api.BaseApiService
 import io.coderf.arklab.common.base.BaseException
-import io.coderf.arklab.common.impl.DefaultExceptionConverter
-import io.coderf.arklab.common.inter.ExceptionConverter
+import io.coderf.arklab.core.network.impl.DefaultExceptionConverter
+import io.coderf.arklab.core.network.inter.ExceptionConverter
 import io.coderf.arklab.core.bean.RequestResult
 import io.coderf.arklab.core.bean.RetryPolicy
 import io.coderf.arklab.core.request.AppError

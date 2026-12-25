@@ -1,30 +1,33 @@
 # mvvm-componnent-master
+
+接入看 [QuickStart.md](QuickStart.md)。从已发布旧版升到本预览版看 [MIGRATION-4.0.0.md](MIGRATION-4.0.0.md)。各模块当前版本与迁移写在模块目录下的 `README.md`。
+
 # 文档索引
 
 | 文档 | 说明 |
 |------|------|
-| [MODULES.md](MODULES.md) | 各模块职责、依赖关系、Maven 坐标、Gateway / 新网络 API 用法 |
-| [UPGRADE.md](UPGRADE.md) | **§0.0：core-base 2.2.0 ViewBinding 双轨**；§2：剔除 BaseView；§1：Material3；附录：4.4.x 拆分 |
-| [MIGRATION-2.0.0.md](MIGRATION-2.0.0.md) | core-base/network/db **2.0.0** breaking migration (CN) |
-| [MIGRATION-3.0.0.md](MIGRATION-3.0.0.md) | core-base **3.0.0** 能力模块拆分（扫码 / 视频 / 预览 / WebView） |
-| [QuickStart.md](QuickStart.md) | 五分钟接入（依赖、Manifest、主题、配置、页面脚手架 / BaseVb*） |
-| [core-base/README.md](core-base/README.md) | 基座；**3.0.0** 能力模块拆分；**2.2.0** 起 DB/VB 双轨 |
-| [core-webview/WEBVIEW.md](core-webview/WEBVIEW.md) | WebView Cordova-lite Bridge / 插件化 / Activity 瘦身 |
-| [core-video/README.md](core-video/README.md) | 视频播放 |
-| [core-scan/README.md](core-scan/README.md) | 扫码 / 识码 |
-| [core-gallery/README.md](core-gallery/README.md) | 大图预览 |
-| [core-db/README.md](core-db/README.md) | Room 协程 / Rx 并行；**2.0.5** |
-| [room-processor/README.md](room-processor/README.md) | KSP Bridge：**1.2.0**（含 suspend RawQuery） |
-| [core-form/README.md](core-form/README.md) | 表单 / 日历等（原 commonui）；**3.10.1** |
-| [core-media/README.md](core-media/README.md) | 媒体选图 / 压缩等（原 commonmedia）；**4.2.1** |
-| [core-speak/README.md](core-speak/README.md) | 仿微信按住说话 / 本地录音（可选）；**1.1.3** |
-| [core-gnss/README.md](core-gnss/README.md) | GNSS / 轨迹（原 googlegps） |
+| [QuickStart.md](QuickStart.md) | 五分钟接入：依赖、Manifest、主题、页面脚手架 |
+| [MIGRATION-4.0.0.md](MIGRATION-4.0.0.md) | 本预览版迁移对照（uiState、包名、已删除 API） |
+| [core-base/README.md](core-base/README.md) | 基座 **4.0.0** |
+| [core-ui/README.md](core-ui/README.md) | 屏幕状态契约 **1.4.0** |
+| [core-network/README.md](core-network/README.md) | 协程网络栈 **3.0.0** |
+| [core-db/README.md](core-db/README.md) | Room 协程栈 **3.0.0** |
+| [core-video/README.md](core-video/README.md) | 视频 **1.1.0** |
+| [core-scan/README.md](core-scan/README.md) | 扫码 **1.1.0** |
+| [core-gallery/README.md](core-gallery/README.md) | 大图预览 **1.0.1** |
+| [core-webview/README.md](core-webview/README.md) | WebView **1.1.0**；Bridge 见 [WEBVIEW.md](core-webview/WEBVIEW.md) |
+| [core-form/README.md](core-form/README.md) | 表单 **5.0.0** |
+| [core-media/README.md](core-media/README.md) | 媒体 **5.0.0** |
+| [room-processor/README.md](room-processor/README.md) | KSP **1.3.0** |
+| [core-speak/README.md](core-speak/README.md) | 按住说话 **1.1.5** |
+| [core-gnss/README.md](core-gnss/README.md) | GNSS **4.2.0** |
+| [common/README.md](common/README.md) | facade **5.0.0** |
 
-当前主干版本：**common `5.0.0`** · **core-base `3.0.0`** · **core-video `1.0.0`** · **core-scan `1.0.0`** · **core-gallery `1.0.0`** · **core-webview `1.0.0`** · **core-network `2.5.0`** · **core-db `2.1.2`** · **core-ui `1.3.3`** · **core-utils `1.3.0`** · **core-log `1.3.0`** · **core-form `4.0.0`** · **core-media `4.3.0`** · **core-speak `1.1.4`** · **core-ws `1.0.3`** · **core-mqtt `1.6.4`** · **core-gnss `4.2.0`**，主题为 **Material3 DayNight**（Views + MDC 1.14）。本轮要点：扫码 / 视频 / 预览 / WebView 拆成独立模块（见 [MIGRATION-3.0.0.md](MIGRATION-3.0.0.md)）。业务侧仍可依赖 `common`，但 Maven 请 **显式钉住** 上述坐标。`core-base` 包名仍为 `io.coderf.arklab.common`；能力模块包名随模块对齐。
+历史文档仍保留备查，不再作为当前接入 / 迁移入口：[UPGRADE.md](UPGRADE.md)、[MODULES.md](MODULES.md)、[MIGRATION-2.0.0.md](MIGRATION-2.0.0.md)、[MIGRATION-3.0.0.md](MIGRATION-3.0.0.md)。
 
-**1.2.0**：删除 `BaseView` 与 Repository/ViewModel 上的页面泛型；请求 UI 走 `NetworkRequestUiHost` + **`RequestUi`**（已删除旧版 `RequestUiCallback`）；业务导航用 LiveData/Flow。
+当前预览版坐标：**common `5.0.0`** · **core-base `4.0.0`** · **core-video `1.1.0`** · **core-scan `1.1.0`** · **core-gallery `1.0.1`** · **core-webview `1.1.0`** · **core-network `3.0.0`** · **core-db `3.0.0`** · **core-ui `1.4.0`** · **core-utils `1.3.2`** · **core-log `1.3.0`** · **room-processor `1.3.0`** · **core-form `5.0.0`** · **core-media `5.0.0`** · **core-speak `1.1.5`** · **core-ws `1.0.3`** · **core-mqtt `1.6.4`** · **core-gnss `4.2.0`** · **annotation `3.3.2`**。主题为 **Material3 DayNight**（Views + MDC 1.14）。页面由单一 `uiState` 驱动。业务侧仍可依赖 `common`，但 Maven 请 **显式钉住** 上述坐标。`core-base` 包名仍为 `io.coderf.arklab.common`。Rx 轨见 [mvvm-rx-demo](https://github.com/fzkf9225/mvvm-rx-demo)。
 
-**1.1.x / 3.6.x 控件补丁**（历史）：官方已有圆角、描边的包装类已去掉，改用 `MaterialButton` / `ShapeableImageView` / `TextInputLayout`。详情见 [core-base/README.md](core-base/README.md)。
+当前页面契约：`BaseViewModel<S>` 持有 `uiState`，宿主渲染 `chrome` 后页面 `render(state)`。Loading / Toast / 错误 / 路由写入 `ScreenChrome`。
 
 # 框架简介
 框架全面采用`MVVM`架构结合JetPack全家桶进行封装，框架中主要封装了常用功能，比如网络请求、数据库、数据存储、工具类、UI组件、业务逻辑封装等等,其中90%为`Java`,10%为`Kotlin`，最低兼容到`Android 8` ，`targetSdk` 对齐 Demo（当前 35）。
@@ -32,15 +35,15 @@
 
 **4.5.0 起**：原单体 `common` 拆为 `core-utils` / `core-base` / `core-network` / `core-db` / `core-ui`，`common` 变为 **facade**（`api` 聚合 core）。MQTT / 媒体等实现库经 **Gateway**（case 模块 `:base`）注入，业务模块不要直接依赖 `mqttcomponent` / `core-media`（原 `commonmedia`）。
 
-**4.6.0**：`AppBaseTheme` 从 AppCompat Light 升级为 `Theme.Material3.DayNight.NoActionBar`；暗色走 `values-night` tonal 色板（关闭系统 `forceDarkAllowed`）。控件仍是 Views，不是 Compose。对外 API 与旧工程对齐，详见 [UPGRADE.md](UPGRADE.md)。
+**4.6.0**：`AppBaseTheme` 从 AppCompat Light 升级为 `Theme.Material3.DayNight.NoActionBar`；暗色走 `values-night` tonal 色板（关闭系统 `forceDarkAllowed`）。控件仍是 Views，不是 Compose。
 
 **core-base 1.1.1 / core-form（原 commonui）3.6.1**：在 4.6.0 主题之上做控件落地——能用官方 Material3 控件的不再包一层；需要 XML `radius` / `bgColor` / `stroke*` 的三个容器/文字控件改为 `MaterialShapeDrawable`。主题默认按钮 `inset`/`minHeight` 清零，`layout_height` 即视觉高度。
 
 主要封装功能：
 1. 基础页面类（`core-base`）：**DataBinding 轨** `BaseActivity` / `BaseFragment`；**ViewBinding 轨** `BaseVbActivity` / `BaseVbFragment`（空壳页推荐，见 2.2.0）
 2. 自动集成`今日头条UI适配方案`（独立模块 `:core-autosize`，经 `core-base` 传递）
-3. 网络请求封装：`OkHttp`+`RxJava`+`Retrofit`，以及协程 `Flow`；**推荐**新 API `BaseNetworkRepository`（`core` 包）；旧 Rx `RepositoryImpl` 仍保留；过渡层 `FlowRepositoryImpl` 已删除
-4. 本地数据库封装，使用`Room`+`RxJava` / `Flow`（`core-db`）
+3. 网络请求封装：`OkHttp`+`Retrofit`+协程 `Flow`；入口为 `BaseNetworkRepository`（`core` 包）
+4. 本地数据库封装，使用`Room`+协程 `Flow`（`core-db`）
 5. 轻量化存储框架，使用`MMKV`，替换自带的`SharedPreferences`
 6. 集成`Paging3`分页，更加智能化的分页列表，同时也提供原始的分页功能
 7. 拆分`Media`模块`core-media`（原 `commonmedia`），专门处理媒体数据；业务侧注入 `MediaGateway`
@@ -75,8 +78,8 @@
 全面使用``ksp``
 
 # 五分钟快读开始
-[五分钟快读开始](QuickStart.md)（文内已补充 **请求 UI（`NetworkRequestUiHost` / `RequestUi`）** 说明与示例。）  
-从旧版升级请先读 [UPGRADE.md](UPGRADE.md)。
+[五分钟快读开始](QuickStart.md)（文内已补充 **单一 `uiState` / chrome 渲染** 说明与示例。）  
+从旧版升级请先读 [MIGRATION-4.0.0.md](MIGRATION-4.0.0.md)。
 
 ## MVVM架构示例代码，重构版本
 
@@ -84,20 +87,23 @@
 
 #### 在线引用（Maven）
 
-仓库与凭证同前（`ALIYUN_USER_NAME` / `ALIYUN_PASSWORD`）。推荐坐标（完整矩阵见 [UPGRADE.md](UPGRADE.md) / [MODULES.md](MODULES.md)）：
+仓库与凭证同前（`ALIYUN_USER_NAME` / `ALIYUN_PASSWORD`）。推荐坐标：
 
 ```gradle
 implementation 'io.coderf.arklab.common:common:5.0.0'
 // 一般可由 common POM 传递；Maven 宿主建议显式钉：
-implementation 'io.coderf.arklab.core:base:3.0.0'
+implementation 'io.coderf.arklab.core:base:4.0.0'
+implementation 'io.coderf.arklab.core:ui:1.4.0'
+implementation 'io.coderf.arklab.core:network:3.0.0'
+implementation 'io.coderf.arklab.core:db:3.0.0'
 // 不走 common 时按需声明能力模块：
-// implementation 'io.coderf.arklab.core:webview:1.0.0'
-// implementation 'io.coderf.arklab.core:gallery:1.0.0'
-// implementation 'io.coderf.arklab.core:video:1.0.0'
-// implementation 'io.coderf.arklab.core:scan:1.0.0'
+// implementation 'io.coderf.arklab.core:webview:1.1.0'
+// implementation 'io.coderf.arklab.core:gallery:1.0.1'
+// implementation 'io.coderf.arklab.core:video:1.1.0'
+// implementation 'io.coderf.arklab.core:scan:1.1.0'
 ```
 
-本仓库发布：`./gradlew :common:publish` / `:core-*:publish`（详见 [MODULES.md](MODULES.md)）。
+本仓库发布：`./gradlew :common:publish` / `:core-*:publish`。
 
 工程内依赖：
 
@@ -168,24 +174,21 @@ implementation project(':userapi')   // 需要用户契约时
 3. Adapter：DB item → `BaseRecyclerViewAdapter` / `BasePagingAdapter`；VB item → `BaseVbRecyclerViewAdapter` / `BaseVbPagingAdapter`
 4. 列表分页请继承 `BaseSmartPagingFragment`（壳布局已无 DataBinding；原 SwipeRefresh 版已移除）
 5. 不带 Paging 的列表 `Fragment` 继承 `BaseRecyclerViewFragment`
-6. 请求侧 UI 由 Host 页（`BaseActivity` / `BaseVbActivity` 等）实现 **`RequestUi`**，经 `NetworkRequestUiBinder` 订阅 `NetworkRequestUiHost`；错误统一 `showError(AppError)`；业务导航用 LiveData/Flow
+6. 请求侧 UI 由 Host 页 collect `uiState`，按 `chrome` 渲染 Loading / Toast / 错误 / 登录跳转；页面 `render(state)` 画业务内容；业务导航写入 `chrome.route`
 7. 自定义点击等可扩展 `BaseViewHolder`（上界 `ViewBinding`）
-8. 普通`ViewModel`继承`BaseViewModel`；分页用`PagingViewModel` / `NetworkFlowPagingViewModel`
+8. 普通`ViewModel`继承`BaseViewModel<S>`；分页用`NetworkFlowPagingViewModel` / `RoomFlowPagingViewModel`。`PagingData` 走 `dataFlow`
 9. Tab 侧滑：`BaseViewPagerFragment` / `BaseViewPagerActivity`（及 Styled / Indicator 变体，**2.2.1 起为 ViewBinding**；子类钉死壳 Binding 泛型）
 10. 自定义相机`CameraActivity`、视频`VideoPlayerActivity`、扫码`CaptureActivity`、WebView`WebViewActivity`
 
 #### 数据存储和网络请求相关
-1. 网络请求：新代码推荐 `BaseNetworkRepository`（`core` 包，`Flow<RequestResult<T>>`）。旧 Rx `RepositoryImpl` 仍保留；过渡层 `FlowRepositoryImpl` 已删除。Demo 见 `SampleCoreNetworkRepository`
+1. 网络请求：`BaseNetworkRepository`（`core` 包，`Flow<RequestResult<T>>`）。Demo 见 `SampleCoreNetworkRepository`
 2. 网络请求封装`ApiRetrofit`，通过`Builder`模式创建，具体`Api`参考`ApiRetrofit.Builder`
-3. 如果本地存储数据的话可以使用`MMKVHelper`代替`SharedPreferences`，数据库的话，可以继承`BaseRoomDao`。**Rx 栈**用 `RoomRepositoryImpl`；**协程栈**用 `io.coderf.arklab.core.db.RoomDataRepository`（对齐网络层 `BaseNetworkRepository`，Room 原生 `*Suspend`，返回 `Flow<RequestResult>`，两套并行不桥接）。附件模版见 `AttachmentDao` / `AttachmentDatabase` / `AttachmentRepositoryImpl`：业务持有 `mobileId`，服务端用 `fileId`，不再用 `mainId`/`fieldName` 反查。DAO 加 `@RoomObservedEntity` 后 KSP 生成 `XxxDaoRawQueryBridge`。Maven：`core-base:2.4.0` + `core-db:2.0.5` + `room-processor:1.2.0`（附件模型演进见 [UPGRADE.md §0.4.2](UPGRADE.md#042-附件模型简化base-171--db-162) / [§0.4.3](UPGRADE.md#043-附件小图优先缩略图base-172--ui-377)；Room 用法见 [core-db/README.md](core-db/README.md)）
+3. 如果本地存储数据的话可以使用`MMKVHelper`代替`SharedPreferences`，数据库的话，可以继承`BaseRoomDao`。CRUD 用 `io.coderf.arklab.core.db.RoomDataRepository`（对齐网络层 `BaseNetworkRepository`，Room 原生 `*Suspend`，返回 `Flow<RequestResult>`）。附件模版见 `AttachmentDao` / `AttachmentDatabase` / `AttachmentRepositoryImpl`：业务持有 `mobileId`，服务端用 `fileId`，不再用 `mainId`/`fieldName` 反查。DAO 加 `@RoomObservedEntity` 后 KSP 生成 `XxxDaoRawQueryBridge`。Maven：`core-base:4.0.0` + `core-db:3.0.0` + `room-processor:1.3.0`。Room 用法见 [core-db/README.md](core-db/README.md)
 4. 所有的`Retrofit`的网络请求代理接口都需要集成`BaseApiService`
-5. 网络请求分页`PagingSource`继承`PagingSource`，协程`flow`方式继承`FlowPagingSource`（均在 `core-network`）；数据库存储分页继承`RxRoomPagingSource`（`core-db`，查询参数用 `RoomPagingQuery`）
-6. `RetryService`：Rx 栈网络请求拦截重试，可在`Repository`或`ApiRetrofit`中配置
-7. `TokenRefresher`：协程栈鉴权刷新（`shouldRefresh` / `refresh`），在需要鉴权的`ApiRetrofit.Builder`上`setTokenRefresher`
-8. `RoomRepositoryImpl`：数据库的一些常用方法
-9. `PagingRepositoryImpl`：`paging3`分页的`Repository`层封装
-10. 协程分页：`NetworkPagingRepository` + `NetworkFlowPagingViewModel`（`core` 包）
-11. Rx 分页：`PagingRepositoryImpl` + `PagingViewModel`（`common.repository`，仍保留）
+5. 网络分页使用 `core-network` 的协程分页 API；数据库分页使用 `core-db` 的 `RoomPagingSource` 和 `RoomPagingQuery`。列表数据走 `dataFlow`，不放入页面 `uiState`。
+6. `TokenRefresher`：协程栈鉴权刷新（`shouldRefresh` / `refresh`），在需要鉴权的`ApiRetrofit.Builder`上`setTokenRefresher`
+7. `RoomDataRepository`：数据库 CRUD 常用方法
+8. 协程分页：`NetworkPagingRepository` + `NetworkFlowPagingViewModel`（`core` 包）；Room 分页：`RoomFlowPagingViewModel`
 #### 常用工具类
 1. `AppManager`：获取`Activity`栈信息和获取App版本号、版本名称、App是否在前台运行等API
 2. `AppSettingHelper`：可以设置基础的app是否首次运行等方法
@@ -197,12 +200,12 @@ implementation project(':userapi')   // 需要用户契约时
 8. `PropertiesModule`：加载Properties对象可以获取配置文件里的参数
 9. `CacheUtil`：缓存工具
 10. `CollectionUtil`：集合工具类
-11. `DownloadManger`：下载管理工具
+11. `DownloadClient`：协程下载客户端
 12. `PermissionManager`：系统权限管理工具类
 13. `NetworkStateUtil`：网络状态工具类
 14. `StringUtil`: 字符串工具类
-15. `RxMenuView`：`Toolbar`菜单控件点击拦截时间，可拦截快速点击事件
-16. `RxView`：`View`点击拦截时间，可拦截快速点击事件
+15. `ClickView`：`View` 防连点，对应旧版 `RxView`；回调 `androidx.core.util.Consumer`，返回 `ClickDisposable`
+16. `MenuClickView`：`MaterialToolbar` 菜单防连点，对应旧版 `RxMenuView`；回调 `androidx.core.util.Consumer`
 17. `QRCodeUtil`：二维码工具类
 18. `MathUtil`：数学计算工具类，加减乘除和一些格式化，保留小数位数等
 19. `NumberUtil`：数字大小写转化，数字格式化等
@@ -347,8 +350,6 @@ TAG值为类名：`ApiRetrofit`
     implementation libs.androidx.navigation.ui
     implementation libs.androidx.navigation.ui.ktx
     implementation libs.mmkv
-    implementation libs.reactivex.rxandroid
-    implementation libs.rxjava3.rxjava
     implementation libs.gson
     implementation libs.scwang90.refresh.layout.kernel
     implementation libs.refresh.header.classics
@@ -361,8 +362,7 @@ TAG值为类名：`ApiRetrofit`
     //paging3
     implementation libs.androidx.paging.runtime
     // 用于测试
-    testImplementation libs.androidx.paging.common// [可选] RxJava 支持
-    implementation libs.paging.rxjava3
+    testImplementation libs.androidx.paging.common
     implementation libs.swiperefreshlayout
 
     implementation libs.androidx.recyclerview
@@ -373,8 +373,6 @@ TAG值为类名：`ApiRetrofit`
     implementation libs.androidx.room.ktx
     implementation libs.androidx.room.runtime
     ksp libs.room.compiler
-    // optional - RxJava3 support for Room
-    implementation libs.room.rxjava3
     // optional - Paging 3 Integration
     implementation libs.room.paging
 ```
@@ -647,7 +645,7 @@ plugins {
     mediaHelper = new MediaBuilder(this, this)
         .setImageMaxSelectedCount(1)
         .builder();
-    mediaHelper.getMediaResultLiveData().observe(this, result -> {
+    MediaUiStateBinder.bindResults(this, mediaHelper, result -> {
         if (result instanceof MediaResult.Pick) {
             // 选择/拍照/录像结果
         } else if (result instanceof MediaResult.Compress) {
@@ -711,7 +709,7 @@ import io.coderf.arklab.annotation.annotation.VerifySort;
 import io.coderf.arklab.annotation.enums.VerifyType;
 import io.coderf.arklab.annotation.inter.VerifyGroup;
 import io.coderf.arklab.common.bean.BaseDaoBean;
-import io.coderf.arklab.common.converter.RoomListStringConverter;
+import io.coderf.arklab.core.db.converter.RoomListStringConverter;
 
 /**
  * Created by fz on 2023/9/5 18:32
@@ -1039,19 +1037,13 @@ public class Person extends BaseDaoBean {
 
 普通文件下载示例：
 
+```kotlin
+DownloadClient.getInstance().downloadResultWithProgress(config) { percent ->
+    // 进度
+}.awaitSuccess()
 ```
-               Disposable disposable = DownloadManger.getInstance().download(this, binding.editUrl.getText().toString().trim())
-                    .subscribe(file -> {
-                        LogUtil.show(ApiRetrofit.TAG, "下载成功：" + file.getAbsolutePath());
-                        showToast("下载成功！");
-                    }, throwable -> {
-                        if (throwable instanceof BaseException baseException) {
-                            showToast(baseException.getErrorMsg());
-                            return;
-                        }
-                        showToast(throwable.getMessage());
-                    });
-```
+
+完整示例见 Demo `DownloadActivity`。Rx 下载见 [mvvm-rx-demo](https://github.com/fzkf9225/mvvm-rx-demo)。
 
 版本更新示例：
 
@@ -1078,3 +1070,7 @@ public class Person extends BaseDaoBean {
 #### 关于一些其他的公共库
 
 base封装、一些dialog框、自定义view封装等等可以自行在源码中查看了解，不一一介绍了
+# 请求与数据栈
+
+当前工程网络与本地库只走协程：`BaseNetworkRepository` / `RoomDataRepository`，页面由单一 `uiState` 驱动。历史文档中的 Rx 类名对应已拆出的旧实现，源码与示例见 [mvvm-rx-demo](https://github.com/fzkf9225/mvvm-rx-demo)。
+

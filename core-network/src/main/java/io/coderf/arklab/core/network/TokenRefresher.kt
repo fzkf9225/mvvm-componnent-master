@@ -4,7 +4,7 @@ package io.coderf.arklab.core.network
  * Token 刷新契约（网络栈鉴权刷新统一入口）。
  *
  * 由业务模块（如 user）提供 Singleton 实现，并在实现内部做 **Single-Flight**
- * （协程 [kotlinx.coroutines.CompletableDeferred] 多路 await，等价于 RxJava `share()`），
+ * （协程 [kotlinx.coroutines.CompletableDeferred] 多路 await），
  * 避免并发 401 时重复消费 refresh_token。
  *
  * **作用域：按 ApiRetrofit / ApiService 实例，不是整个 App 进程全局。**

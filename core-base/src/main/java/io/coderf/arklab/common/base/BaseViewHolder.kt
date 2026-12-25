@@ -118,10 +118,8 @@ open class BaseViewHolder<VB : ViewBinding>(itemView: View) : RecyclerView.ViewH
             val listener = adapter.onPagingAdapterListener ?: return@setOnLongClickListener false
             val pagingPos = bindingAdapterPosition
             if (pagingPos == RecyclerView.NO_POSITION) return@setOnLongClickListener true
-            val item = adapter.getAdapterItem(pagingPos)
-            if (item != null) {
-                listener.onItemLongClick(v, item, pagingPos)
-            }
+            val item = adapter.getAdapterItem(pagingPos) ?: return@setOnLongClickListener false
+            listener.onItemLongClick(v, item, pagingPos)
             true
         }
     }

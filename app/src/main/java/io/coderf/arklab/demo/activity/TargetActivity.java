@@ -30,12 +30,12 @@ public final static String ARGS = "ARGS";
 
     @Override
     public void initView(Bundle savedInstanceState) {
-        getBinding().buttonLogin.setOnClickListener(v-> errorService.toLogin(this));
+        binding.buttonLogin.setOnClickListener(v-> errorService.toLogin(this));
     }
 
     @Override
     public void initData(Bundle bundle) {
         String args = bundle.getString(ARGS);
-        getBinding().tvArgs.setText(TextUtils.isEmpty(args) ? "暂无参数" : args);
+        binding.tvArgs.setText(TextUtils.isEmpty(args) ? "暂无参数" : args);
     }
 }

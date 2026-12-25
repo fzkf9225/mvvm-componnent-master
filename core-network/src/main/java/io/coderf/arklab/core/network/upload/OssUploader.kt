@@ -8,7 +8,7 @@ import com.amazonaws.regions.Regions
 import com.amazonaws.services.s3.AmazonS3Client
 import com.amazonaws.services.s3.model.ObjectMetadata
 import com.amazonaws.services.s3.model.PutObjectRequest
-import io.coderf.arklab.common.api.ApiRetrofit
+import io.coderf.arklab.core.network.api.ApiRetrofit
 import io.coderf.arklab.common.utils.log.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

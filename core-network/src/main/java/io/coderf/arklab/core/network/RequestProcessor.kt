@@ -5,7 +5,7 @@ import okhttp3.Request
 /**
  * 应用层请求改写钩子（在内置头合并之后、`addInterceptor` 之前执行）。
  *
- * 通过 [io.coderf.arklab.common.api.ApiRetrofit.Builder.addRequestProcessor] 挂载；
+ * 通过 [io.coderf.arklab.core.network.api.ApiRetrofit.Builder.addRequestProcessor] 挂载；
  * 框架合成单个 OkHttp Interceptor 按添加顺序调用本接口。
  *
  * @author fz

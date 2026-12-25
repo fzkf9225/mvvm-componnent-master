@@ -6,10 +6,52 @@
 
 | 项 | 值                                    |
 |----|--------------------------------------|
-| 当前版本 | **1.1.4**                            |
-| Maven | `io.coderf.arklab.speak:speak:1.1.4` |
+| 当前版本 | **1.1.5**                            |
+| Maven | `io.coderf.arklab.speak:speak:1.1.5` |
 | namespace | `io.coderf.arklab.speak`             |
 | Gradle 模块 | `:core-speak`                        |
+
+---
+
+## 版本变更
+
+> 新版本请插在本节最上方。
+
+### 1.1.5 — 2026-12-15
+- 适配`UiState`驱动，`core-db`需要升级到配套的`3.0.0`或以上
+
+基础优化
+
+### 1.1.3 — 2026-12-09
+
+跟随 **core-base 2.4.0** / **core-db 2.0.5**：`VoiceMessage` `@Entity(ignoredColumns = ["mCallbacks"])`，避免 Room 把 DataBinding `BaseObservable` 回调字段当列。建议同升 base / db。
+
+### 1.1.2 — 2026-12-04
+
+语音列表分页对齐 **core-db ≥2.0.4** Flow 栈。
+
+| 项 | 说明 |
+|----|------|
+| `VoiceMessageRepository` | 继承由 `RoomDataRepository` → **`RoomPagingRepository<VoiceMessage, RoomPagingQuery, VoiceMessageDao>`** |
+| 业务方法 | `insertRecord` / `loadAllNewestFirst` / `deleteMessage` **不变**（仍经 `execute`） |
+| 列表分页 | 默认 `fetchPage`；配合 `RoomFlowPagingViewModel` + `dataFlow` collect（见 Demo `SpeakSmartPagingFragment`） |
+
+仅把本类当 `RoomDataRepository` 引用时，改为 `RoomPagingRepository` 或具体类型即可。建议同升 **core-db 2.0.4**。
+
+### 1.0.0 — 2026-11-25
+
+首发：独立可选语音模块。
+
+**能力**
+
+- **`SpeakHelper`**：按住说话逻辑与 View 解耦，`attach` / `detach` 挂到任意 View
+- `SpeakButton` 薄封装（attrs + 文案），内部委托 Helper
+- `SpeakUiStyle` / 权限说明 / AMR 录音 / 波形 / Room 元数据 / `SpeakerView`
+- Demo：`SpeakHelper.attach` + `SpeakSmartPagingFragment`
+
+**边界**
+
+- 无 ASR / Gateway；`Edit` 仅回传本地录音结果
 
 ---
 
@@ -150,47 +192,6 @@ val repo = VoiceMessageRepository(
 ## 混淆
 
 `consumer-rules.pro` 随 AAR 发布：`SpeakHelper` / `callback` / `widget` / `style` / `permission` / `model` / `record` / `file` / `db` 保留。
-
----
-
-## 版本变更
-
-> 新版本请插在本节最上方。
-
-### 1.1.4 — 2026-12-15
-
-基础优化
-
-### 1.1.3 — 2026-12-09
-
-跟随 **core-base 2.4.0** / **core-db 2.0.5**：`VoiceMessage` `@Entity(ignoredColumns = ["mCallbacks"])`，避免 Room 把 DataBinding `BaseObservable` 回调字段当列。建议同升 base / db。
-
-### 1.1.2 — 2026-12-04
-
-语音列表分页对齐 **core-db ≥2.0.4** Flow 栈。
-
-| 项 | 说明 |
-|----|------|
-| `VoiceMessageRepository` | 继承由 `RoomDataRepository` → **`RoomPagingRepository<VoiceMessage, RoomPagingQuery, VoiceMessageDao>`** |
-| 业务方法 | `insertRecord` / `loadAllNewestFirst` / `deleteMessage` **不变**（仍经 `execute`） |
-| 列表分页 | 默认 `fetchPage`；配合 `RoomFlowPagingViewModel` + `dataFlow` collect（见 Demo `SpeakSmartPagingFragment`） |
-
-仅把本类当 `RoomDataRepository` 引用时，改为 `RoomPagingRepository` 或具体类型即可。建议同升 **core-db 2.0.4**。
-
-### 1.0.0 — 2026-11-25
-
-首发：独立可选语音模块。
-
-**能力**
-
-- **`SpeakHelper`**：按住说话逻辑与 View 解耦，`attach` / `detach` 挂到任意 View
-- `SpeakButton` 薄封装（attrs + 文案），内部委托 Helper
-- `SpeakUiStyle` / 权限说明 / AMR 录音 / 波形 / Room 元数据 / `SpeakerView`
-- Demo：`SpeakHelper.attach` + `SpeakSmartPagingFragment`
-
-**边界**
-
-- 无 ASR / Gateway；`Edit` 仅回传本地录音结果
 
 ---
 

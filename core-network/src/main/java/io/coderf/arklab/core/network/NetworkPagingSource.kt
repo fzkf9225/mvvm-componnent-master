@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.firstOrNull
  *
  * **分页不经 [io.coderf.arklab.common.base.BaseViewModel.launchRequest]**：
  * 错误 UI（Toast / 401 登录等）必须经非空 [onAppError] 交到
- * [io.coderf.arklab.common.base.NetworkRequestUiHost]（或业务等效 RequestUi）。
+ * ViewModel chrome（[io.coderf.arklab.common.base.BaseViewModel.showError]）。
  * 默认由 [NetworkFlowPagingViewModel.createPagingSource] /
  * [NetworkFlowPagingViewModel.defaultPagingAppErrorHandler] 注入。
  *

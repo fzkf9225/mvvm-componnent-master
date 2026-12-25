@@ -1,4 +1,4 @@
-package io.coderf.arklab.common.impl
+package io.coderf.arklab.core.network.impl
 
 import io.coderf.arklab.common.base.BaseException
 import io.coderf.arklab.common.bean.Code.ResponseCode

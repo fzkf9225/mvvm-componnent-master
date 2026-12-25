@@ -1,14 +1,13 @@
 package io.coderf.arklab.demo.viewmodel
 
-import android.app.Application
 import android.text.TextUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.coderf.arklab.core.bean.RequestOptions
 import io.coderf.arklab.core.bean.RequestResult
-import io.coderf.arklab.core.bean.RoomPagingQuery
+import io.coderf.arklab.core.db.bean.RoomPagingQuery
 import io.coderf.arklab.core.db.RoomFlowPagingViewModel
+import io.coderf.arklab.core.ui.state.EmptyUiState
 import io.coderf.arklab.demo.bean.LocalChatMessage
-import io.coderf.arklab.demo.database.LocalChatDatabase
 import io.coderf.arklab.demo.repository.LocalChatPagingRepositoryImpl
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -20,19 +19,14 @@ import javax.inject.Inject
  * insert 后 [refreshData] 重建 PagingSource。
  *
  * @author fz
- * @version 1.3
+ * @version 2.0
  * @since 1.0
- * @updated 2026/12/4
+ * @updated 2026/12/23
  */
 @HiltViewModel
 class DemoLocalChatPagingViewModel @Inject constructor(
-    application: Application
-) : RoomFlowPagingViewModel<LocalChatMessage, RoomPagingQuery>(
-    application,
-    LocalChatPagingRepositoryImpl(
-        LocalChatDatabase.getInstance(application).localChatMessageDao
-    )
-) {
+    chatRepository: LocalChatPagingRepositoryImpl
+) : RoomFlowPagingViewModel<LocalChatMessage, RoomPagingQuery, EmptyUiState>(chatRepository) {
 
     companion object {
         private const val SEED_COUNT = 48

@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.Flow
  * 本层只返回 [RequestResult]。勿在块内对 Flow 裸 `collect`（否则错误不会进 Host）。
  *
  * 响应体 `code/msg/data` 自动拆包仍由 Retrofit
- * [io.coderf.arklab.common.base.BaseConverterFactory] 完成。
+ * [io.coderf.arklab.core.network.converter.BaseConverterFactory] 完成。
  *
  * @author fz
  * @version 3.1

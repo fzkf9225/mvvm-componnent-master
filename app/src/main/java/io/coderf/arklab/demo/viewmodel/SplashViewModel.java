@@ -1,10 +1,9 @@
 package io.coderf.arklab.demo.viewmodel;
 
-import android.app.Application;
 
-import androidx.annotation.NonNull;
 
 import io.coderf.arklab.common.base.BaseViewModel;
+import io.coderf.arklab.core.ui.state.EmptyUiState;
 
 /**
  * SplashViewModel 类。
@@ -14,9 +13,9 @@ import io.coderf.arklab.common.base.BaseViewModel;
  * @since 1.0
  * @created 2023/8/14 10:56
  */
-public class SplashViewModel extends BaseViewModel {
+public class SplashViewModel extends BaseViewModel<EmptyUiState> {
 
-    public SplashViewModel(@NonNull Application application) {
-        super(application);
+    public SplashViewModel() {
+        super(EmptyUiState.INITIAL);
     }
 }

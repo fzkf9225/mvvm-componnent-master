@@ -8,7 +8,7 @@ import io.coderf.arklab.core.request.LoadingCancelPolicy
  * 仅供 [io.coderf.arklab.common.base.BaseViewModel.launchRequest] /
  * `collectSuccess` / `collectRequest` / `awaitSuccess` / `awaitRequest` 使用。
  * [io.coderf.arklab.common.utils.download.DownloadClient] **不**消费本类：下载数据面用
- * [DownloadConfig][io.coderf.arklab.common.utils.download.core.DownloadConfig]，
+ * [DownloadConfig][io.coderf.arklab.common.utils.download.core.config.DownloadConfig]，
  * Loading / 错误交由外层 `launchRequest(本类)` + `downloadResult().awaitSuccess()`。
  *
  * 仓库数据面（鉴权重试 / 退避 / 超时）请在

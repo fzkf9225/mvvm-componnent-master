@@ -43,8 +43,8 @@ private UseCase useCase;
 
     @Override
     public void initView(Bundle savedInstanceState) {
-        getBinding().btnSend.setOnClickListener(v -> sendFromComposer());
-        getBinding().etMessage.setOnEditorActionListener((v, actionId, event) -> {
+        binding.btnSend.setOnClickListener(v -> sendFromComposer());
+        binding.etMessage.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEND) {
                 sendFromComposer();
                 return true;
@@ -66,8 +66,8 @@ private UseCase useCase;
     }
 
     private void sendFromComposer() {
-        String text = getBinding().etMessage.getText() != null
-                ? getBinding().etMessage.getText().toString()
+        String text = binding.etMessage.getText() != null
+                ? binding.etMessage.getText().toString()
                 : "";
         if (TextUtils.isEmpty(text.trim())) {
             return;
@@ -77,14 +77,14 @@ private UseCase useCase;
             return;
         }
         fragment.sendLocalMessage(text);
-        getBinding().etMessage.setText("");
+        binding.etMessage.setText("");
         hideKeyboard();
     }
 
     private void hideKeyboard() {
         InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-        if (imm != null && getBinding().etMessage.getWindowToken() != null) {
-            imm.hideSoftInputFromWindow(getBinding().etMessage.getWindowToken(), 0);
+        if (imm != null && binding.etMessage.getWindowToken() != null) {
+            imm.hideSoftInputFromWindow(binding.etMessage.getWindowToken(), 0);
         }
     }
 

@@ -1,5 +1,7 @@
 ﻿# core-network 升级迁移说明
 
+> **当前仓库只保留协程栈。** Rx 源码与示例见 [mvvm-rx-demo](https://github.com/fzkf9225/mvvm-rx-demo)。下文 1.x 对照仍保留历史写法，便于对照旧工程。
+>
 > **2.0.0 破坏性变更：** 请先读仓库根目录 [MIGRATION-2.0.0.md](../MIGRATION-2.0.0.md)（ViewModel launchRequest、仓库无 UI、分页 Host）。下文大量 1.x 示例中的仓库侧 Loading / createRepository 已作废。
 >
 > 面向从 **RxJava3 / 旧 Flow 中间层** 迁到 **新版 Kotlin Flow 网络栈** 的完整对照。  
@@ -80,7 +82,7 @@
 io.coderf.arklab.core.network.*          // 新栈
 io.coderf.arklab.core.request.*           // RequestOptions / RequestResult / TokenRefresher
 io.coderf.arklab.common.repository.*      // Rx：RepositoryImpl / PagingRepositoryImpl（保留）
-io.coderf.arklab.common.api.ApiRetrofit   // 仍负责创建 Retrofit / 旧全局 Retry
+io.coderf.arklab.core.network.api.ApiRetrofit   // 仍负责创建 Retrofit / 旧全局 Retry
 ```
 
 ---
@@ -356,10 +358,10 @@ iRepository.loadUser().collect { result ->
 
 ### 6.3 RequestUi 从哪里来？
 
-ViewModel 持有 `NetworkRequestUiHost`，页面经 `NetworkRequestUiBinder` 订阅。仓库返回 `Flow`，不持有页面。
+本节描述 2.x 版本的请求 UI 绑定方式。4.0.0 起，新页面统一 collect ViewModel 的 `uiState`，请求 Loading、错误提示与路由由 `ScreenChrome` 交给宿主渲染；新页面不再使用 `NetworkRequestUiHost` / `NetworkRequestUiBinder`。迁移步骤见根目录 [MIGRATION-4.0.0.md](../MIGRATION-4.0.0.md)。
 
-- Rx 存量若仍要错误 UI，对 `BaseRepository` 调用 `setRequestUi(viewModel.getNetworkRequestUiHost())`
-- 无需在业务 `request` 里手动 `showLoading` / `hideLoading`
+- Rx 存量仍可使用既有 `RequestUi` 能力；新页面由 ViewModel 请求入口写入 `uiState.chrome`。
+- 不要在新页面同时绑定旧 Host 与 UiState，以免重复展示 Loading 或错误。
 
 ---
 
@@ -825,4 +827,4 @@ core-base/
 
 ---
 
-*文档随 core-network 维护。存量 Rx 代码可继续运行；新功能请统一使用 `request { }` + `RequestResult`。*
+*文档随 core-network 维护。Rx 源码见 [mvvm-rx-demo](https://github.com/fzkf9225/mvvm-rx-demo)；新功能请统一使用 `request { }` + `RequestResult`。*

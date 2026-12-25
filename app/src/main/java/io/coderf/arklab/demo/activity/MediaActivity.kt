@@ -183,12 +183,12 @@ class MediaActivity :
             }
         }
 
-        mediaHelper.getMediaResultLiveData().observe(this) { result ->
+        io.coderf.arklab.media.MediaUiStateBinder.bindResults(this, mediaHelper) { result ->
             if (result == null || result.isEmpty) {
                 if (result is MediaResult.Pick) {
                     showToast("未选择图片")
                 }
-                return@observe
+                return@bindResults
             }
             val mediaBean = result.mediaBean
             val mediaList = mediaBean.mediaList.orEmpty()
@@ -198,7 +198,7 @@ class MediaActivity :
                 is MediaResult.Pick, is MediaResult.Compress -> when (mediaBean.mediaType) {
                     MediaTypeEnum.IMAGE -> {
                         mediaList.firstOrNull()?.let { binding.sourceImagePath = it }
-                        val imageUri = mediaList.firstOrNull() ?: return@observe
+                        val imageUri = mediaList.firstOrNull() ?: return@bindResults
                         if (result is MediaResult.Pick) {
                             val exifData = ExifUtil.getExifData(this, imageUri)
                             LogUtil.logger(TAG, "拍照元数据：$exifData")
@@ -207,7 +207,7 @@ class MediaActivity :
                         }
                         appendWithinMax(
                             imageAddAdapter.list,
-                            AttachmentUtil.uriListToAttachmentList(mediaList),
+                            AttachmentUtil.uriListToAttachmentList(mediaList.toMutableList())?:emptyList(),
                             builder.imageMaxSelectedCount,
                         )
                         imageAddAdapter.notifyDataSetChanged()
@@ -224,7 +224,7 @@ class MediaActivity :
                     MediaTypeEnum.VIDEO -> {
                         appendWithinMax(
                             videoAddAdapter.list,
-                            AttachmentUtil.uriListToAttachmentList(mediaList),
+                            AttachmentUtil.uriListToAttachmentList(mediaList.toMutableList())?:emptyList(),
                             builder.videoMaxSelectedCount,
                         )
                         videoAddAdapter.notifyDataSetChanged()
@@ -236,7 +236,7 @@ class MediaActivity :
                     MediaTypeEnum.IMAGE_AND_VIDEO -> {
                         appendWithinMax(
                             mediaAddAdapter.list,
-                            AttachmentUtil.uriListToAttachmentList(mediaList),
+                            AttachmentUtil.uriListToAttachmentList(mediaList.toMutableList())?:emptyList(),
                             builder.mediaMaxSelectedCount,
                         )
                         mediaAddAdapter.notifyDataSetChanged()
@@ -246,7 +246,7 @@ class MediaActivity :
                     }
 
                     MediaTypeEnum.AUDIO -> {
-                        if (result !is MediaResult.Pick) return@observe
+                        if (result !is MediaResult.Pick) return@bindResults
                         audioList.clear()
                         audioList.addAll(coverUriToString(mediaList))
                         binding.chooseAudioResult.text =
@@ -254,7 +254,7 @@ class MediaActivity :
                     }
 
                     MediaTypeEnum.FILE -> {
-                        if (result !is MediaResult.Pick) return@observe
+                        if (result !is MediaResult.Pick) return@bindResults
                         fileList.clear()
                         fileList.addAll(coverUriToString(mediaList))
                         binding.chooseFileResult.text =
@@ -390,8 +390,8 @@ class MediaActivity :
     }
 
     private fun appendWithinMax(
-        target: MutableList<io.coderf.arklab.common.bean.AttachmentBean>,
-        incoming: List<io.coderf.arklab.common.bean.AttachmentBean>,
+        target: MutableList<AttachmentBean>,
+        incoming: List<AttachmentBean>,
         max: Int,
     ) {
         val room = if (max < 0) incoming.size else (max - target.size).coerceAtLeast(0)

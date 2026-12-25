@@ -1,13 +1,32 @@
 # core-db
 
-本地持久化：Room Database / DAO / Entity，以及 Rx / 协程两套 Repository。
+> 当前模块只包含协程数据库栈。Rx 轨见 [mvvm-rx-demo](https://github.com/fzkf9225/mvvm-rx-demo)。
 
-当前版本：**2.1.0**  
-Maven：`io.coderf.arklab.core:db:2.1.0`  
+本地持久化：Room Database / DAO / Entity，以及协程 Repository。
+
+当前版本：**3.0.0**  
+Maven：`io.coderf.arklab.core:db:3.0.0`  
 namespace：`io.coderf.arklab.core.db`  
-配套 KSP：`io.coderf.arklab.room:room-processor:1.2.0`（见 [room-processor/README.md](../room-processor/README.md)）  
-升级说明：[UPGRADE.md](../UPGRADE.md)；Loading 可取消见 [QuickStart.md](../QuickStart.md)
+配套 KSP：`io.coderf.arklab.room:room-processor:1.3.0`（见 [room-processor/README.md](../room-processor/README.md)）  
+升到本预览版见 [MIGRATION-4.0.0.md](../MIGRATION-4.0.0.md)；接入见 [QuickStart.md](../QuickStart.md)
 
+
+
+## 3.0.0 migration
+
+这是一次破坏性的包与源码拆分。当前模块仅包含协程实现。`RoomPagingQuery` 已移至 `bean` 包中。
+
+
+| Previous package | 3.0.0 package | Notes |
+|---|---|---|
+| `io.coderf.arklab.common.dao` | `io.coderf.arklab.core.db.dao` | 基础 DAO、附件 DAO、SQL 辅助工具（SQL helper） |
+| `io.coderf.arklab.common.annotation` (`RoomObservedEntity`) | `io.coderf.arklab.core.db.annotation` | Room KSP 注解 |
+| `io.coderf.arklab.common.converter` | `io.coderf.arklab.core.db.converter` | Room 转换器 |
+| `io.coderf.arklab.common.database` | `io.coderf.arklab.core.db.database` | Attachment database |
+| `io.coderf.arklab.common.repository` (`AttachmentRepositoryImpl`) | `io.coderf.arklab.core.db.repository` | 协程附件辅助工具 |
+| `io.coderf.arklab.core.bean.RoomPagingQuery` | `io.coderf.arklab.core.db.bean.RoomPagingQuery` | 分页查询模型 |
+
+删除：`RoomRepositoryImpl`。协程入口仍是 `RoomDataRepository` / `RoomPagingRepository`。
 ---
 
 ## 2.1.0
@@ -28,7 +47,7 @@ namespace：`io.coderf.arklab.core.db`
 | SQL 拼装 | `appendKeywordToWhere` 空格规范化；`buildKeywordClause` 子句不再带前导空格 |
 
 ```gradle
-implementation 'io.coderf.arklab.core:db:2.1.0'
+implementation 'io.coderf.arklab.core:db:3.0.0'
 ```
 
 ---
@@ -134,7 +153,7 @@ Loading 可取消（配合 **core-base ≥1.9.0**），与网络 `RequestOptions
 附件模型简化（**破坏性**，需配合 **core-base ≥1.7.1**）：
 
 - 删除按 `mainId` / `fieldName` 反向关联业务的 Dao / Repo API
-- 按 `mobileId` / `fileId`（单值、`List`、逗号串）查询 / 删除；`Flowable` / `LiveData` 重载齐全
+- 按 `mobileId` / `fileId`（单值、`List`、逗号串）查询 / 删除
 - `saveOrUpdate(list)`：upsert，**保留**已有 `mobileId`（不再整组删建）
 - `replaceByMobileIds(list, previousIds)`：替换旧 ID 集合并返回最新 csv，便于回写业务字段
 - `AttachmentDatabase` version **3**（`MIGRATION_2_3` 去掉 `mainId`/`fieldName` 列）
@@ -183,7 +202,7 @@ Loading 可取消（配合 **core-base ≥1.9.0**），与网络 `RequestOptions
 ## 职责
 
 - Room 基础设施与通用 Attachment 等表能力
-- Repository：Rx 栈（`common.repository`）与协程栈（`core.db`）**并行独立**
+- Repository：协程栈（`core.db`）
 - Debug 日志：`RoomLog`
 
 ---
@@ -226,19 +245,17 @@ override suspend fun fetchPage(page: Int, pageSize: Int, query: TaskQuery): List
 
 ---
 
-## 两套并行栈（对齐网络层）
+## 协程栈
 
-与 `core-network` 一样：**Rx 旧栈保留，协程新栈独立实现，互不 blocking 桥接**。
-
-| | RxJava3 | 协程（推荐新代码） |
-|--|---------|-------------------|
-| 包 | `io.coderf.arklab.common.repository` | `io.coderf.arklab.core.db` |
-| 仓库 | `RoomRepositoryImpl` | CRUD：`RoomDataRepository`；分页：`RoomPagingRepository` |
-| Dao 返回 | `Completable` / `Single` / `Flowable` | Room 原生 `*Suspend` |
-| 结果形态 | Rx 类型 | `Flow<RequestResult<T>>` |
-| 分页 | `RxRoomPagingSource` | `RoomPagingSource` + `RoomFlowPagingViewModel`（**2.0.4+**） |
-| ViewModel | 继承即可（`IRepository`） | CRUD：`launchRequest`；分页：`RoomFlowPagingViewModel` |
-| Options 错误 UI | 订阅方自行 `showError` | 协程栈 Options 的 UI 字段对 `launchRequest` 生效；分页错误走 Paging |
+| | 协程 |
+|--|------|
+| 包 | `io.coderf.arklab.core.db` |
+| 仓库 | CRUD：`RoomDataRepository`；分页：`RoomPagingRepository` |
+| Dao 返回 | Room 原生 `*Suspend` / 同步 `List` |
+| 结果形态 | `Flow<RequestResult<T>>` |
+| 分页 | `RoomPagingSource` + `RoomFlowPagingViewModel`（数据走 `dataFlow`） |
+| ViewModel | CRUD：`launchRequest`；分页：`RoomFlowPagingViewModel` |
+| Options 错误 UI | Options 的 UI 字段对 `launchRequest` 生效；分页错误走 Paging |
 
 ```kotlin
 // CRUD（非分页）
@@ -331,6 +348,7 @@ repository.findAll(RoomRequestOptions.query(false, true))
 val repo = AttachmentRepositoryImpl(AttachmentDatabase.getInstance(app, dbName).attachmentDao)
 
 // 草稿保存：替换旧附件并回写业务字段
+// items 为 null 表示本字段不更新；空列表表示清空旧附件（含本地文件已不存在的记录）
 bean.attachIds = repo.replaceByMobileIds(images, bean.attachIds)
 
 // 加载
@@ -362,7 +380,7 @@ repo.deleteByMobileIds(bean.attachIds)
 - `ksp` → `:room-processor` **1.2.0**（或同源工程 `project(':room-processor')`）
 
 ```gradle
-implementation 'io.coderf.arklab.core:db:2.1.0'
+implementation 'io.coderf.arklab.core:db:3.0.0'
 ksp 'io.coderf.arklab.room:room-processor:1.2.0'
 // 或本仓库
 implementation project(':core-db')

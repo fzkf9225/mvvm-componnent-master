@@ -1,10 +1,7 @@
 package io.coderf.arklab.ui.viewmodel
 
-import android.app.Application
 import android.content.Context
 import android.net.Uri
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.google.gson.reflect.TypeToken
@@ -17,6 +14,7 @@ import io.coderf.arklab.core.network.upload.UploadConfig
 import io.coderf.arklab.core.request.AppError
 import io.coderf.arklab.core.utils.CollectionUtil
 import io.coderf.arklab.ui.api.MediaUploadConfig
+import io.coderf.arklab.ui.state.FormMediaUploadUiState
 import io.coderf.arklab.ui.bean.UploadItemUi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
@@ -25,17 +23,15 @@ import java.lang.reflect.Type
 
 /**
  * 表单媒体自动上传：经 [MediaUploadConfig.fileApiService.uploader]，
- * 进度以 [RequestResult.Progress] 交给本 ViewModel 更新 UI。
+ * 进度与结果写入 [FormMediaUploadUiState]。
  *
  * @author fz
- * @version 3.0
+ * @version 4.0
  * @since 1.0
  * @created 2026/12/7 11:08
- * @updated 2026/12/17
+ * @updated 2026/12/23
  */
-class FormMediaUploadViewModel(
-    application: Application,
-) : BaseViewModel(application) {
+class FormMediaUploadViewModel : BaseViewModel<FormMediaUploadUiState>(FormMediaUploadUiState()) {
 
     @Volatile
     var uploadUrl: String? = MediaUploadConfig.getInstance().uploadUrl
@@ -47,9 +43,7 @@ class FormMediaUploadViewModel(
             )
     }
 
-    private val _uploadStatus = MutableLiveData<UploadItemUi>()
-    val uploadStatus: LiveData<UploadItemUi> = _uploadStatus
-
+    /** 上传一批附件；[context] 仅用于解析 Uri，不保存在 ViewModel。 */
     fun uploadAttachments(context: Context, attachments: List<AttachmentBean>?) {
         if (CollectionUtil.isEmpty(attachments)) {
             return
@@ -114,23 +108,16 @@ class FormMediaUploadViewModel(
     }
 
     private fun emitStatus(mobileId: String?, status: UploadStatusEnum, message: String) {
-        val ui = UploadItemUi(mobileId, status, message)
-        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
-            _uploadStatus.value = ui
-        } else {
-            _uploadStatus.postValue(ui)
-        }
+        updateState { it.copy(lastUpload = UploadItemUi(mobileId, status, message)) }
     }
 
-    class Factory(
-        private val application: Application,
-    ) : ViewModelProvider.Factory {
+    class Factory : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (!modelClass.isAssignableFrom(FormMediaUploadViewModel::class.java)) {
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
             }
-            return FormMediaUploadViewModel(application) as T
+            return FormMediaUploadViewModel() as T
         }
     }
 

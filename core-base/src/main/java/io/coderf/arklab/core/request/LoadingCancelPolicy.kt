@@ -6,7 +6,7 @@ package io.coderf.arklab.core.request
  * 由 [io.coderf.arklab.core.bean.RequestOptions] /
  * [io.coderf.arklab.common.bean.ApiRequestOptions] /
  * [io.coderf.arklab.common.bean.RoomRequestOptions] 声明，
- * 经 [io.coderf.arklab.common.base.NetworkRequestUiHost] 下发到 Dialog。
+ * 经 [io.coderf.arklab.core.ui.state.ScreenChrome] 下发到 Dialog。
  * 用户取消后由页面回调 [io.coderf.arklab.common.base.BaseViewModel.cancelUiRequests]，
  * 不反向侵入 Repository。
  *
