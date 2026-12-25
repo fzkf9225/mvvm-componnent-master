@@ -38,6 +38,7 @@ import io.coderf.arklab.common.widget.recyclerview.FullyGridLayoutManager;
 import io.coderf.arklab.common.widget.recyclerview.GridSpacingItemDecoration;
 import io.coderf.arklab.media.enums.MediaPickerTypeEnum;
 import io.coderf.arklab.ui.R;
+import io.coderf.arklab.ui.api.FormPickConfig;
 import io.coderf.arklab.ui.api.FormUiConfig;
 import io.coderf.arklab.ui.api.MediaUploadConfig;
 import io.coderf.arklab.ui.enums.LabelTextStyleEnum;
@@ -244,7 +245,7 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
      * 媒体选择器类型，默认 [MediaPickerTypeEnum.PICK]
      */
     @NonNull
-    protected MediaPickerTypeEnum chooseType = MediaPickerTypeEnum.PICK;
+    protected MediaPickerTypeEnum chooseType = FormPickConfig.INSTANCE.getPickType();
     /**
      * 是否调用uri的持久化权限takeUriPermission，默认为true
      */
@@ -361,7 +362,7 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
         requireUriPermission = typedArray.getBoolean(R.styleable.FormUI_requireUriPermission, true);
         protocolDialog = typedArray.getBoolean(R.styleable.FormUI_protocolDialog, true);
         chooseType = MediaPickerTypeEnum.fromValue(
-                typedArray.getInt(R.styleable.FormUI_chooseType, MediaPickerTypeEnum.PICK.value));
+                typedArray.getInt(R.styleable.FormUI_chooseType, FormPickConfig.INSTANCE.getPickType().value));
         labelTextColor = typedArray.getColor(R.styleable.FormUI_labelTextColor, ThemeAttrs.onSurface(ctx));
         bottomBorder = typedArray.getBoolean(R.styleable.FormUI_bottomBorder, true);
         formLabelTextSize = typedArray.getDimension(R.styleable.FormUI_formLabelTextSize, defLabelSize);
