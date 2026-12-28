@@ -182,14 +182,14 @@ class MediaBuilder {
     private var videoType: Array<String>? = null
 
     /**
-     * 是否将拍摄的图片和视频保存到公共目录，默认 true（与历史宿主行为一致）。
+     * 是否将拍摄的图片和视频保存到公共目录。默认取 [MediaGlobalConfig.isSavePublicPath]。
      */
-    private var savePublicPath: Boolean = true
+    private var savePublicPath: Boolean = MediaGlobalConfig.isSavePublicPath()
 
     /**
-     * 是否显示加载dialog
+     * 是否显示加载 dialog。默认取 [MediaGlobalConfig.isShowLoading]。
      */
-    private var showLoading: Boolean = true
+    private var showLoading: Boolean = MediaGlobalConfig.isShowLoading()
 
     /**
      * 图片子目录
@@ -227,9 +227,9 @@ class MediaBuilder {
     private var fileSelectedListener: MediaListener? = null
 
     /**
-     * 是否展示请求权限前的dialog
+     * 是否展示请求权限前的 dialog。默认取 [MediaGlobalConfig.isShowPermissionDialog]。
      */
-    private var isShowPermissionDialog: Boolean = true
+    private var isShowPermissionDialog: Boolean = MediaGlobalConfig.isShowPermissionDialog()
 
     /**
      * 请求权限前的dialog确认按钮文字颜色
@@ -274,17 +274,18 @@ class MediaBuilder {
     private var hasPermissionNegativeTextColor: Boolean = false
 
     /**
-     * 选择器类型，默认 [MediaPickerTypeEnum.PICK]（与 Hilt MediaModule / Form 一致）。
+     * 选择器类型。默认取 [MediaGlobalConfig.getChooseType]（与 Form / Hilt 一致）。
      */
-    private var chooseType: MediaPickerTypeEnum = MediaPickerTypeEnum.PICK
+    private var chooseType: MediaPickerTypeEnum = MediaGlobalConfig.getChooseType()
 
     /** 半屏相册的列数、原图、合并、发送按钮等展示配置 */
     private var albumSheetConfig: AlbumSheetConfig = AlbumSheetConfig()
 
     /**
-     * 系统相机拍照完成后是否写入姿态/GPS 等到 EXIF（失败则跳过，不影响回调）
+     * 系统相机拍照完成后是否写入姿态/GPS 等到 EXIF（失败则跳过，不影响回调）。
+     * 默认取 [MediaGlobalConfig.isWriteCaptureExifMetadata]。
      */
-    private var writeCaptureExifMetadata: Boolean = false
+    private var writeCaptureExifMetadata: Boolean = MediaGlobalConfig.isWriteCaptureExifMetadata()
 
     /**
      * 开启拍照 EXIF 时，是否在打开相机前申请定位权限（用于写入经纬度/海拔）
@@ -833,7 +834,7 @@ class MediaBuilder {
 
     /**
      * 选择类型，枚举 [MediaPickerTypeEnum]。
-     * 默认 [MediaPickerTypeEnum.PICK]（Photo Picker）；[MediaPickerTypeEnum.DEFAULT] 为 OPEN_DOCUMENT。
+     * 默认 [MediaPickerTypeEnum.PICK]（Photo Picker）；[MediaPickerTypeEnum.DOCUMENT] 为 OPEN_DOCUMENT / 经典选图。
      */
     fun setChooseType(chooseType: MediaPickerTypeEnum): MediaBuilder {
         this.chooseType = chooseType

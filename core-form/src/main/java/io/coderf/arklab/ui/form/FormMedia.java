@@ -38,7 +38,7 @@ import io.coderf.arklab.common.widget.recyclerview.FullyGridLayoutManager;
 import io.coderf.arklab.common.widget.recyclerview.GridSpacingItemDecoration;
 import io.coderf.arklab.media.enums.MediaPickerTypeEnum;
 import io.coderf.arklab.ui.R;
-import io.coderf.arklab.ui.api.FormPickConfig;
+import io.coderf.arklab.ui.api.FormMediaGlobalConfig;
 import io.coderf.arklab.ui.api.FormUiConfig;
 import io.coderf.arklab.ui.api.MediaUploadConfig;
 import io.coderf.arklab.ui.enums.LabelTextStyleEnum;
@@ -113,7 +113,8 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
      */
     protected float formTextSize;
     /**
-     * 系统相机拍照完成后是否写入姿态/GPS 等到 EXIF（失败则跳过，不影响回调）
+     * 系统相机拍照完成后是否写入姿态/GPS 等到 EXIF（失败则跳过，不影响回调）。
+     * 默认取 [FormMediaGlobalConfig]。
      */
     protected boolean writeCaptureExifMetadata;
     /**
@@ -221,10 +222,10 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
      */
     protected AttachmentPreviewConfigureListener previewConfigureListener;
     /**
-     * 列表/宫格小图是否优先加载缩略图，默认为 true；无缩略图时回退 path。
-     * 大图预览、上传等仍使用原图 path。
+     * 列表/宫格小图是否优先加载缩略图；无缩略图时回退 path。
+     * 大图预览、上传等仍使用原图 path。默认取 [FormMediaGlobalConfig]。
      */
-    protected boolean preferThumbnail = true;
+    protected boolean preferThumbnail = FormMediaGlobalConfig.isPreferThumbnail();
     /**
      * 九宫格是否显示实况角标，默认 false；大图预览 Live 角标不受此开关影响。
      */
@@ -238,16 +239,17 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
      */
     protected String[] fileType = null;
     /**
-     * 是否显示协议dialog
+     * 是否显示协议 dialog。默认取 [FormMediaGlobalConfig]。
      */
     protected boolean protocolDialog;
     /**
-     * 媒体选择器类型，默认 [MediaPickerTypeEnum.PICK]
+     * 媒体选择器类型，默认取 [FormMediaGlobalConfig]
      */
     @NonNull
-    protected MediaPickerTypeEnum chooseType = FormPickConfig.INSTANCE.getPickType();
+    protected MediaPickerTypeEnum chooseType = FormMediaGlobalConfig.getChooseType();
     /**
-     * 是否调用uri的持久化权限takeUriPermission，默认为true
+     * 是否调用 uri 的持久化权限 takePersistableUriPermission。
+     * 默认取 [FormMediaGlobalConfig]。
      */
     protected boolean requireUriPermission;
     /**
@@ -358,11 +360,18 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
         if (typedArray.hasValue(R.styleable.FormUI_formEditable)) {
             formEditable = typedArray.getBoolean(R.styleable.FormUI_formEditable, true);
         }
-        writeCaptureExifMetadata = typedArray.getBoolean(R.styleable.FormUI_writeCaptureExifMetadata, true);
-        requireUriPermission = typedArray.getBoolean(R.styleable.FormUI_requireUriPermission, true);
-        protocolDialog = typedArray.getBoolean(R.styleable.FormUI_protocolDialog, true);
+        writeCaptureExifMetadata = typedArray.getBoolean(
+                R.styleable.FormUI_writeCaptureExifMetadata,
+                FormMediaGlobalConfig.isWriteCaptureExifMetadata());
+        requireUriPermission = typedArray.getBoolean(
+                R.styleable.FormUI_requireUriPermission,
+                FormMediaGlobalConfig.isRequireUriPermission());
+        protocolDialog = typedArray.getBoolean(
+                R.styleable.FormUI_protocolDialog,
+                FormMediaGlobalConfig.isProtocolDialog());
         chooseType = MediaPickerTypeEnum.fromValue(
-                typedArray.getInt(R.styleable.FormUI_chooseType, FormPickConfig.INSTANCE.getPickType().value));
+                typedArray.getInt(R.styleable.FormUI_chooseType,
+                        FormMediaGlobalConfig.getChooseType().value));
         labelTextColor = typedArray.getColor(R.styleable.FormUI_labelTextColor, ThemeAttrs.onSurface(ctx));
         bottomBorder = typedArray.getBoolean(R.styleable.FormUI_bottomBorder, true);
         formLabelTextSize = typedArray.getDimension(R.styleable.FormUI_formLabelTextSize, defLabelSize);
@@ -402,7 +411,9 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
                 ctx.getResources().getDimension(R.dimen.form_required_start_margin));
         labelTextStyle = typedArray.getInt(R.styleable.FormUI_labelTextStyle, LabelTextStyleEnum.NORMAL.value);
 
-        preferThumbnail = typedArray.getBoolean(R.styleable.FormUI_preferThumbnail, true);
+        preferThumbnail = typedArray.getBoolean(
+                R.styleable.FormUI_preferThumbnail,
+                FormMediaGlobalConfig.isPreferThumbnail());
         showLiveBadge = typedArray.getBoolean(R.styleable.FormUI_showLiveBadge, false);
         if (typedArray.hasValue(R.styleable.FormUI_placeholderImage)) {
             placeholderImage = typedArray.getDrawable(R.styleable.FormUI_placeholderImage);

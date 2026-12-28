@@ -10,6 +10,7 @@ import io.coderf.arklab.common.api.Config;
 import io.coderf.arklab.common.api.DefaultActivityLifecycleCallback;
 import io.coderf.arklab.common.inter.ErrorService;
 import io.coderf.arklab.demo.BuildConfig;
+import io.coderf.arklab.ui.api.FormMediaGlobalConfig;
 import io.coderf.arklab.webview.bridge.info.WebViewHostInfo;
 import io.coderf.arklab.demo.webview.DemoWebViewHostInfoProvider;
 import io.coderf.arklab.gnss.api.GpsSettingConfig;
@@ -54,6 +55,8 @@ public class ApplicationHelper extends BaseApplication {
         WebViewHostInfo.install(new DemoWebViewHostInfoProvider());
         // Config.init 已打开加密 MMKV；此处一次性迁明文敏感 key（token/账号密码/UserInfo）
         UserAccountHelper.migrateSecureStorageOnce();
+        // 表单默认写 EXIF，内部同样写到 MediaGlobalConfig，方法：MediaGlobalConfig.setWriteCaptureExifMetadata(true)同理，二者选一即可
+        FormMediaGlobalConfig.setWriteCaptureExifMetadata(true);
 
         GpsSettingConfig.getInstance()
                 .init(this)

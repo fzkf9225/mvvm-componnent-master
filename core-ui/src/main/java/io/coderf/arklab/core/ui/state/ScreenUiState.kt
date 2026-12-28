@@ -2,8 +2,10 @@ package io.coderf.arklab.core.ui.state
 
 /**
  * 屏幕状态约定：每个页面的 UiState 都必须带 [chrome]。
- *
  * ViewModel 更新业务字段时保留 chrome；框架更新 Loading / Toast / 导航时只改 chrome。
+ *
+ * 这些变化都由 ScreenChromeController.snapshot() 生成，再通过 withChrome 写回 uiState。
+ * 所以它不是“传一次就定死”，而是 UDF 里壳层状态的那一块，会频繁被替换。
  *
  * @author fz
  * @version 1.0

@@ -9,14 +9,14 @@ import io.coderf.arklab.core.ui.state.UiRoute
 /**
  * 宿主提供 chrome 渲染所需的 UI 能力。
  *
- * 宿主自身就是 Loading / 错误出口，因此直接实现 [RequestUi]；
- * [ScreenChromeBinder] 按 `uiState.chrome` 调用这些方法。
+ * 实现 [RequestUi] 仅用于画遮罩与错误；[ScreenChromeBinder] 按 `uiState.chrome` 调用这些方法。
+ * 业务页面应通过 collect `uiState` + [renderScreen] 工作，而不是直接把本接口当请求绑定入口。
  *
  * @author fz
  * @version 1.1
  * @since 1.0
  * @created 2026/12/23 11:04
- * @updated 2026/12/25
+ * @updated 2026/12/27
  */
 interface ScreenChromeHost : RequestUi {
     /** 当前是否适合弹 Dialog / Toast / 跳转。 */

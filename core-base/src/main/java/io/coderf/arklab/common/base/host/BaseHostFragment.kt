@@ -38,7 +38,6 @@ import javax.inject.Inject
  * @since 1.8
  */
 abstract class BaseHostFragment<VM : BaseViewModel<*>> : Fragment(),
-    RequestUi,
     AuthManager.AuthCallback,
     ScreenChromeHost {
 

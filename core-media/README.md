@@ -4,8 +4,8 @@
 
 | 项 | 值                                    |
 |----|--------------------------------------|
-| 当前版本 | **5.0.0**                            |
-| Maven | `io.coderf.arklab.media:media:5.0.0` |
+| 当前版本 | **5.0.1**                            |
+| Maven | `io.coderf.arklab.media:media:5.0.1` |
 | namespace | `io.coderf.arklab.media`             |
 | Gradle 模块 | `:core-media`（原 `:commonmedia`）      |
 
@@ -98,14 +98,14 @@ MediaHelper mediaHelper = new MediaBuilder(this)
 拍照 / 压缩默认写入 `Pictures/{folder}/image`、`Movies/{folder}/video`。`folder` 按下面顺序解析：
 
 1. 控件或 `MediaBuilder.setDefaultImageSubPath` / `setDefaultVideoSubPath`、Form 的 `app:saveSubPath`
-2. Application 全局配置：`Config.setFolderName("uacs")` 或 `MediaConfig.setFolderName("uacs")`
+2. Application 全局配置：`Config.setFolderName("uacs")` 或 `MediaGlobalConfig.setFolderName("uacs")`
 3. 包名最后一段，例如 `cn.com.uacs.dlap.serm` → `serm`
 
 ```java
 // Application.onCreate
 Config.getInstance().setFolderName("uacs");
 // 或只接 media 时：
-MediaConfig.setFolderName("uacs");
+MediaGlobalConfig.setFolderName("uacs");
 ```
 
 
@@ -148,7 +148,9 @@ MediaUiStateBinder.bindResults(this, mediaHelper, result -> {
 });
 ```
 
-同一宿主需要创建多个独立 `MediaHelper` 时，为每个 builder 配置不同的 `setMediaSessionKey()`；核心表单控件会使用稳定的 Activity Result 前缀生成独立会话 key。页面可直接收集 `mediaHelper.getUiState()` 并将模块状态汇总到自己的页面 UiState。
+同一宿主需要创建多个独立 `MediaHelper` 时，为每个 builder 配置不同的 `setMediaSessionKey()`；核心表单控件会使用稳定的 Activity Result 前缀生成独立会话 key。
+
+**与页面 uiState 的边界：** 媒体会话状态独立于页面 `ScreenUiState`。优先用 `MediaUiStateBinder.bindResults`（回调后按事件 ID 消费）；仅在确需把结果写入页面字段时，在回调里更新页面 ViewModel，避免对同一结果流再 `collect getUiState()` 导致重复处理。压缩进行中的进度/失败由会话 uiState 维护，一般不必打进 `ScreenChrome.overlay`（除非产品明确要求全屏遮罩）。
 
 ### 5. Gateway（业务侧）
 
@@ -192,6 +194,11 @@ mediaGateway.previewImages(uris, startIndex = 0)
 ---
 
 ## 版本变更
+
+
+### 5.0.1 — 2026-12-28
+- 新增全局配置类`MediaGlobalConfig`，单个控件实例可单独配置优先级高于此全局配置
+- 选图模式`MediaPickerTypeEnum`原`DEFAULT`修改为`DOCUMENT`，但对应的值并不会变，如果你不指定此模式的话无需适配 
 
 ### 5.0.0 — 2026-12-24
 

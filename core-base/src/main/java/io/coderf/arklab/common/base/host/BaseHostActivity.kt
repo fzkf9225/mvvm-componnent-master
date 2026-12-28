@@ -63,7 +63,6 @@ import javax.inject.Inject
  * @since 1.8
  */
 abstract class BaseHostActivity<VM : BaseViewModel<*>> : AppCompatActivity(),
-    RequestUi,
     AuthManager.AuthCallback,
     ScreenChromeHost {
 

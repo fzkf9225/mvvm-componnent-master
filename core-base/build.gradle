@@ -114,7 +114,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.core'
                 artifactId = 'base'
-                version = '4.0.0'
+                version = '4.0.1'
             }
         }
         repositories {

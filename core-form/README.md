@@ -4,8 +4,8 @@
 
 | 项 | 值                               |
 |----|---------------------------------|
-| 当前版本 | **5.0.0**                       |
-| Maven | `io.coderf.arklab.ui:ui:5.0.0`  |
+| 当前版本 | **5.0.1**                       |
+| Maven | `io.coderf.arklab.ui:ui:5.0.1`  |
 | namespace | `io.coderf.arklab.ui`           |
 | Gradle 模块 | `:core-form`（原 `:commonui`）     |
 
@@ -17,6 +17,8 @@
 ---
 
 ## 版本
+### 5.0.1 — 2026-12-28
+- 新增全局配置工具类`FormMediaGlobalConfig`，单个实例优先级高于此配置
 
 ### 5.0.0 — 2026-12-24
 
@@ -57,6 +59,16 @@ FormMediaUploadBinder.bind(owner, viewModel, context) { uploadItem ->
 ```
 
 `FormMediaUploadUiState` 实现 `ScreenUiState`。上传 ViewModel 的 `chrome` 可由表单 binder 委托页面的 `ScreenChromeHost` 渲染；页面自己的 `ScreenUiState` 仍由页面 ViewModel 持有。
+
+### 复合页约定（页面 VM + 上传 + 选图）
+
+| 状态来源 | 职责 |
+|----------|------|
+| 页面 `BaseViewModel.uiState` | 业务字段 + **页面级** chrome（进页加载、提交） |
+| `FormMediaUploadViewModel.uiState` | 单条上传进度；`FormMediaUploadBinder` 可用 `bindChromeOnly` 把上传 chrome 挂到页面宿主，避免业务再写一套 Loading |
+| `MediaHelper` / 会话 uiState | 选择、压缩、水印结果；优先 `MediaUiStateBinder`（Form 控件内部已接好） |
+
+同一页不要对**同一条**媒体结果既走 Binder 又手动 `collect mediaHelper.uiState`。需要汇总到页面字段时，在 Binder 回调里 `updateState` 即可。
 
 ### 媒体结果协议
 

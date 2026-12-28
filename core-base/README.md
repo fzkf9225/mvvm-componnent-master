@@ -2,20 +2,26 @@
 
 框架核心 UI / MVVM 基座：Activity / Fragment / ViewModel、历史 widget、helper，以及 **common 体系的资源与 Binding**（R 包名保持 `io.coderf.arklab.common`）。
 
-当前版本：**4.0.0**  
-Maven：`io.coderf.arklab.core:base:4.0.0`  
+当前版本：**4.0.1**  
+Maven：`io.coderf.arklab.core:base:4.0.1`  
 namespace：`io.coderf.arklab.common`
 
 > 注意：本模块 ≠ Demo case 的 Gradle `:base`。Maven 坐标是 `core:base`，对应工程模块是 **`:core-base`**。  
 > 升到本预览版见 [MIGRATION-4.0.0.md](../MIGRATION-4.0.0.md)；接入见 [QuickStart.md](../QuickStart.md)。
 
 ---
+
+## 4.0.1
+
+- 优化一些注释和代码写法
+
 ## 4.0.0
 
 破坏性：页面统一由 `BaseViewModel<S : ScreenUiState>` 的 `uiState` 驱动。宿主收集状态并渲染 `ScreenChrome`，页面通过 `render(state)` 绘制业务内容；不再使用 `NetworkRequestUiHost` / `NetworkRequestUiBinder` 作为新页面绑定入口。
 
 - 迁移步骤见 [MIGRATION-4.0.0.md](../MIGRATION-4.0.0.md)
 - 请求 Loading、错误提示和路由由 ViewModel 写入 `ScreenChrome`，由宿主统一消费
+- **主路径**用 `launchRequest` 自动管理 Loading 票据；`openLoading` / `closeLoading` 仅用于非 `launchRequest` 场景（如扫码解码遮罩），业务默认不要手搓
 - `PagingData` 仍走 `dataFlow`，不放入页面 `StateFlow`
 - `EmptyUiState` 用于无业务字段页面；有页面字段时定义本页 UiState
 - 防连点：`RxView` / `RxMenuView` 改为 `ClickView` / `MenuClickView`，回调 `androidx.core.util.Consumer`，返回 `ClickDisposable`

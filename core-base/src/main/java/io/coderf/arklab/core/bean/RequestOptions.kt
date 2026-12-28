@@ -3,7 +3,8 @@ package io.coderf.arklab.core.bean
 import io.coderf.arklab.core.request.LoadingCancelPolicy
 
 /**
- * RequestUi 驱动的 UI / 错误交付选项。
+ * `launchRequest` 的 Loading / 错误交付选项（写入 [io.coderf.arklab.core.ui.state.ScreenChrome]，
+ * 由宿主渲染；不是旧版「bind RequestUi Host」入口）。
  *
  * 仅供 [io.coderf.arklab.common.base.BaseViewModel.launchRequest] /
  * `collectSuccess` / `collectRequest` / `awaitSuccess` / `awaitRequest` 使用。
@@ -20,16 +21,16 @@ import io.coderf.arklab.core.request.LoadingCancelPolicy
  *
  * ## 场景工厂（推荐简单场景直接用）
  *
- * | 场景 | 推荐 | Loading | 错误进 Host | Toast | 取消策略 |
- * |------|------|---------|-------------|-------|----------|
+ * | 场景 | 推荐 | Loading | 错误进 chrome | Toast | 取消策略 |
+ * |------|------|---------|---------------|-------|----------|
  * | 普通进页 / 按钮，不可取消 | [defaults] | 有 | 是 | 是 | None |
  * | 可取消，取消后留在当前页 | [cancellable] | 有 | 是 | 是 | CancelRequest |
  * | 可取消，取消后离开当前页 | [cancellableExit] | 有 | 是 | 是 | CancelRequestAndExit |
  * | 不要转圈，失败仍提示 | [noLoading] | 无 | 是 | 是 | None |
- * | 不要转圈，失败也不走 Host | [silent] | 无 | **否** | — | None |
+ * | 不要转圈，失败也不进 chrome | [silent] | 无 | **否** | — | None |
  * | 要 Loading，但不弹 Toast | [noToast] | 有 | 是 | **否** | None |
  *
- * **[noLoading] 与 [silent] 易混**：前者只关 Loading，错误仍 Toast / Host；后者连错误 UI 一并关闭
+ * **[noLoading] 与 [silent] 易混**：前者只关 Loading，错误仍 Toast / chrome；后者连错误 UI 一并关闭
  * （适合本地草稿、自管 onError、或明确挂静默通道的场景）。不要把「不要转圈」写成 [silent]。
  *
  * ## 组合（工厂是起点，不是互斥终点）
@@ -72,17 +73,17 @@ data class RequestOptions(
      */
     val loadingCancelPolicy: LoadingCancelPolicy = LoadingCancelPolicy.None,
     /**
-     * 是否把业务错误交给 Host 展示（`collectSuccess` / `collectRequest` /
+     * 是否把业务错误写入 chrome 并由宿主展示（`collectSuccess` / `collectRequest` /
      * `awaitSuccess` / `awaitRequest` 生效）。
      */
     val deliverErrorToUi: Boolean = true,
     /**
-     * 是否弹出错误 Toast（仅 Host 路径生效）。
+     * 是否弹出错误 Toast（仅 chrome → 宿主路径生效）。
      * 仅在 [deliverErrorToUi] 为 true 时生效；为 false 时仍会走 showError，但文案置空以免弹 Toast。
      */
     val showErrorToast: Boolean = true,
     /**
-     * 覆盖错误 Toast 文案；null / 空则用服务端或转换后的原文（仅 Host 路径生效）。
+     * 覆盖错误 Toast 文案；null / 空则用服务端或转换后的原文（仅 chrome → 宿主路径生效）。
      */
     val errorToastMessage: String? = null
 ) {
@@ -95,7 +96,7 @@ data class RequestOptions(
         private var enableDynamicEllipsis: Boolean = true
         /** Loading 用户取消策略 */
         private var loadingCancelPolicy: LoadingCancelPolicy = LoadingCancelPolicy.None
-        /** 是否把业务错误交给 RequestUi 展示 */
+        /** 是否把业务错误写入 chrome 并由宿主展示 */
         private var deliverErrorToUi: Boolean = true
         /** 是否弹出错误 Toast */
         private var showErrorToast: Boolean = true
@@ -128,16 +129,16 @@ data class RequestOptions(
         fun defaults() = RequestOptions()
 
         /**
-         * 不展示 Loading；错误仍交给 Host（含 Toast）。
+         * 不展示 Loading；错误仍写入 chrome（含 Toast）。
          * 适用于附属请求、后台刷新、驾驶舱拉数等「不要转圈但失败要提示」的场景。
          *
-         * 与 [silent] 不同：silent 会关闭 [deliverErrorToUi]，失败不进 Host。
+         * 与 [silent] 不同：silent 会关闭 [deliverErrorToUi]，失败不进 chrome。
          */
         @JvmStatic
         fun noLoading() = RequestOptions(showLoading = false)
 
         /**
-         * 静默请求：不展示 loading，也不把错误交给 RequestUi（无 Toast / onErrorCode）。
+         * 静默请求：不展示 loading，也不把错误写入 chrome（无 Toast / 错误出口）。
          * 适用于本地草稿、自管 onError、或明确挂静默通道的场景。
          *
          * 「只要不要转圈、失败仍要提示」请用 [noLoading]，不要用本方法。

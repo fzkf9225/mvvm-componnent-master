@@ -10,43 +10,43 @@ package io.coderf.arklab.media.enums
  * @updated 2026/12/7
  */
 enum class MediaPickerTypeEnum(
-    @JvmField val describe: String,
+    @JvmField val code: String,
     @JvmField val value: Int,
 ) {
-    /** 默认的选择器 */
-    DEFAULT("default", 0),
+    /** 默认的选择器，旧版选图	经典选图 / 系统选图 */
+    DOCUMENT("document", 0),
 
-    /** 新版 Pick 选择器 */
+    /** 新版 Pick 选择器，当前默认的 Pick 选图模式 */
     PICK("pick", 1),
 
     /**
      * 自研半屏相册。
-     * 仅在调用方显式指定时生效，[MediaBuilder] 默认仍是 [PICK]。
+     * 仅在调用方显式指定时生效，[MediaBuilder] 默认仍是 [PICK]。微信式半屏相册，强调交互形态
      */
     SHEET("sheet", 2);
 
     companion object {
         @JvmStatic
-        fun getValue(describe: String?): Int {
-            if (describe == null) {
-                return DEFAULT.value
+        fun getValue(code: String?): Int {
+            if (code == null) {
+                return PICK.value
             }
             for (item in entries) {
-                if (item.describe.equals(describe, ignoreCase = true)) {
+                if (item.code.equals(code, ignoreCase = true)) {
                     return item.value
                 }
             }
-            return DEFAULT.value
+            return PICK.value
         }
 
         @JvmStatic
         fun getDescribe(value: Int): String {
             for (item in entries) {
                 if (item.value == value) {
-                    return item.describe
+                    return item.code
                 }
             }
-            return DEFAULT.describe
+            return PICK.code
         }
 
         /**
@@ -56,6 +56,20 @@ enum class MediaPickerTypeEnum(
         fun fromValue(value: Int): MediaPickerTypeEnum {
             for (item in entries) {
                 if (item.value == value) {
+                    return item
+                }
+            }
+            return PICK
+        }
+
+        /**
+         * 与 FormUI `chooseType` 枚举值互转；未知值回落 [PICK]（与 Form / MediaBuilder 默认一致）。
+         */
+        @JvmStatic
+        fun fromCode(code: String?): MediaPickerTypeEnum {
+            if(code.isNullOrBlank()) return PICK
+            for (item in entries) {
+                if (item.code == code) {
                     return item
                 }
             }

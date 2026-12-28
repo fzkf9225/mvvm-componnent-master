@@ -1,21 +1,22 @@
 package io.coderf.arklab.core.request
 
 /**
- * 页面 Loading / 错误渲染出口。
+ * 宿主侧 Loading / 错误的**渲染出口**（由 [io.coderf.arklab.common.base.host.ScreenChromeBinder]
+ * 根据 `uiState.chrome` 调用）。
  *
- * 宿主 collect `uiState.chrome` 后调用本接口画遮罩和错误。
- * 框架默认由 [io.coderf.arklab.common.base.host.BaseHostActivity] /
- * [io.coderf.arklab.common.base.host.BaseHostFragment] 实现。
+ * 页面主路径是 collect `uiState`，不要把本接口理解成「再 bind 一套 Host」。
+ * 默认由 [io.coderf.arklab.common.base.host.BaseHostActivity] /
+ * [io.coderf.arklab.common.base.host.BaseHostFragment] 经 [io.coderf.arklab.common.base.host.ScreenChromeHost] 实现。
  *
  * @author fz
  * @version 2.3
  * @since 1.0
  * @created 2026/8/27 15:07
- * @updated 2026/12/25
+ * @updated 2026/12/27
  */
 interface RequestUi {
     /**
-     * 展示 Loading（默认不可取消，兼容旧调用）。
+     * 展示 Loading（默认不可取消）。
      *
      * @param message 加载文案
      * @param enableDynamicEllipsis 是否尾部动态省略号
@@ -24,7 +25,7 @@ interface RequestUi {
 
     /**
      * 展示 Loading，并声明用户取消策略。
-     * 默认实现转调两参版本（忽略 [cancelPolicy]），旧实现无需改动；
+     * 默认实现转调两参版本（忽略 [cancelPolicy]）；
      * Host / BaseActivity / BaseFragment 会覆盖以真正传递策略。
      *
      * @param message 加载文案
