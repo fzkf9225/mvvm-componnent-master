@@ -223,6 +223,9 @@ class AlbumSheetDialog(
             expandView
         ).forEach { bindHeaderDrag(it) }
         originalGroup.visibility = if (config.showOriginal) View.VISIBLE else View.GONE
+        originalView.isChecked = config.resolveOriginalChecked()
+        originalView.isEnabled = config.originalEditable
+        originalView.isClickable = config.originalEditable
         originalView.setOnCheckedChangeListener { _, _ -> refreshActions() }
         sendView.setOnClickListener { send() }
         applySendSize()
@@ -698,7 +701,11 @@ class AlbumSheetDialog(
         }
         val result = AlbumSheetResult(
             uris = selected.values.map { it.uri },
-            original = config.showOriginal && originalView.isChecked,
+            original = if (config.showOriginal) {
+                originalView.isChecked
+            } else {
+                config.resolveOriginalChecked()
+            },
             mergeDisplay = mergeView.isVisible && mergeView.isChecked,
         )
         dismiss()

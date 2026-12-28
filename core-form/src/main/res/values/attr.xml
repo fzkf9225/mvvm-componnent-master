@@ -290,6 +290,14 @@
             <!--自研半屏相册-->
             <enum name="sheet" value="2" />
         </attr>
+        <!--半屏是否显示原图开关；未设置时跟随 AlbumSheetConfig / 全局默认-->
+        <attr name="showOriginal" format="boolean"/>
+        <!--半屏原图默认是否勾选；未设置时跟随配置，再未指定则按 compress 推导-->
+        <attr name="originalChecked" format="boolean"/>
+        <!--半屏原图开关显示时是否允许修改；false 时冻结默认勾选态-->
+        <attr name="originalEditable" format="boolean"/>
+        <!--半屏是否允许出现「合并展示」；未设置时跟随 AlbumSheetConfig / 全局默认-->
+        <attr name="showMerge" format="boolean"/>
         <!--媒体选择总数显示提示文字的大小-->
         <attr name="formCountLabelTextSize" format="dimension"/>
         <!--媒体选择总数显示提示文字颜色-->

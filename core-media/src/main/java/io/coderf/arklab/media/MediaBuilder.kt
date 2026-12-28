@@ -278,8 +278,14 @@ class MediaBuilder {
      */
     private var chooseType: MediaPickerTypeEnum = MediaGlobalConfig.getChooseType()
 
-    /** 半屏相册的列数、原图、合并、发送按钮等展示配置 */
-    private var albumSheetConfig: AlbumSheetConfig = AlbumSheetConfig()
+    /** 半屏相册的列数、原图、合并、发送按钮等展示配置。默认取 [MediaGlobalConfig.getAlbumSheetConfig]。 */
+    private var albumSheetConfig: AlbumSheetConfig = MediaGlobalConfig.getAlbumSheetConfig()
+
+    /**
+     * 半屏未勾选原图时是否走压缩。
+     * 默认 true；Form 在 `compress=false` 时会关掉，避免取消勾选原图后仍被压。
+     */
+    private var sheetCompressEnabled: Boolean = true
 
     /**
      * 系统相机拍照完成后是否写入姿态/GPS 等到 EXIF（失败则跳过，不影响回调）。
@@ -845,11 +851,23 @@ class MediaBuilder {
      * 半屏相册展示配置。只影响 [MediaPickerTypeEnum.SHEET] 和 openSheet*，不改变默认选图方式。
      */
     fun setAlbumSheetConfig(config: AlbumSheetConfig?): MediaBuilder {
-        this.albumSheetConfig = config ?: AlbumSheetConfig()
+        this.albumSheetConfig = config ?: MediaGlobalConfig.getAlbumSheetConfig()
         return this
     }
 
     fun getAlbumSheetConfig(): AlbumSheetConfig = albumSheetConfig
+
+    /**
+     * 半屏未勾选「原图」时是否压缩。
+     * 默认 true，与历史半屏行为一致；Form 关闭压缩时应设为 false。
+     */
+    fun setSheetCompressEnabled(enabled: Boolean): MediaBuilder {
+        this.sheetCompressEnabled = enabled
+        return this
+    }
+
+    /** 半屏未勾选原图时是否压缩。 */
+    fun isSheetCompressEnabled(): Boolean = sheetCompressEnabled
 
     /**
      * 设置水印文字

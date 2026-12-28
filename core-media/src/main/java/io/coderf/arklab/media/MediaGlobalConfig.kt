@@ -2,6 +2,7 @@ package io.coderf.arklab.media
 
 import io.coderf.arklab.core.utils.FileUtil
 import io.coderf.arklab.media.enums.MediaPickerTypeEnum
+import io.coderf.arklab.media.sheet.AlbumSheetConfig
 
 /**
  * core-media 进程级全局默认配置。
@@ -19,10 +20,10 @@ import io.coderf.arklab.media.enums.MediaPickerTypeEnum
  * 选图 / EXIF / 权限弹窗等**媒体共享项以本类为真源**；Form 专属项（缩略图、URI 持久化）仍在 Form 侧。
  *
  * @author fz
- * @version 1.1
+ * @version 1.2
  * @since 1.0
  * @created 2026/12/21
- * @updated 2026/12/27 扩展选图、EXIF、权限弹窗、公共目录、Loading 等行为默认
+ * @updated 2026/12/28 增加半屏相册 AlbumSheetConfig 全局默认
  */
 object MediaGlobalConfig {
 
@@ -58,6 +59,13 @@ object MediaGlobalConfig {
      */
     @Volatile
     private var showLoading: Boolean = true
+
+    /**
+     * 半屏相册全局默认配置。
+     * [MediaBuilder] 未调用 [MediaBuilder.setAlbumSheetConfig] 时使用。
+     */
+    @Volatile
+    private var albumSheetConfig: AlbumSheetConfig = AlbumSheetConfig()
 
     // region folderName（已有）
 
@@ -142,6 +150,22 @@ object MediaGlobalConfig {
 
     // endregion
 
+    // region albumSheetConfig
+
+    /**
+     * 设置半屏相册全局默认配置；传 `null` 恢复 [AlbumSheetConfig] 硬编码默认。
+     */
+    @JvmStatic
+    fun setAlbumSheetConfig(config: AlbumSheetConfig?) {
+        albumSheetConfig = config ?: AlbumSheetConfig()
+    }
+
+    /** 当前半屏相册全局默认配置。 */
+    @JvmStatic
+    fun getAlbumSheetConfig(): AlbumSheetConfig = albumSheetConfig
+
+    // endregion
+
     /**
      * 一次性写入多项默认值；null 表示该项不修改。
      * [folderName] 仅在 [applyFolderName] 为 true 时生效（传空串会清除全局目录名）。
@@ -154,6 +178,7 @@ object MediaGlobalConfig {
         showPermissionDialog: Boolean? = null,
         savePublicPath: Boolean? = null,
         showLoading: Boolean? = null,
+        albumSheetConfig: AlbumSheetConfig? = null,
         applyFolderName: Boolean = false,
     ) {
         if (applyFolderName) {
@@ -164,6 +189,7 @@ object MediaGlobalConfig {
         if (showPermissionDialog != null) this.showPermissionDialog = showPermissionDialog
         if (savePublicPath != null) this.savePublicPath = savePublicPath
         if (showLoading != null) this.showLoading = showLoading
+        if (albumSheetConfig != null) this.albumSheetConfig = albumSheetConfig
     }
 
     /**
@@ -176,5 +202,6 @@ object MediaGlobalConfig {
         showPermissionDialog = true
         savePublicPath = true
         showLoading = true
+        albumSheetConfig = AlbumSheetConfig()
     }
 }

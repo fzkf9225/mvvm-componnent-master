@@ -19,6 +19,7 @@
 ## 版本
 ### 5.0.1 — 2026-12-28
 - 新增全局配置工具类`FormMediaGlobalConfig`，单个实例优先级高于此配置
+- 半屏 `AlbumSheetConfig` 增加原图默认勾选 / 可否修改；Form 可用 `app:showOriginal`、`app:originalChecked`、`app:originalEditable`、`app:showMerge` 覆盖。`compress` 在未显式指定原图默认时，会推导半屏默认是否勾选原图
 
 ### 5.0.0 — 2026-12-24
 

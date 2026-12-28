@@ -184,6 +184,7 @@ public class FormVideo extends FormMedia implements VideoAddAdapter.VideoAddList
 
     public void setCompress(boolean compress) {
         this.compress = compress;
+        syncAlbumSheetCompress(mediaHelper, compress);
     }
 
     public void setMaxCount(int maxCount) {
@@ -341,6 +342,8 @@ public class FormVideo extends FormMedia implements VideoAddAdapter.VideoAddList
                 .setDefaultVideoSubPath(saveSubPath)
                 .setMaxVideoTime(maxVideoDuration)
                 .setShowPermissionDialog(protocolDialog)
+                .setAlbumSheetConfig(resolveAlbumSheetConfig(compress))
+                .setSheetCompressEnabled(compress)
                 .setVideoSelectedListener(new MediaListener() {
                     @Override
                     public int onSelectedCount() {
@@ -358,7 +361,8 @@ public class FormVideo extends FormMedia implements VideoAddAdapter.VideoAddList
                 if (mediaBean.getMediaType() != MediaTypeEnum.VIDEO) {
                     return;
                 }
-                // 半屏勾选「原图」时不再压缩；未勾选原图由 MediaHelper 压完后走 Compress
+                // 半屏：勾选原图或 compress=false 走 Pick；未勾选且 compress=true 由 MediaHelper 压完后走 Compress。
+                // 相机 / 系统选图仍是 Pick，这里按 compress 决定是否再压。
                 if (compress && !mediaBean.getSendOriginal()) {
                     mediaHelper.startCompressVideo(mediaBean.getMediaList());
                     return;

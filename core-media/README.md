@@ -198,7 +198,8 @@ mediaGateway.previewImages(uris, startIndex = 0)
 
 ### 5.0.1 — 2026-12-28
 - 新增全局配置类`MediaGlobalConfig`，单个控件实例可单独配置优先级高于此全局配置
-- 选图模式`MediaPickerTypeEnum`原`DEFAULT`修改为`DOCUMENT`，但对应的值并不会变，如果你不指定此模式的话无需适配 
+- 选图模式`MediaPickerTypeEnum`原`DEFAULT`修改为`DOCUMENT`，但对应的值并不会变，如果你不指定此模式的话无需适配
+- `AlbumSheetConfig` 增加 `originalChecked`（默认勾选，`null` 表示未指定）与 `originalEditable`（显示时能否改）；`MediaGlobalConfig` / `MediaBuilder.setSheetCompressEnabled` 可控制半屏未勾选原图时是否压缩 
 
 ### 5.0.0 — 2026-12-24
 

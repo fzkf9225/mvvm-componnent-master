@@ -185,6 +185,7 @@ public class FormImageAndVideo extends FormMedia implements MediaAddAdapter.Medi
 
     public void setCompress(boolean compress) {
         this.compress = compress;
+        syncAlbumSheetCompress(mediaHelper, compress);
     }
 
     /**
@@ -369,6 +370,8 @@ public class FormImageAndVideo extends FormMedia implements MediaAddAdapter.Medi
                 .setDefaultImageSubPath(saveSubPath)
                 .setVideoPreset(VideoExportPreset.fromAttrValue(compressVideo))
                 .setShowPermissionDialog(protocolDialog)
+                .setAlbumSheetConfig(resolveAlbumSheetConfig(compress))
+                .setSheetCompressEnabled(compress)
                 .setMediaType(fileType)
                 // 混合选择必须走 ImageAndVideo 计数监听；误用 ImageSelectedListener 会导致上限/已选计数对不上
                 .setImageAndVideoSelectedListener(new MediaListener() {
@@ -389,7 +392,8 @@ public class FormImageAndVideo extends FormMedia implements MediaAddAdapter.Medi
                 return;
             }
             if (result instanceof MediaResult.Pick) {
-                // 半屏勾选「原图」时不再压缩；未勾选原图由 MediaHelper 压完后走 Compress
+                // 半屏：勾选原图或 compress=false 走 Pick；未勾选且 compress=true 由 MediaHelper 压完后走 Compress。
+                // 相机 / 系统选图仍是 Pick，这里按 compress 决定是否再压。
                 if (compress && !mediaBean.getSendOriginal()) {
                     mediaHelper.startCompressMedia(mediaBean.getMediaList());
                     return;

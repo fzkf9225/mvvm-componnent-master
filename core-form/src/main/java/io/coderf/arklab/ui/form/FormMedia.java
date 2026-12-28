@@ -36,7 +36,10 @@ import io.coderf.arklab.common.widget.customview.CornerConstraintLayout;
 import io.coderf.arklab.common.inter.AttachmentPreviewConfigureListener;
 import io.coderf.arklab.common.widget.recyclerview.FullyGridLayoutManager;
 import io.coderf.arklab.common.widget.recyclerview.GridSpacingItemDecoration;
+import io.coderf.arklab.media.MediaBuilder;
+import io.coderf.arklab.media.MediaHelper;
 import io.coderf.arklab.media.enums.MediaPickerTypeEnum;
+import io.coderf.arklab.media.sheet.AlbumSheetConfig;
 import io.coderf.arklab.ui.R;
 import io.coderf.arklab.ui.api.FormMediaGlobalConfig;
 import io.coderf.arklab.ui.api.FormUiConfig;
@@ -51,7 +54,7 @@ import io.coderf.arklab.ui.viewmodel.FormMediaUploadViewModel;
  * @author fz
  * @version 1.0
  * @since 1.0
- * @updated 2026/12/18 仅 autoUpload 时绑定 FormMediaUploadViewModel
+ * @updated 2026/12/28 半屏 AlbumSheetConfig 与原图行为 attr
  */
 public abstract class FormMedia extends CornerConstraintLayout implements FormValidatable {
     public static final String TAG = "FormUi";
@@ -248,6 +251,23 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
     @NonNull
     protected MediaPickerTypeEnum chooseType = FormMediaGlobalConfig.getChooseType();
     /**
+     * 本控件半屏配置；{@code null} 表示使用 [FormMediaGlobalConfig.getAlbumSheetConfig]。
+     */
+    @Nullable
+    protected AlbumSheetConfig albumSheetConfig;
+    /** 半屏是否显示原图开关；{@code null} 表示未通过 attr / setter 覆盖。 */
+    @Nullable
+    protected Boolean sheetShowOriginal;
+    /** 半屏原图默认勾选；{@code null} 表示未覆盖，解析时再按配置或 compress 推导。 */
+    @Nullable
+    protected Boolean sheetOriginalChecked;
+    /** 半屏原图开关是否可改；{@code null} 表示未覆盖。 */
+    @Nullable
+    protected Boolean sheetOriginalEditable;
+    /** 半屏是否显示合并展示；{@code null} 表示未覆盖。 */
+    @Nullable
+    protected Boolean sheetShowMerge;
+    /**
      * 是否调用 uri 的持久化权限 takePersistableUriPermission。
      * 默认取 [FormMediaGlobalConfig]。
      */
@@ -372,6 +392,18 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
         chooseType = MediaPickerTypeEnum.fromValue(
                 typedArray.getInt(R.styleable.FormUI_chooseType,
                         FormMediaGlobalConfig.getChooseType().value));
+        if (typedArray.hasValue(R.styleable.FormUI_showOriginal)) {
+            sheetShowOriginal = typedArray.getBoolean(R.styleable.FormUI_showOriginal, true);
+        }
+        if (typedArray.hasValue(R.styleable.FormUI_originalChecked)) {
+            sheetOriginalChecked = typedArray.getBoolean(R.styleable.FormUI_originalChecked, false);
+        }
+        if (typedArray.hasValue(R.styleable.FormUI_originalEditable)) {
+            sheetOriginalEditable = typedArray.getBoolean(R.styleable.FormUI_originalEditable, true);
+        }
+        if (typedArray.hasValue(R.styleable.FormUI_showMerge)) {
+            sheetShowMerge = typedArray.getBoolean(R.styleable.FormUI_showMerge, false);
+        }
         labelTextColor = typedArray.getColor(R.styleable.FormUI_labelTextColor, ThemeAttrs.onSurface(ctx));
         bottomBorder = typedArray.getBoolean(R.styleable.FormUI_bottomBorder, true);
         formLabelTextSize = typedArray.getDimension(R.styleable.FormUI_formLabelTextSize, defLabelSize);
@@ -499,6 +531,98 @@ public abstract class FormMedia extends CornerConstraintLayout implements FormVa
     @NonNull
     public MediaPickerTypeEnum getChooseType() {
         return chooseType;
+    }
+
+    /**
+     * 设置本控件半屏相册配置；传 {@code null} 恢复跟随全局默认。
+     * 行为 attr（showOriginal 等）仍可在此基础上覆盖。
+     * 建议在 {@code bindLifecycle} 之前调用；之后调用需再次 {@code bindLifecycle} 才生效。
+     */
+    public void setAlbumSheetConfig(@Nullable AlbumSheetConfig albumSheetConfig) {
+        this.albumSheetConfig = albumSheetConfig;
+    }
+
+    /**
+     * 本控件显式设置的半屏配置；未设置时返回 {@code null}（解析时用全局默认）。
+     */
+    @Nullable
+    public AlbumSheetConfig getAlbumSheetConfig() {
+        return albumSheetConfig;
+    }
+
+    /** 覆盖半屏是否显示原图开关。建议在 {@code bindLifecycle} 之前调用。 */
+    public void setShowOriginal(boolean showOriginal) {
+        this.sheetShowOriginal = showOriginal;
+    }
+
+    /** 覆盖半屏原图默认是否勾选。建议在 {@code bindLifecycle} 之前调用。 */
+    public void setOriginalChecked(boolean originalChecked) {
+        this.sheetOriginalChecked = originalChecked;
+    }
+
+    /** 覆盖半屏原图开关显示时是否允许修改。建议在 {@code bindLifecycle} 之前调用。 */
+    public void setOriginalEditable(boolean originalEditable) {
+        this.sheetOriginalEditable = originalEditable;
+    }
+
+    /** 覆盖半屏是否允许出现「合并展示」。建议在 {@code bindLifecycle} 之前调用。 */
+    public void setShowMerge(boolean showMerge) {
+        this.sheetShowMerge = showMerge;
+    }
+
+    /**
+     * 合成半屏配置：控件完整配置 / attr &gt; 全局默认 &gt; [AlbumSheetConfig] 硬编码。
+     * [originalChecked] 仍未指定时，按 {@code compress} 推导：开压缩默认不勾选，关压缩默认勾选。
+     *
+     * @param compress 本控件是否启用压缩
+     * @return 可直接交给 [MediaBuilder] 的配置，原图默认勾选已解析为明确布尔值
+     */
+    @NonNull
+    protected AlbumSheetConfig resolveAlbumSheetConfig(boolean compress) {
+        AlbumSheetConfig base = albumSheetConfig != null
+                ? albumSheetConfig
+                : FormMediaGlobalConfig.getAlbumSheetConfig();
+        boolean showOriginal = sheetShowOriginal != null
+                ? sheetShowOriginal
+                : base.getShowOriginal();
+        boolean showMerge = sheetShowMerge != null
+                ? sheetShowMerge
+                : base.getShowMerge();
+        boolean originalEditable = sheetOriginalEditable != null
+                ? sheetOriginalEditable
+                : base.getOriginalEditable();
+        Boolean originalChecked = sheetOriginalChecked != null
+                ? sheetOriginalChecked
+                : base.getOriginalChecked();
+        if (originalChecked == null) {
+            originalChecked = !compress;
+        }
+        return base.withBehavior(showMerge, showOriginal, originalChecked, originalEditable);
+    }
+
+    /**
+     * 把半屏配置和压缩开关写到 [MediaBuilder]。子类 {@code bindLifecycle} 在 {@code builder()} 前调用。
+     *
+     * @param builder  尚未 build 的媒体 Builder
+     * @param compress 本控件是否启用压缩
+     * @return 同一 builder，便于继续链式调用
+     */
+    @NonNull
+    protected MediaBuilder applyAlbumSheetConfig(@NonNull MediaBuilder builder, boolean compress) {
+        return builder
+                .setAlbumSheetConfig(resolveAlbumSheetConfig(compress))
+                .setSheetCompressEnabled(compress);
+    }
+
+    /**
+     * {@code bindLifecycle} 之后若改了压缩开关，同步半屏默认原图与是否压缩。
+     * 子类 {@code setCompress} 应调用。
+     */
+    protected void syncAlbumSheetCompress(@Nullable MediaHelper mediaHelper, boolean compress) {
+        if (mediaHelper == null) {
+            return;
+        }
+        applyAlbumSheetConfig(mediaHelper.getMediaBuilder(), compress);
     }
 
     /**

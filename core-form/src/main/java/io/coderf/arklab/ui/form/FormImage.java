@@ -143,6 +143,7 @@ public class FormImage extends FormMedia implements ImageAddAdapter.ImageViewAdd
 
     public void setCompress(boolean compress) {
         this.compress = compress;
+        syncAlbumSheetCompress(mediaHelper, compress);
     }
 
     public void setMaxCount(int maxCount) {
@@ -340,6 +341,8 @@ public class FormImage extends FormMedia implements ImageAddAdapter.ImageViewAdd
                 })
                 .setImageTargetSizeKb(compressImageSize)
                 .setImageSkipUnderKb(compressImageSize)
+                .setAlbumSheetConfig(resolveAlbumSheetConfig(compress))
+                .setSheetCompressEnabled(compress)
                 .builder();
         // 图片选择 / 压缩统一结果
         io.coderf.arklab.media.MediaUiStateBinder.bindResults(lifecycleOwner, mediaHelper, result -> {
@@ -351,7 +354,8 @@ public class FormImage extends FormMedia implements ImageAddAdapter.ImageViewAdd
                 if (mediaBean.getMediaType() != MediaTypeEnum.IMAGE) {
                     return;
                 }
-                // 半屏勾选「原图」时不再压缩；未勾选原图由 MediaHelper 压完后走 Compress
+                // 半屏：勾选原图或 compress=false 走 Pick；未勾选且 compress=true 由 MediaHelper 压完后走 Compress。
+                // 相机 / 系统选图仍是 Pick，这里按 compress 决定是否再压。
                 if (compress && !mediaBean.getSendOriginal()) {
                     mediaHelper.startCompressImage(mediaBean.getMediaList());
                     return;

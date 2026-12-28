@@ -1166,7 +1166,8 @@ class MediaHelper :
     }
 
     /**
-     * 半屏发送：勾选原图直接 [postPickResult]；未勾选则走项目压缩（带 Loading），完成后 [postCompressResult]。
+     * 半屏发送：勾选原图，或关闭了 [MediaBuilder.isSheetCompressEnabled] 时直接 [postPickResult]；
+     * 否则走项目压缩（带 Loading），完成后 [postCompressResult]。
      */
     private fun deliverAlbumSheetResult(
         type: MediaTypeEnum,
@@ -1183,12 +1184,12 @@ class MediaHelper :
             )
             return
         }
-        if (result.original) {
+        if (result.original || !mediaBuilder.isSheetCompressEnabled()) {
             postPickResult(
                 MediaBean(
                     result.uris,
                     type,
-                    true,
+                    result.original,
                     result.mergeDisplay,
                 ),
             )
