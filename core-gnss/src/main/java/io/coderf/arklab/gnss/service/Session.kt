@@ -1,6 +1,7 @@
 package io.coderf.arklab.gnss.service
 
 import android.location.Location
+import java.util.ArrayDeque
 
 /**
  * 单次定位会话运行态（非进程单例）。由 [GnssEngine] 持有。
@@ -28,6 +29,30 @@ class Session {
 
     /** Accepted 点历史，上限由配置 maxLocationHistorySize 控制。 */
     private val locationHistory: MutableList<Location> = ArrayList()
+
+    /**
+     * 最近已接受 GPS/FUSED 点的 WGS84 快照，专供 network 回放检测。
+     * 与 [locationHistory] 的对外坐标系无关。
+     */
+    private val recentAcceptedWgs84: ArrayDeque<AcceptedWgs84Snapshot> = ArrayDeque()
+
+    /**
+     * 已接受 GPS 点快照。
+     *
+     * @property latitude WGS84 纬度
+     * @property longitude WGS84 经度
+     * @property timeMillis 该点 loc.time
+     * @property travelledMeters 接受该点后的累计里程（米）
+     */
+    data class AcceptedWgs84Snapshot(
+        val latitude: Double,
+        val longitude: Double,
+        val timeMillis: Long,
+        val travelledMeters: Double,
+    )
+
+    /** 最近一次已接受 GPS/FUSED 点的 loc.time；0 表示本会话尚未接受过 GPS。 */
+    var lastGpsAcceptedTimeMillis: Long = 0
 
     /** 单次模式：首个 Accepted 点后引擎请求停服。 */
     var isSinglePointMode: Boolean = false
@@ -142,6 +167,41 @@ class Session {
     fun getLastLocationFromHistory(): Location? =
         if (locationHistory.isEmpty()) null else locationHistory.last()
 
+    /**
+     * 记录一次已接受的 GPS/FUSED WGS84 快照，供 network 回放过滤回看。
+     * 仅保留约 [maxKeep] 条（按条数裁剪，时间窗口在 Pipeline 侧再筛）。
+     *
+     * @param latitude WGS84 纬度
+     * @param longitude WGS84 经度
+     * @param timeMillis 该点 loc.time
+     * @param travelledMeters 接受后的累计里程
+     * @param maxKeep 快照条数上限
+     */
+    fun recordAcceptedWgs84(
+        latitude: Double,
+        longitude: Double,
+        timeMillis: Long,
+        travelledMeters: Double,
+        maxKeep: Int = 256,
+    ) {
+        lastGpsAcceptedTimeMillis = timeMillis
+        recentAcceptedWgs84.addLast(
+            AcceptedWgs84Snapshot(latitude, longitude, timeMillis, travelledMeters)
+        )
+        while (recentAcceptedWgs84.size > maxKeep) {
+            recentAcceptedWgs84.removeFirst()
+        }
+    }
+
+    /** 回放检测用的只读 GPS 快照列表（从旧到新）。 */
+    fun getRecentAcceptedWgs84(): List<AcceptedWgs84Snapshot> = recentAcceptedWgs84.toList()
+
+    /** 清空 GPS 快照与最近 GPS 时间。 */
+    fun clearRecentAcceptedWgs84() {
+        recentAcceptedWgs84.clear()
+        lastGpsAcceptedTimeMillis = 0
+    }
+
     /** 重置会话运行态，供下次 [startSession] 复用同一实例。 */
     fun reset() {
         isSinglePointMode = false
@@ -172,6 +232,8 @@ class Session {
         temporaryLocationForBestAccuracy = null
         stationaryAnchorLocation = null
         locationHistory.clear()
+        recentAcceptedWgs84.clear()
+        lastGpsAcceptedTimeMillis = 0
         stationarySinceTimeStamp = 0
         inStationaryState = false
     }
@@ -183,6 +245,7 @@ class Session {
         numLegs = 0
         addNewTrackSegment = true
         clearLocationHistory()
+        clearRecentAcceptedWgs84()
     }
 
     /** 当前点纬度；无点为 0。 */

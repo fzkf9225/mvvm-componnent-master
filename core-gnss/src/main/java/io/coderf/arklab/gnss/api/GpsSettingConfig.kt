@@ -82,8 +82,73 @@ class GpsSettingConfig @JvmOverloads constructor(
     var isFilterLargeJump: Boolean = true
         private set
 
-    /** 最大允许速度（米/秒），默认 300 */
-    var maxSpeedMps: Float = 300f
+    /**
+     * 跳点过滤允许的最大速度（米/秒）。
+     *
+     * 默认 40（约 144 km/h），覆盖巡护步行/两轮/城区机动车。
+     * 正常折返、静止抖动位移远小于该阈值，不会因此被丢。
+     * 高速场景请用 [setMaxSpeedMps] 上调（建议不超过 100）。
+     */
+    var maxSpeedMps: Float = 40f
+        private set
+
+    /**
+     * 跳点判定时 dt 的下限（秒），默认 0.5。
+     * 避免两次回调时间几乎相同导致 maxDist 过小或除零。
+     */
+    var jumpMinTimeSeconds: Float = 0.5f
+        private set
+
+    /**
+     * GPS 仍新鲜时丢弃 network 点，默认 true。
+     *
+     * 只作用于 network，不拦截 gps/fused，因此不影响静止抖动、最小位移等原过滤。
+     * GPS 超过 [gpsPreferenceHoldSeconds] 未再接受新点时，network 仍可作为兜底。
+     */
+    var isPreferGpsOverNetwork: Boolean = true
+        private set
+
+    /**
+     * 判定 GPS 仍新鲜的保持窗口（秒），默认 8。
+     * 最近一次已接受 GPS/FUSED 点距今不超过该值时，network 点让路。
+     */
+    var gpsPreferenceHoldSeconds: Int = 8
+        private set
+
+    /**
+     * 是否过滤 network 的「时间新、坐标为历史 GPS 回放」点，默认 true。
+     * 仅检查 network，避免把 GPS 折返、原地徘徊误判为回放。
+     */
+    var isFilterLocationReplay: Boolean = true
+        private set
+
+    /**
+     * network 点与历史 GPS 坐标匹配半径（米），默认 10m。
+     * 仅当新 network 点落在该半径内且中间已走过足够路程时判为回放。
+     */
+    var replayMatchRadiusMeters: Float = 10f
+        private set
+
+    /**
+     * 判定 network 回放所需的最小已走路程（米），默认 15m。
+     * 从匹配到的历史 GPS 点到当前累计里程的增量须大于此值。
+     */
+    var replayMinPathMeters: Float = 15f
+        private set
+
+    /**
+     * 回放检测回看窗口（秒），默认 90s。
+     * 只与该窗口内已接受 GPS 点比对；窗口外旧点不参与。
+     */
+    var replayLookbackSeconds: Int = 90
+        private set
+
+    /**
+     * 回放检测时豁免最近若干个已接受 GPS 点，默认 1。
+     * 避免把仍贴着当前 GPS 的 network 点仅因靠近最近点而误判；
+     * GPS 新鲜时通常已由 [isPreferGpsOverNetwork] 先行丢弃。
+     */
+    var replayExemptRecentCount: Int = 1
         private set
 
     /** 是否过滤时间倒退的点位，默认 true */
@@ -455,8 +520,64 @@ class GpsSettingConfig @JvmOverloads constructor(
         return this
     }
 
+    /**
+     * 设置跳点过滤最大速度（m/s）。
+     * 下限 1；上限不强制截断，但巡护场景建议 ≤100（360 km/h）。
+     */
     fun setMaxSpeedMps(maxSpeedMps: Float): GpsSettingConfig {
-        this.maxSpeedMps = maxSpeedMps
+        this.maxSpeedMps = maxOf(1f, maxSpeedMps)
+        return this
+    }
+
+    /** 跳点判定 dt 下限（秒），至少 0.1。 */
+    fun setJumpMinTimeSeconds(jumpMinTimeSeconds: Float): GpsSettingConfig {
+        this.jumpMinTimeSeconds = maxOf(0.1f, jumpMinTimeSeconds)
+        return this
+    }
+
+    /** GPS 新鲜时是否丢弃 network 点。 */
+    fun setPreferGpsOverNetwork(preferGpsOverNetwork: Boolean): GpsSettingConfig {
+        isPreferGpsOverNetwork = preferGpsOverNetwork
+        return this
+    }
+
+    /**
+     * 设置 GPS 优先保持窗口。
+     *
+     * @param gpsPreferenceHoldSeconds 秒，至少 1
+     */
+    fun setGpsPreferenceHoldSeconds(gpsPreferenceHoldSeconds: Int): GpsSettingConfig {
+        this.gpsPreferenceHoldSeconds = maxOf(1, gpsPreferenceHoldSeconds)
+        return this
+    }
+
+    /** 是否过滤 network 历史坐标回放；不影响 GPS 点。 */
+    fun setFilterLocationReplay(filterLocationReplay: Boolean): GpsSettingConfig {
+        isFilterLocationReplay = filterLocationReplay
+        return this
+    }
+
+    /** network 回放匹配半径（米），至少 0.5。 */
+    fun setReplayMatchRadiusMeters(replayMatchRadiusMeters: Float): GpsSettingConfig {
+        this.replayMatchRadiusMeters = maxOf(0.5f, replayMatchRadiusMeters)
+        return this
+    }
+
+    /** 判定 network 回放的最小已走路程（米）。 */
+    fun setReplayMinPathMeters(replayMinPathMeters: Float): GpsSettingConfig {
+        this.replayMinPathMeters = maxOf(0f, replayMinPathMeters)
+        return this
+    }
+
+    /** network 回放回看窗口（秒），至少 10。 */
+    fun setReplayLookbackSeconds(replayLookbackSeconds: Int): GpsSettingConfig {
+        this.replayLookbackSeconds = maxOf(10, replayLookbackSeconds)
+        return this
+    }
+
+    /** 回放检测豁免的最近 GPS 点数。 */
+    fun setReplayExemptRecentCount(replayExemptRecentCount: Int): GpsSettingConfig {
+        this.replayExemptRecentCount = maxOf(0, replayExemptRecentCount)
         return this
     }
 

@@ -22,7 +22,7 @@ import kotlin.math.abs
  * @version 1.0
  * @since 1.0
  * @created 2026/12/1 10:24
- * @updated 2026/12/29 15:11
+ * @updated 2026/12/29 20:09
  */
 object LocationPipeline {
 
@@ -69,7 +69,7 @@ object LocationPipeline {
 
         // 被动点走单独的间隔规则，不参与最小位移/抖动过滤
         val isPassiveLocation = LocationManager.PASSIVE_PROVIDER == loc.provider ||
-            (loc.extras != null && GpsSettingConfig.PASSIVE == loc.extras?.getString("provider_type"))
+                (loc.extras != null && GpsSettingConfig.PASSIVE == loc.extras?.getString("provider_type"))
         val locationTimeStamp = loc.time
 
         // 1. 过时点
@@ -99,7 +99,7 @@ object LocationPipeline {
             session.latestPassiveTimeStamp = loc.time
         }
 
-        // 4. 异常跳点
+        // 4. 异常跳点：用 dt×合理最大速度 + 精度余量。正常折返/静止抖动远小于该上限。
         val currentForJump = session.currentLocationInfo
         if (config.isFilterLargeJump && currentForJump != null) {
             val distanceTravelled = EsriUtil.calculateDistance(
@@ -109,16 +109,26 @@ object LocationPipeline {
                 currentForJump.longitude
             )
             val timeDifferenceMillis = abs(loc.time - currentForJump.time)
-            val timeDifferenceSeconds = timeDifferenceMillis / 1000.0
-            if (timeDifferenceSeconds > 0 &&
-                (distanceTravelled / timeDifferenceSeconds) > config.maxSpeedMps
-            ) {
+            // dt 下限避免两次回调挤在一起时 maxDist 过小
+            val timeDifferenceSeconds = maxOf(
+                timeDifferenceMillis / 1000.0,
+                config.jumpMinTimeSeconds.toDouble()
+            )
+            val accBuffer = maxOf(
+                if (loc.hasAccuracy()) loc.accuracy else 0f,
+                if (currentForJump.hasAccuracy()) currentForJump.accuracy else 0f,
+                5f
+            ).toDouble()
+            val maxAllowedMeters = config.maxSpeedMps * timeDifferenceSeconds + accBuffer
+            if (distanceTravelled > maxAllowedMeters) {
                 return filtered(
                     String.format(
                         Locale.getDefault(),
-                        "检测到异常跳点 - %.0f 米 / %.3f 秒 - 丢弃该点",
+                        "检测到异常跳点 - %.0f 米 / %.3f 秒（上限 %.0f 米，%.0f m/s）- 丢弃该点",
                         distanceTravelled,
-                        timeDifferenceSeconds
+                        timeDifferenceSeconds,
+                        maxAllowedMeters,
+                        config.maxSpeedMps
                     )
                 )
             }
@@ -236,12 +246,34 @@ object LocationPipeline {
             )
         }
 
+        // 9. GPS 仍新鲜时 network 让路。放在原过滤之后，避免改写静止抖动等判定。
+        if (shouldDeferNetworkToGps(workingLoc, session, config)) {
+            return filtered("GPS 仍新鲜，忽略 network 点")
+        }
+
+        // 10. 仅对 network 做历史 GPS 回放检测，GPS 折返/徘徊不受影响
+        if (config.isFilterLocationReplay && isNetworkProvider(workingLoc)) {
+            val replayReason = detectNetworkLocationReplay(workingLoc, session, config)
+            if (replayReason != null) {
+                return filtered(replayReason)
+            }
+        }
+
         // 通过：Session 保持 WGS84
         session.latestTimeStamp = locationTimeStamp
         session.firstRetryTimeStamp = 0
         session.currentLocationInfo = workingLoc
         session.incrementNumLegs()
         updateTotalDistance(workingLoc, session)
+
+        if (isGpsLikeProvider(workingLoc)) {
+            session.recordAcceptedWgs84(
+                workingLoc.latitude,
+                workingLoc.longitude,
+                workingLoc.time,
+                session.totalTravelled
+            )
+        }
 
         // Session 内保持 WGS84；对外输出按配置转换
         val output = CoordinateConverter.convert(workingLoc, config.coordinateSystem) ?: workingLoc
@@ -312,6 +344,97 @@ object LocationPipeline {
         )
         session.previousLocationInfo = loc
         session.totalTravelled += distance
+    }
+
+    /**
+     * GPS/FUSED 视为可用于轨迹的主源。
+     *
+     * @param loc 待判断点
+     * @return true 表示 gps 或 fused
+     */
+    private fun isGpsLikeProvider(loc: Location): Boolean {
+        val provider = loc.provider ?: return false
+        return provider.equals(LocationManager.GPS_PROVIDER, ignoreCase = true) ||
+            provider.equals("fused", ignoreCase = true)
+    }
+
+    /**
+     * 是否为 network 点。回放与 GPS 优先都只处理这类点。
+     *
+     * @param loc 待判断点
+     */
+    private fun isNetworkProvider(loc: Location): Boolean {
+        return LocationManager.NETWORK_PROVIDER.equals(loc.provider, ignoreCase = true)
+    }
+
+    /**
+     * 最近已接受 GPS 仍在保持窗口内时，丢弃 network 点。
+     *
+     * 不处理 gps/fused，因此静止抖动、最小位移、精度过滤仍按原顺序处理 GPS。
+     *
+     * @return true 表示本 network 点应让路
+     */
+    private fun shouldDeferNetworkToGps(
+        loc: Location,
+        session: Session,
+        config: GpsSettingConfig
+    ): Boolean {
+        if (!config.isPreferGpsOverNetwork) return false
+        if (!isNetworkProvider(loc)) return false
+        val lastGpsTime = session.lastGpsAcceptedTimeMillis
+        if (lastGpsTime <= 0L) return false
+        val holdMs = config.gpsPreferenceHoldSeconds * 1000L
+        return abs(loc.time - lastGpsTime) <= holdMs
+    }
+
+    /**
+     * 检测 network「时间新、坐标却是历史 GPS 回放」。
+     *
+     * 仅在 GPS 优先窗口已过后作为补充：network 若落在回看窗口内旧 GPS 点附近，
+     * 且中间已走出足够路程，则视为滞后缓存而非真实位移。
+     *
+     * @return 过滤原因；非回放返回 null
+     */
+    private fun detectNetworkLocationReplay(
+        loc: Location,
+        session: Session,
+        config: GpsSettingConfig
+    ): String? {
+        val snapshots = session.getRecentAcceptedWgs84()
+        if (snapshots.isEmpty()) return null
+
+        val lookbackMs = config.replayLookbackSeconds * 1000L
+        val matchRadius = config.replayMatchRadiusMeters.toDouble()
+        val minPath = config.replayMinPathMeters.toDouble()
+        val exempt = config.replayExemptRecentCount
+        val lastIndex = snapshots.size - 1
+
+        for (i in snapshots.indices) {
+            if (i > lastIndex - exempt) continue
+            val snap = snapshots[i]
+            if (loc.time - snap.timeMillis > lookbackMs) continue
+            if (loc.time < snap.timeMillis) continue
+
+            val d = EsriUtil.calculateDistance(
+                loc.latitude,
+                loc.longitude,
+                snap.latitude,
+                snap.longitude
+            )
+            if (d > matchRadius) continue
+
+            val pathSince = session.totalTravelled - snap.travelledMeters
+            if (pathSince < minPath) continue
+
+            return String.format(
+                Locale.getDefault(),
+                "检测到 network 历史坐标回放 - 距 %.1fs 前 GPS 点 %.1f 米（中间已走 %.0f 米）- 丢弃该点",
+                (loc.time - snap.timeMillis) / 1000.0,
+                d,
+                pathSince
+            )
+        }
+        return null
     }
 
     /**
