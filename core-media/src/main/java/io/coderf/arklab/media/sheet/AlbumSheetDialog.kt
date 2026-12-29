@@ -245,7 +245,7 @@ class AlbumSheetDialog(
     /** 关闭 Material 整块染色，保留圆形勾选矢量里的白色对勾 */
     private fun applyCircleChecks() {
         listOf(originalView, mergeView).forEach { checkBox ->
-            checkBox.setUseMaterialThemeColors(false)
+            checkBox.isUseMaterialThemeColors = false
             checkBox.buttonTintList = null
         }
     }
