@@ -1,34 +1,86 @@
 # core-gnss
 
-可选定位能力库：GNSS / NMEA 及 GPX/CSV 等轨迹记录辅助。实时位置上报请由宿主接入 `core-ws` / HTTP 等通道，本库不再内置 Socket 上传。
+可选定位能力库：GNSS / NMEA 及 GPX/CSV 轨迹记录。实时上报请由宿主接入 `core-ws` / HTTP 等，本库不内置 Socket 上传。
 
-当前版本：**4.2.0**  
-Maven：`io.coderf.arklab.gnss:core-gnss:4.2.0`  
+当前版本：**5.0.0**（破坏性）  
+Maven：`io.coderf.arklab.gnss:core-gnss:5.0.0`  
 namespace：`io.coderf.arklab.gnss`
 
-**4.2.0**：删除 `GnssWebViewActivity` / `WebViewGnssLocationEngine`；不再依赖 `core-base`。以后如需 WebView 定位增强，再以 `core-webview-gnss` 加回。  
-**4.1.4**：拓展`JsBridge`的拓展  
-**4.1.3**：小修（权限 / 清单等）。  
-**4.1.0**：宿主推荐入口收敛为 `GpsStarter`；抽取可测 `LocationPipeline`；叶节点 Kotlin 化；显式 `api` 传递 `lifecycle` / `coroutines`。  
-**4.0.2**：fallback 前台通知与业务渠道复用；坐标系转换等增强。  
-**4.0.0（破坏性）**：模块由 `googlegps` 重命名为 `core-gnss`；包名 `io.coderf.arklab.googlegps` → `io.coderf.arklab.gnss`；Maven 坐标改为 `io.coderf.arklab.gnss:core-gnss`（无旧坐标兼容）。另含可选系统 Fused / `getCurrentLocation` / `LocationRequest` 等增强。  
-**3.4.0**：删除未完成的 Netty TCP `socket` 上传通道及 `DeviceIdUtil`；去掉 `netty` / `commons-lang3` 依赖；实时上报请宿主自接 `core-ws` / HTTP 等。  
-**3.3.0**：按职责重划包结构（`api` / `service` / `permission` / `location` / `track` / `ui` / `utils`），旧 `common.*` 等路径废弃（见下方「包结构」）；同步精简 `consumer-rules.pro`。  
-**3.2.0**：确认框 `colorPrimary` 在 `values-night` 对齐宿主浅色 Primary（`#A9C7FF`），避免深色表面上仍是亮色品牌蓝。
+**本库不依赖 `core-base`，不提供 ViewModel。** 页面 UDF 请在宿主 collect `sessionState` / `locations` 后投影。
+
+### 5.0.0 引擎形态（Kotlin / 协程）
+
+- `GpsService`：**薄壳**——FGS、通知、Alarm、`serviceScope`；`onDestroy` 取消 Scope。
+- `GnssEngine`：会话启停、Provider 注册、`LocationPipeline`、写盘、绝对超时（协程 `delay`）、`GnssLocationHub`。
+- `Session`：**Kotlin** 会话实例（非单例）。
+- `FileLoggerFactory`：由 [GnssEngine] 持有实例，会话之间互不共享。
+- `GnssLocationHub`：热流 `locations` + `sessionState`。
+- `GnssLocationListener`：**Kotlin**，经 `LocationHost` 回调到 Engine。
+- `LocationUpdates.kt`：`callbackFlow` 工具。
+- **Provider 主路径**：GPS / NETWORK / FUSED / PASSIVE 均走 `callbackFlow`；Job cancel 对称 `removeUpdates` / GNSS 注销。
+- **低功耗 / Alarm**：点间隔仍由 Alarm 唤醒下一次采集，与页面 collect 解耦。
+- `GpsCallback` / `LocationFilter` / `CoordinateSystem` / `IFileLogger`：已 Kotlin 化。
+- `GpsStarter`：显式 `start`/`stop`，收集取消不停服。有 `lifecycleOwner` 时自动 `attach` / 页面销毁自动 `onDestroy`。
+
 
 ---
 
-## 职责
+## 5.0.0 变更摘要
 
-- GPS / 定位服务与监听回调
-- 网络定位 / 日志记录相关封装（按需使用）
-- WebView 定位增强壳本轮已删除；定位能力仍由 `GpsStarter` 提供
+| 主题 | 说明 |
+|------|------|
+| 寿命 | 持续会话与页面/`locations` 收集解耦；默认取消收集、`onDestroy` **不停服** |
+| 启停 | 显式 `start()` / `stop()`；热流 `locations`；`sessionState` 摘要 |
+| Session | **去单例**，每会话实例 |
+| 配置 | `autoStopOnMaxTrackDuration`；Starter `stopServiceOnDestroy` |
+| 删除 | `startSingleLocation` / `startContinuousLocation` / 旧冷流 `locationFlow` / `Session.getInstance()` |
 
 ---
 
-## 推荐接入
+# core-gnss 4.x → 5.0.0 迁移说明
 
-宿主应通过 **`GpsStarter`** 启停定位（权限引导、bind、Flow/回调、pause/resume），不要直接 `bindService(GpsService)`。
+详细语义与示例见 `core-gnss/README.md`。
+
+## Maven
+
+```gradle
+implementation "io.coderf.arklab.gnss:core-gnss:5.0.0"
+```
+
+## 必改
+
+1. 删除 `startSingleLocation` / `startContinuousLocation` / 旧 `locationFlow` / `Session.getInstance()`。
+2. 持续定位：`start()` + collect `locations`；停服用 `stop()` 或通知 STOP。
+3. `onDestroy` 默认不停服：后台任务勿依赖销毁自动停；页面级定位用 `stopServiceOnDestroy=true`。有 `lifecycleOwner` 时构造后自动 `attach`，页面销毁自动 `onDestroy`。
+4. 最大时长：默认仍只回调 `toLimitTracking`；需要库内停服设 `setAutoStopOnMaxTrackDuration(true)`。
+5. 跨页读取当前点：有 `lifecycleOwner` 时不必手写 `attach()`；需要绑定结果时再 `attach { }`。巡护进行中 `requestOnce` 只取点，不停服、不改 once、不覆盖 Callback。
+
+## 建议
+
+- 上传走 `GpsCallback.onLocationAccepted`
+- UI 摘要走 `sessionState`
+
+---
+
+## 寿命语义（必读）
+
+| 动作 | 是否停服 |
+|------|----------|
+| `start(once=false)` | 启动 FGS 会话（无订阅者也采点/写盘） |
+| `locations.collect` 取消 | **否**（只退订） |
+| `GpsStarter.onDestroy()` / 页面销毁自动 detach | **默认否**；`stopServiceOnDestroy=true` 时为是 |
+| `stop()` / 通知 STOP | **是** |
+| 单次 Accepted | **是**（自动 teardown） |
+| `requestOnce` 的 Job 取消 | 自己拉起的单次：**是**；复用持续会话：**否** |
+| `startLocationFlow` 的 Job 取消 | **否** |
+| 达到 `maxTrackDurationMinutes` | 默认只回调 `toLimitTracking`；`autoStopOnMaxTrackDuration=true` 时库内 **是** |
+
+后台长轨迹：`stopServiceOnDestroy=false`（默认）。  
+页面级定位、离开即停：`GpsStarter(context, this, stopServiceOnDestroy = true)`。
+
+---
+
+## 推荐接入（5.0.0）
 
 ```kotlin
 class MyActivity : AppCompatActivity() {
@@ -36,128 +88,152 @@ class MyActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        gpsStarter = GpsStarter(this, this)
-        gpsStarter.startContinuousLocation(MyGpsCallback()) { location ->
-            // 主线程回调
+        // 默认销毁页不停服；需要离开即停则 stopServiceOnDestroy = true
+        // 有 lifecycleOwner 时会自动 attach，销毁时自动 detach，默认不停服
+        gpsStarter = GpsStarter(context = this, lifecycleOwner = this)
+
+        gpsStarter.start(gpsCallback = MyGpsCallback(), once = false)
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    gpsStarter.locations.collect { location ->
+                        // 画点；可靠上传请优先 GpsCallback.onLocationAccepted
+                    }
+                }
+                launch {
+                    gpsStarter.sessionState.collect { state ->
+                        // phase / lastAccepted / pendingEvents → 页面 UiState
+                        state.pendingEvents.forEach { ev ->
+                            // 处理权限失败、时长上限等
+                            gpsStarter.consumeEvent(ev.id)
+                        }
+                    }
+                }
+            }
         }
     }
 
     override fun onDestroy() {
-        gpsStarter.onDestroy()
-        super.onDestroy()
+        super.onDestroy() // GpsStarter 随 lifecycle 自动 detach，默认不停服
     }
 }
 ```
 
+单次：
+
+```kotlin
+gpsStarter.requestOnce(gpsCallback) { location -> /* 可能为 null */ }
+// 或
+gpsStarter.start(once = true, gpsCallback = cb)
+```
+
+跨页复用已在跑的巡护会话：有 `lifecycleOwner` 时构造后已自动 `attach()`，再读 `sessionState`。  
+`lifecycleOwner == null` 时仍需手动 `attach()`。  
+此时 `requestOnce` 只返回当前/下一个 Accepted 点，不会把持续会话改成单次，也不会覆盖原 `GpsCallback`。
+
+```kotlin
+gpsStarter.attach { bound ->
+    if (!bound) return@attach
+    val last = gpsStarter.sessionState.value.lastAcceptedLocation
+}
+```
+
+停止：
+
+```kotlin
+gpsStarter.stop()
+// 或通知 PendingIntent：GpsStarter.buildStopServiceIntent(context)
+```
+
+Java 侧可直接调用同一入口（回调即可，不必改成 Flow）：
+
+```java
+GpsStarter starter = new GpsStarter(this, this, false); // 有 LifecycleOwner 时自动 attach / 销毁 detach
+starter.start(new GpsCallback(), false, true);
+starter.addLocationListener(location -> { /* 画点 */ });
+starter.requestOnce(new GpsCallback(), location -> { /* 可能为 null */ });
+starter.stop();
+```
+
+### 配置项（新增）
+
+```kotlin
+config.setMaxTrackDurationMinutes(120)
+config.setAutoStopOnMaxTrackDuration(true) // 到点库内 stop；默认 false 由宿主 stop
+
+GpsStarter(this, this, stopServiceOnDestroy = true) // 页面销毁停服
+```
+
 ### 前台服务（FGS）时序
 
-必须保证通知在系统超时前就绪，顺序为：
+1. `GpsService.setPendingGpsCallback(callback)`（自定义通知强烈建议）
+2. `startForegroundService`（Starter 内部）
+3. `onCreate` → 立即 fallback `startForeground`
+4. `onStartCommand` → 业务通知升级同一 notificationId  
+**不要删除** fallback 通知相关逻辑。
 
-1. `GpsService.setPendingGpsCallback(callback)`（可选，但自定义通知强烈建议）
-2. `context.startForegroundService(intent)`（由 `GpsStarter` 内部完成）
-3. `GpsService.onCreate` → 立即 `startForeground`（轻量 **fallback** 通知，不依赖 Bitmap/业务构建）
-4. `onStartCommand` → 用业务 `GpsCallback.getNotification()` 升级同一 notificationId
-5. 若业务已配置 `notificationChannelId`，优先复用业务渠道，并删除历史 fallback 渠道，避免设置页重复入口
+### 线程约定
 
-`FALLBACK_NOTIFICATION_ID` / `FALLBACK_CHANNEL_ID` 仅在 config/callback 尚未就绪时兜底，**不要删除**。
+- `LocationPipeline.process`：系统回调线程同步执行，不切 Main/Default
+- 同会话点处理串行
+- `GpsCallback.onLocationAccepted` / `onLocationFiltered`：与 Pipeline 同线程
+- `locations` / `sessionState`：由订阅方决定收集线程
+- 轨迹写盘：`CoreExecutors.serial()`
+
+---
+
+## 从 4.x 迁移对照
+
+| 4.x | 5.0.0 |
+|-----|--------|
+| `GpsStarter(owner, context)` | 仍可用；推荐 `GpsStarter(context, owner, stopServiceOnDestroy=…)` |
+| `startSingleLocation(cb) { }` | `requestOnce(cb) { }` 或 `start(once=true)` |
+| `startContinuousLocation(cb) { }` 返回 `() -> Unit` | `start(cb)` + `locations.collect`；停服用 `stop()` |
+| `locationFlow()` 冷流，取消即停服 | **删除**。用 `start()` + `locations`（热流，取消不停服） |
+| `startLocationFlow(..., once=true/false)` | 持续：`startLocationFlow`（取消 Job **不停服**）；单次：`requestOnce` |
+| `stopFlow()` | 取消对应 Job；停服仍用 `stop()` |
+| `onDestroy()` 停服 | 默认 **不停服**；需要则 `stopServiceOnDestroy=true` 或显式 `stop()` |
+| `Session.getInstance()` | **删除**。有 `lifecycleOwner` 时自动 `attach`，再读 `sessionState`；持续会话中的 `requestOnce` 只取点不停服 |
+| Observer 列表分发 | **删除**。宿主只依赖 `locations` / `sessionState` / Callback |
+
+### 迁移检查清单
+
+1. 全局搜索并删除：`startSingleLocation`、`startContinuousLocation`、`locationFlow(`、`Session.getInstance`
+2. 持续定位：确保有明确的 `stop()` 或通知 STOP（不要依赖页面销毁）
+3. 上传逻辑放在 `GpsCallback.onLocationAccepted`（`locations` 缓冲可能丢中间点）
+4. 通知文案：不要再读 Session 单例。覆盖 `GpsCallback.getNotification(context, sessionState)`，用 `lastAcceptedLocation` / `totalTravelledMeters` / `startedAtMillis`
+5. 升版本到 `5.0.0` 后重新发布 Maven，再改业务工程
 
 ---
 
 ## 包结构
 
-`io.coderf.arklab.gnss.*`，按职责分层：
+| 包 | 内容 |
+|----|------|
+| `api` | `GpsStarter` / `GpsCallback` / `GpsSettingConfig` / `GnssSessionState` / `LocationFilter` / `CoordinateSystem` |
+| `service` | `GpsService`（壳）/ `GnssEngine` / `Session` / `GnssLocationHub` |
+| `permission` | `GpsLifecycleObserver` / `PermissionsChecker` |
+| `location` | Listener / `LocationPipeline` |
+| `track` | CSV/GPX / `FileLoggerFactory` / `GpsFileParser` |
+| `ui` / `utils` | 弹窗与工具 |
 
-| 包 | 内容 | 说明 |
-| --- | --- | --- |
-| `api` | `GpsStarter` / `GpsCallback` / `GpsSettingConfig` / `LocationFilter` / `CoordinateSystem` | **宿主唯一需要依赖的对外 API** |
-| `service` | `GpsService` / `Session` | 前台定位服务（Manifest 注册）与会话运行态 |
-| `permission` | `GpsLifecycleObserver` / `PermissionsChecker` | GPS 开关、前/后台定位权限引导流程 |
-| `location` | `GnssLocationListener` / `NmeaLocationListener` / `NmeaSentence` / `LocationPipeline` | 系统定位监听、NMEA 解析与可测过滤管道（内部） |
-| `track` | `IFileLogger` / `CsvFileLogger` / `GpxFileLogger` / `FileLoggerFactory` / `Files` / `GpsFileParser`（写盘走 `CoreExecutors.serial()`，读/解析可用 IO） | 轨迹文件记录与解析 |
-| `ui` | `GPSConfirmDialog` / `UiUtil` | 权限引导确认弹窗（内部） |
-| `utils` | `AppUtil` / `DebugUtil` / `EsriUtil` / `CoordinateConverter` / `LogUtil` | 通用工具 |
-
-> 自 3.3.0 起包路径调整，旧版 `common.*` / `listener.*` / `logger.*` / `dialog.*` 已废弃，升级时只需批量替换 import：
-> `common.GpsStarter|GpsCallback|GpsSettingConfig|LocationFilter` → `api.*`，`common.Session` → `service.Session`，
-> `common.GpsLifecycleObserver` → `permission.*`，`logger.*` / `utils.GpsFileParser` → `track.*`。
-
-### Session 线程约定
-
-| 写入方 | 典型字段 | 线程 |
-| --- | --- | --- |
-| `LocationPipeline` / `onLocationChanged` | 当前点、时间戳、里程、history | **定位回调线程**（可能非主线程） |
-| `GpsService` 启停 / Alarm | `started`、单次模式、pause | 主线程为主 |
-| 宿主 / 通知刷新 | 读 `currentLongitude` 等展示 | 主线程（经 Observer/`handler.post`） |
-
-观察者分发经 `GpsService` 主线程 `Handler`；过滤管道保持在回调线程同步执行，不切 `Dispatchers.Main`。
+宿主请通过 **`GpsStarter`** 启停，不要直接 `bindService(GpsService)`（除非高级定制）。
 
 ---
 
-## 输出坐标系（可选）
+## 版本历史（摘录）
 
-系统定位原始值为 **WGS84**。可通过配置统一转换为国内常用坐标系后再回调 / 写轨迹；质量过滤与里程计算仍在 WGS84 上完成，避免混用坐标系。
-
-```java
-GpsSettingConfig.getInstance()
-    .setCoordinateSystem(CoordinateSystem.GCJ02); // 或 BD09；默认 WGS84，不配置则行为与升级前一致
-```
-
-| 值 | 说明 |
-| --- | --- |
-| `WGS84` | 默认，系统原始输出 |
-| `GCJ02` | 国测局火星坐标（高德 / 腾讯等） |
-| `BD09` | 百度坐标 |
-
-转换依赖 `core-utils` 的 `GeoMapUtil`；境外点保持 WGS84。转换后的 `Location.extras` 中带有 `coord_sys` 标记。
+- **5.0.0**：会话实例化；热流寿命；`sessionState`；可配置到点停服 / 销毁停服；有 `lifecycleOwner` 时自动 attach / 销毁 detach；删除 4.x 冷流双轨 API。
+- **4.2.0**：删除 WebView GNSS 壳；不依赖 core-base。
+- **4.1.0**：`GpsStarter` 入口；`LocationPipeline`。
+- **4.0.0**：模块重命名 `core-gnss`。
 
 ---
 
-## 混淆
+## 职责
 
-`consumer-rules.pro` 随 AAR 发布，宿主无需额外配置：`api` / `service` / `permission` / `track` / `utils` 全量保留，
-`location` / `ui` 为内部实现允许混淆；`LocationFilter` 实现类保留类名（日志中的过滤器名称可读）。
-
----
-
-## 依赖
-
-工程内：
-
-- `api project(':core-log')`
-- `implementation project(':core-utils')`（坐标系等）
-- `api`：`androidx.lifecycle:lifecycle-runtime-ktx`、`kotlinx-coroutines-android`（`GpsStarter` Flow 所需，随 AAR 传递）
-
-Maven 宿主引入 `core-gnss` 后即可使用 Flow API，无需再手写补齐上述 `api` 依赖（仍需自身 AppCompat / Material 等）。
-
----
-
-## 何时依赖
-
-App 需要定位能力时按需引入：
-
-```gradle
-implementation 'io.coderf.arklab.gnss:core-gnss:4.1.3'
-// 或
-implementation project(':core-gnss')
-```
-
-业务侧可按项目在 case `:base` 再包一层 Gateway（与 media/mqtt 同样模式），本库本身不强制 Gateway。
-
----
-
-## 发布
-
-```bash
-./gradlew :core-gnss:publish
-```
-
-## 回归清单（发版前）
-
-1. 冷启动：无闪退、5s 内进入前台通知（fallback → 业务通知）
-2. 连续定位 / 单次定位
-3. 高功耗开/关与闹钟唤醒
-4. 权限拒绝 / GPS 关闭引导
-5. 轨迹 CSV/GPX 写入与解析
-6. 进程被杀后 `START_STICKY` / 重连（若启用）
-7. 通知渠道不出现重复「定位服务」入口
-8. 通知栏「结束」经 `GpsStarter.STOP_ACTION` 可停服
+- GPS / 网络 / 被动 /（可选）Fused 定位与过滤
+- 前台服务、通知、Alarm 低功耗间隔
+- GPX/CSV 轨迹
+- 不负责：页面 MVVM、实时上报通道、WebView 壳

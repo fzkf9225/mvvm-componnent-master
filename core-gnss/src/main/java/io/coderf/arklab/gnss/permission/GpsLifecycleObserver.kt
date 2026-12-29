@@ -31,7 +31,8 @@ class GpsLifecycleObserver constructor(
     private val fragment: Fragment? = null,
     private val activity: ComponentActivity? = null,
     private var checkBackPermission: Boolean = true,
-    private val callback: ((Boolean, String) -> Unit)?
+    private val callback: ((Boolean, String) -> Unit)?,
+    private val configProvider: () -> GpsSettingConfig = { GpsSettingConfig.getInstance() },
 ) : DefaultLifecycleObserver {
 
     // 主构造器（通过Fragment）
@@ -148,19 +149,19 @@ class GpsLifecycleObserver constructor(
             val dialog = configuredDialog(ctx)
                 .setMessage(
                     configOrDefault(
-                        GpsSettingConfig.getInstance().gpsEnableDialogMessage,
+                        configProvider().gpsEnableDialogMessage,
                         "GPS未打开，是否前往设置打开"
                     )
                 )
                 .setPositiveText(
                     configOrDefault(
-                        GpsSettingConfig.getInstance().gpsEnablePositiveText,
+                        configProvider().gpsEnablePositiveText,
                         "前往打开"
                     )
                 )
                 .setNegativeText(
                     configOrDefault(
-                        GpsSettingConfig.getInstance().gpsEnableNegativeText,
+                        configProvider().gpsEnableNegativeText,
                         "取消"
                     )
                 )
@@ -212,19 +213,19 @@ class GpsLifecycleObserver constructor(
             val dialog = configuredDialog(ctx)
                 .setMessage(
                     configOrDefault(
-                        GpsSettingConfig.getInstance().foregroundPermissionDialogMessage,
+                        configProvider().foregroundPermissionDialogMessage,
                         "使用该功能需要您同意授权定位权限,并建议到系统设置中将“位置信息”修改为“始终允许”,若定位失败可以前往设置中手动开启"
                     )
                 )
                 .setPositiveText(
                     configOrDefault(
-                        GpsSettingConfig.getInstance().foregroundPermissionPositiveText,
+                        configProvider().foregroundPermissionPositiveText,
                         "授权"
                     )
                 )
                 .setNegativeText(
                     configOrDefault(
-                        GpsSettingConfig.getInstance().foregroundPermissionNegativeText,
+                        configProvider().foregroundPermissionNegativeText,
                         "取消"
                     )
                 )
@@ -282,7 +283,7 @@ class GpsLifecycleObserver constructor(
                         Manifest.permission.ACCESS_BACKGROUND_LOCATION
                     )
             ) {
-                val config = GpsSettingConfig.getInstance()
+                val config = configProvider()
                 val dialog = configuredDialog(ctx)
                     .setThreeButtonMode(true)
                     .setMessage(
@@ -382,7 +383,7 @@ class GpsLifecycleObserver constructor(
     }
 
     private fun configuredDialog(ctx: Context): GPSConfirmDialog {
-        return GPSConfirmDialog(ctx).applySettingConfig(GpsSettingConfig.getInstance())
+        return GPSConfirmDialog(ctx).applySettingConfig(configProvider())
     }
 
     /**

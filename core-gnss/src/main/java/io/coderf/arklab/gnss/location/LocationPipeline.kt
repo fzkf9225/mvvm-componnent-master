@@ -4,6 +4,7 @@ import android.location.Location
 import android.location.LocationManager
 import io.coderf.arklab.gnss.api.GpsSettingConfig
 import io.coderf.arklab.gnss.api.LocationFilter
+import io.coderf.arklab.gnss.service.GpsService
 import io.coderf.arklab.gnss.service.Session
 import io.coderf.arklab.gnss.utils.CoordinateConverter
 import io.coderf.arklab.gnss.utils.EsriUtil
@@ -21,10 +22,9 @@ import kotlin.math.abs
  * @version 1.0
  * @since 1.0
  * @created 2026/12/1 10:24
+ * @updated 2026/12/29 15:11
  */
 object LocationPipeline {
-
-    private const val TAG = "LocationPipeline"
 
     sealed class Result {
         /** 会话未启动，Service 应 stopLogging */
@@ -59,24 +59,26 @@ object LocationPipeline {
     @JvmStatic
     fun process(loc: Location, session: Session, config: GpsSettingConfig): Result {
         if (session.isPaused) {
-            LogUtil.loggerI(TAG, "位置变化回调，但会话已暂停,将不进行推送！")
+            LogUtil.loggerI(GpsService.TAG, "位置变化回调，但会话已暂停,将不进行推送！")
             return Result.Paused
         }
         if (!session.isStarted) {
-            LogUtil.loggerI(TAG, "调用了 onLocationChanged，但会话未启动")
+            LogUtil.loggerI(GpsService.TAG, "调用了 onLocationChanged，但会话未启动")
             return Result.SessionNotStarted
         }
 
+        // 被动点走单独的间隔规则，不参与最小位移/抖动过滤
         val isPassiveLocation = LocationManager.PASSIVE_PROVIDER == loc.provider ||
             (loc.extras != null && GpsSettingConfig.PASSIVE == loc.extras?.getString("provider_type"))
         val locationTimeStamp = loc.time
 
         // 1. 过时点
+        val previous = session.previousLocationInfo
         if (config.isFilterStaleLocation &&
-            session.previousLocationInfo != null &&
-            loc.time <= session.previousLocationInfo.time
+            previous != null &&
+            loc.time <= previous.time
         ) {
-            return Result.Filtered("接收到过时位置，其时间戳小于或等于前一个点，忽略")
+            return filtered("接收到过时位置，其时间戳小于或等于前一个点，忽略")
         }
 
         // 2. 最小时间间隔（高功耗用 highPowerInterval，低功耗用 minTimeInterval；均按 loc.time）
@@ -86,31 +88,32 @@ object LocationPipeline {
             config.minTimeInterval
         }
         if (!isPassiveLocation && (locationTimeStamp - session.latestTimeStamp) < effectiveMinInterval) {
-            return Result.Filtered("接收到位置，但未达到最小记录时间间隔，忽略")
+            return filtered("接收到位置，但未达到最小记录时间间隔，忽略")
         }
 
         // 3. 被动定位间隔
         if (isPassiveLocation && config.isEnablePassive && session.previousLocationInfo != null) {
             if ((loc.time - session.latestPassiveTimeStamp) < 1000) {
-                return Result.Filtered("被动定位因过滤间隔被丢弃")
+                return filtered("被动定位因过滤间隔被丢弃")
             }
             session.latestPassiveTimeStamp = loc.time
         }
 
         // 4. 异常跳点
-        if (config.isFilterLargeJump && session.currentLocationInfo != null) {
+        val currentForJump = session.currentLocationInfo
+        if (config.isFilterLargeJump && currentForJump != null) {
             val distanceTravelled = EsriUtil.calculateDistance(
                 loc.latitude,
                 loc.longitude,
-                session.currentLocationInfo.latitude,
-                session.currentLocationInfo.longitude
+                currentForJump.latitude,
+                currentForJump.longitude
             )
-            val timeDifferenceMillis = Math.abs(loc.time - session.currentLocationInfo.time)
+            val timeDifferenceMillis = abs(loc.time - currentForJump.time)
             val timeDifferenceSeconds = timeDifferenceMillis / 1000.0
             if (timeDifferenceSeconds > 0 &&
                 (distanceTravelled / timeDifferenceSeconds) > config.maxSpeedMps
             ) {
-                return Result.Filtered(
+                return filtered(
                     String.format(
                         Locale.getDefault(),
                         "检测到异常跳点 - %.0f 米 / %.3f 秒 - 丢弃该点",
@@ -121,11 +124,11 @@ object LocationPipeline {
             }
         }
 
-        // 5. 精度过滤
+        // 5. 精度过滤；最佳精度模式下可能改用窗口内更好的点
         var workingLoc = loc
         if (config.minAccuracy > 0) {
             if (!workingLoc.hasAccuracy() || workingLoc.accuracy == 0f) {
-                return Result.Filtered("接收到位置，但没有精度值，忽略")
+                return filtered("接收到位置，但没有精度值，忽略")
             }
             if (config.minAccuracy < abs(workingLoc.accuracy)) {
                 if (session.firstRetryTimeStamp == 0L) {
@@ -134,7 +137,7 @@ object LocationPipeline {
                 if (locationTimeStamp - session.firstRetryTimeStamp <=
                     config.retryPeriodSeconds * 1000L
                 ) {
-                    return Result.Filtered(
+                    return filtered(
                         String.format(
                             Locale.getDefault(),
                             "精度仅为 %.1f 米，点被丢弃，继续尝试",
@@ -146,7 +149,7 @@ object LocationPipeline {
                     config.retryPeriodSeconds * 1000L
                 ) {
                     session.firstRetryTimeStamp = 0
-                    return Result.Filtered(
+                    return filtered(
                         String.format(
                             Locale.getDefault(),
                             "精度仅为 %.1f 米且超时，放弃",
@@ -164,7 +167,7 @@ object LocationPipeline {
                 val temp = session.temporaryLocationForBestAccuracy
                 if (temp == null || workingLoc.accuracy < temp.accuracy) {
                     LogUtil.loggerI(
-                        TAG,
+                        GpsService.TAG,
                         String.format(
                             Locale.getDefault(),
                             "获取到新最佳点，精度为 %.1f 米",
@@ -176,14 +179,14 @@ object LocationPipeline {
                 if (locationTimeStamp - session.firstRetryTimeStamp <=
                     config.retryPeriodSeconds * 1000L
                 ) {
-                    return Result.Filtered("等待更佳精度中，当前点暂不记录")
+                    return filtered("等待更佳精度中，当前点暂不记录")
                 }
                 if (locationTimeStamp - session.firstRetryTimeStamp >
                     config.retryPeriodSeconds * 1000L
                 ) {
                     val best = session.temporaryLocationForBestAccuracy
                     LogUtil.loggerI(
-                        TAG,
+                        GpsService.TAG,
                         String.format(
                             Locale.getDefault(),
                             "重试超时，使用最佳点，精度为 %.1f 米",
@@ -204,11 +207,11 @@ object LocationPipeline {
             val distanceTraveled = EsriUtil.calculateDistance(
                 workingLoc.latitude,
                 workingLoc.longitude,
-                session.currentLatitude,
-                session.currentLongitude
+                session.getCurrentLatitude(),
+                session.getCurrentLongitude()
             )
             if (config.minDistanceInterval > distanceTraveled) {
-                return Result.Filtered(
+                return filtered(
                     String.format(
                         Locale.getDefault(),
                         "移动距离不足: %.1f 米，点被丢弃",
@@ -221,14 +224,14 @@ object LocationPipeline {
 
         // 7. 静止抖动
         if (!isPassiveLocation && shouldSuppressStationaryJitter(workingLoc, locationTimeStamp, session, config)) {
-            return Result.Filtered("静止抖动点已过滤", stopAndReschedule = true)
+            return filtered("静止抖动点已过滤", stopAndReschedule = true)
         }
 
         // 8. 自定义过滤器
         val rejectedBy = findRejectingFilter(workingLoc, session, config)
         if (rejectedBy != null) {
-            return Result.Filtered(
-                "自定义过滤器 [" + rejectedBy.name + "] 丢弃该点",
+            return filtered(
+                "自定义过滤器 [" + rejectedBy.getName() + "] 丢弃该点",
                 stopAndReschedule = !isPassiveLocation
             )
         }
@@ -240,9 +243,10 @@ object LocationPipeline {
         session.incrementNumLegs()
         updateTotalDistance(workingLoc, session)
 
+        // Session 内保持 WGS84；对外输出按配置转换
         val output = CoordinateConverter.convert(workingLoc, config.coordinateSystem) ?: workingLoc
         LogUtil.loggerI(
-            TAG,
+            GpsService.TAG,
             String.format(
                 Locale.getDefault(),
                 "位置已接受: %.6f, %.6f, 精度: %.1f米, 坐标系: %s",
@@ -256,12 +260,28 @@ object LocationPipeline {
         return Result.Accepted(output)
     }
 
+    /**
+     * 过滤未通过：按 [GpsService.TAG] 打原因日志，并返回 [Result.Filtered]。
+     *
+     * @param reason 过滤原因，同时写入日志与 [GpsCallback.onLocationFiltered]
+     * @param stopAndReschedule true 时 Service 应停 manager 并重排闹钟
+     */
+    private fun filtered(reason: String, stopAndReschedule: Boolean = false): Result.Filtered {
+        LogUtil.loggerI(GpsService.TAG, reason)
+        return Result.Filtered(reason, stopAndReschedule)
+    }
+
+    /**
+     * 依次执行自定义过滤器；某个抛错时按放行，避免业务过滤器拖垮采点。
+     *
+     * @return 第一个拒绝该点的过滤器；全部通过则为 null
+     */
     private fun findRejectingFilter(
         loc: Location,
         session: Session,
         config: GpsSettingConfig
     ): LocationFilter? {
-        val filters = config.locationFilters
+        val filters = config.getLocationFilters()
         if (filters.isEmpty()) return null
         for (filter in filters) {
             try {
@@ -270,22 +290,23 @@ object LocationPipeline {
                 }
             } catch (t: Throwable) {
                 LogUtil.loggerE(
-                    TAG,
-                    "自定义过滤器 [" + filter.name + "] 执行异常，按放行处理: " + t.message
+                    GpsService.TAG,
+                    "自定义过滤器 [" + filter.getName() + "] 执行异常，按放行处理: " + t.message
                 )
             }
         }
         return null
     }
 
+    /** 用 WGS84 折线累加里程，并推进 previous 点。 */
     private fun updateTotalDistance(loc: Location, session: Session) {
         if (session.previousLocationInfo == null) {
             session.previousLocationInfo = loc
             return
         }
         val distance = EsriUtil.calculateDistance(
-            session.previousLatitude,
-            session.previousLongitude,
+            session.getPreviousLatitude(),
+            session.getPreviousLongitude(),
             loc.latitude,
             loc.longitude
         )
@@ -293,6 +314,11 @@ object LocationPipeline {
         session.totalTravelled += distance
     }
 
+    /**
+     * 静止抖动抑制：在锚点半径内停留足够久后丢弃抖动点，离开退出阈值才恢复记录。
+     *
+     * @return true 表示本点应丢弃
+     */
     private fun shouldSuppressStationaryJitter(
         loc: Location,
         locationTimeStamp: Long,
@@ -302,7 +328,7 @@ object LocationPipeline {
         if (!config.isEnableStationaryJitterFilter) {
             session.stationaryAnchorLocation = null
             session.stationarySinceTimeStamp = 0
-            session.isInStationaryState = false
+            session.inStationaryState = false
             return false
         }
 
@@ -310,7 +336,7 @@ object LocationPipeline {
         if (anchor == null) {
             session.stationaryAnchorLocation = loc
             session.stationarySinceTimeStamp = locationTimeStamp
-            session.isInStationaryState = false
+            session.inStationaryState = false
             return false
         }
 
@@ -331,10 +357,10 @@ object LocationPipeline {
             }
             val stillDuration = locationTimeStamp - session.stationarySinceTimeStamp
             if (stillDuration >= stationaryMinDurationMillis) {
-                if (!session.isInStationaryState) {
-                    session.isInStationaryState = true
+                if (!session.inStationaryState) {
+                    session.inStationaryState = true
                     LogUtil.loggerI(
-                        TAG,
+                        GpsService.TAG,
                         String.format(
                             Locale.getDefault(),
                             "进入静止抖动抑制状态：半径 %.1f 米，静止时长 %d 秒",
@@ -345,7 +371,7 @@ object LocationPipeline {
                     return false
                 }
                 LogUtil.loggerI(
-                    TAG,
+                    GpsService.TAG,
                     String.format(
                         Locale.getDefault(),
                         "静止抖动点已过滤，距锚点 %.1f 米",
@@ -357,9 +383,9 @@ object LocationPipeline {
             return false
         }
 
-        if (session.isInStationaryState && distanceFromAnchor < minMoveToExit) {
+        if (session.inStationaryState && distanceFromAnchor < minMoveToExit) {
             LogUtil.loggerI(
-                TAG,
+                GpsService.TAG,
                 String.format(
                     Locale.getDefault(),
                     "仍处于静止区附近，继续抑制：距锚点 %.1f 米（退出阈值 %.1f 米）",
@@ -372,9 +398,9 @@ object LocationPipeline {
 
         session.stationaryAnchorLocation = loc
         session.stationarySinceTimeStamp = locationTimeStamp
-        if (session.isInStationaryState) {
+        if (session.inStationaryState) {
             LogUtil.loggerI(
-                TAG,
+                GpsService.TAG,
                 String.format(
                     Locale.getDefault(),
                     "检测到有效移动，退出静止抖动抑制：距旧锚点 %.1f 米",
@@ -382,7 +408,7 @@ object LocationPipeline {
                 )
             )
         }
-        session.isInStationaryState = false
+        session.inStationaryState = false
         return false
     }
 }

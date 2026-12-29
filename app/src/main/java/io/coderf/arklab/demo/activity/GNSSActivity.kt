@@ -4,6 +4,9 @@ import android.location.Location
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
 import io.coderf.arklab.core.utils.DateUtil
@@ -12,8 +15,10 @@ import io.coderf.arklab.demo.bean.UseCase
 import io.coderf.arklab.demo.databinding.ActivityGnssBinding
 import io.coderf.arklab.demo.impl.GpsCallbackImpl
 import io.coderf.arklab.demo.viewmodel.GNSSViewModel
+import io.coderf.arklab.gnss.api.GnssSessionEvent
 import io.coderf.arklab.gnss.api.GpsStarter
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * GpsStarter 多案例 Demo：权限 / 单次 / 持续 / Flow / 暂停恢复，参数经 [GpsDemoSettingHelper] 持久化。
@@ -28,7 +33,6 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
 
     private var useCase: UseCase? = null
     private lateinit var gpsStarter: GpsStarter
-    private var stopContinuous: (() -> Unit)? = null
     private var flowJob: Job? = null
     private val gpsCallback by lazy { GpsCallbackImpl(this) }
 
@@ -46,7 +50,24 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
     override fun setTitleBar(): String = "GPS 工具类"
 
     override fun initView(savedInstanceState: Bundle?) {
-        gpsStarter = GpsStarter(this, this)
+        gpsStarter = GpsStarter(lifecycleOwner = this, context = this)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                gpsStarter.sessionState.collect { state ->
+                    state.pendingEvents.forEach { event ->
+                        when (event) {
+                            is GnssSessionEvent.PermissionOrGpsFailed ->
+                                showStatus("权限/GPS失败：${event.message}")
+                            is GnssSessionEvent.LimitTracking ->
+                                showStatus("已达最大记录时长：${event.maxMinutes} 分钟")
+                            is GnssSessionEvent.OnceFailed ->
+                                showStatus("单次定位失败：${event.reason}")
+                        }
+                        gpsStarter.consumeEvent(event.id)
+                    }
+                }
+            }
+        }
         bindSettingsToUi()
         refreshSummary()
         bindCases()
@@ -89,41 +110,39 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
             GpsCase.Single -> {
                 prepareStart()
                 showStatus("单次定位中…")
-                gpsStarter.startSingleLocation(gpsCallback) { location ->
+                flowJob = gpsStarter.requestOnce(gpsCallback) { location ->
                     showStatus("【单次定位】\n${formatLocation(location)}")
                 }
             }
 
             GpsCase.Continuous -> {
                 prepareStart()
-                showStatus("持续回调定位中…")
-                stopContinuous = gpsStarter.startContinuousLocation(gpsCallback) { location ->
-                    showStatus("【持续回调】\n${formatLocation(location)}")
-                }
+                showStatus("持续定位中…")
+                flowJob = gpsStarter.startLocationFlow(
+                    gpsCallback = gpsCallback,
+                    onLocation = { location ->
+                        showStatus("【持续】\n${formatLocation(location)}")
+                    }
+                )
             }
 
             GpsCase.FlowContinuous -> {
                 prepareStart()
                 showStatus("Flow 持续定位中…")
-                flowJob = gpsStarter.startLocationFlow(
-                    gpsCallback = gpsCallback,
-                    once = false,
-                    onLocation = { location ->
+                gpsStarter.start(gpsCallback = gpsCallback, once = false)
+                flowJob = lifecycleScope.launch {
+                    gpsStarter.locations.collect { location ->
                         showStatus("【Flow 持续】\n${formatLocation(location)}")
                     }
-                )
+                }
             }
 
             GpsCase.FlowOnce -> {
                 prepareStart()
                 showStatus("Flow 单次定位中…")
-                flowJob = gpsStarter.startLocationFlow(
-                    gpsCallback = gpsCallback,
-                    once = true,
-                    onLocation = { location ->
-                        showStatus("【Flow 单次】\n${formatLocation(location)}")
-                    }
-                )
+                flowJob = gpsStarter.requestOnce(gpsCallback) { location ->
+                    showStatus("【Flow 单次】\n${formatLocation(location)}")
+                }
             }
 
             GpsCase.Pause -> {
@@ -146,7 +165,7 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
     private fun prepareStart() {
         // 启动前把当前表单落盘并刷新 Callback，保证本次会话用最新参数
         if (!persistSettingsSilent()) {
-            Toast.makeText(this, "有参数格式错误，已用上次有效配置启动", Toast.LENGTH_SHORT).show()
+            showToast("有参数格式错误，已用上次有效配置启动")
         }
         stopAllLocation()
         gpsCallback.reloadFromSettings()
@@ -154,13 +173,9 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
     }
 
     private fun stopAllLocation() {
-        stopContinuous?.invoke()
-        stopContinuous = null
         flowJob?.cancel()
         flowJob = null
-        if (::gpsStarter.isInitialized) {
-            gpsStarter.stop()
-        }
+        gpsStarter.stop()
     }
 
     private fun bindSettingsToUi() {
@@ -241,11 +256,18 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
             appendLine("经度: ${location.longitude}")
             appendLine("海拔: ${location.altitude} m")
             appendLine("精度: ${location.accuracy} m")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                appendLine("垂直精度: ${location.verticalAccuracyMeters} m")
-            }
+            appendLine("垂直精度: ${location.verticalAccuracyMeters} m")
             appendLine("速度: ${location.speed} m/s")
             append("方位: ${location.bearing}°")
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        lifecycleScope.launch {
+            gpsStarter.sessionState.collect {
+                it.lastAccuracyMeters
+            }
         }
     }
 
@@ -256,10 +278,9 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
     }
 
     override fun onDestroy() {
-        stopAllLocation()
-        if (::gpsStarter.isInitialized) {
-            gpsStarter.onDestroy()
-        }
+        // 默认销毁页不停服；GpsStarter 会随 lifecycleOwner 自动 detach。需要停服请点「停止」或通知 STOP。
+        flowJob?.cancel()
+        flowJob = null
         super.onDestroy()
     }
 

@@ -1,48 +1,26 @@
-package io.coderf.arklab.gnss.api;
-import android.location.Location;
+package io.coderf.arklab.gnss.api
 
-import androidx.annotation.NonNull;
-
-import io.coderf.arklab.gnss.service.Session;
+import android.location.Location
+import io.coderf.arklab.gnss.service.Session
 
 /**
- * 自定义点位过滤器
- *
- * <p>在内置过滤链（时间倒退、最小间隔、跳点、精度、最小距离、静止抖动）全部通过后执行，
- * 按 {@link GpsSettingConfig#addLocationFilter(LocationFilter)} 的添加顺序依次调用，
- * 任一过滤器返回 false 即丢弃该点并短路后续过滤器。</p>
- *
- * <p>实现内抛出的异常会被服务捕获并按"放行"处理，不会中断定位流程。</p>
- *
- * <pre>{@code
- * GpsSettingConfig.getInstance().addLocationFilter((loc, session, config) -> {
- *     Location prev = session.getCurrentLocationInfo();
- *     return prev == null || loc.distanceTo(prev) < 500;
- * });
- * }</pre>
+ * 自定义点位过滤器：内置过滤链全部通过后按添加顺序执行，任一返回 false 即丢弃。
+ * 实现内异常会被捕获并按「放行」处理。
  *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @created 2026/10/15
+ * @created 2026/12/29 11:12
  */
-public interface LocationFilter {
-
+fun interface LocationFilter {
     /**
-     * 判断点位是否保留
-     *
-     * @param location 已通过内置过滤链的当前点
-     * @param session  当前会话，可读取上一个点、历史点、累计里程等上下文
-     * @param config   当前生效的配置
-     * @return true 保留该点；false 丢弃该点
+     * @param location 待判定点（WGS84）
+     * @param session 当前会话
+     * @param config 当前配置
+     * @return true 放行，false 丢弃
      */
-    boolean accept(@NonNull Location location, @NonNull Session session, @NonNull GpsSettingConfig config);
+    fun accept(location: Location, session: Session, config: GpsSettingConfig): Boolean
 
-    /**
-     * 过滤器名称，用于日志及 {@link GpsCallback#onLocationFiltered} 的原因文案
-     */
-    @NonNull
-    default String getName() {
-        return getClass().getSimpleName();
-    }
+    /** 过滤器名称，用于日志。 */
+    fun getName(): String = javaClass.simpleName
 }

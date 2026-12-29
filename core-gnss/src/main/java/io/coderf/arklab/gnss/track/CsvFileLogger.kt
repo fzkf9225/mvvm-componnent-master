@@ -51,7 +51,9 @@ class CsvFileLogger : IFileLogger {
                 "gps_track_" + sdf.format(Date()) + FILE_EXTENSION
             }
 
-            val folder = Files.storageFolder(GpsSettingConfig.getInstance().application)
+            val app = GpsSettingConfig.getInstance().application
+                ?: throw IllegalStateException("GpsSettingConfig.init(application) 尚未调用")
+            val folder = Files.storageFolder(app)
             if (!folder.exists()) {
                 folder.mkdirs()
             }

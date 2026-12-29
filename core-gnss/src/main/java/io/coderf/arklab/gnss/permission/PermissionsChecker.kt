@@ -6,6 +6,11 @@ import androidx.core.content.ContextCompat
 
 /**
  * 检查权限的工具类
+ *
+ * @author fz
+ * @version 1.0
+ * @since 1.0
+ * @created 2026/12/29 11:13
  */
 class PermissionsChecker private constructor() {
 

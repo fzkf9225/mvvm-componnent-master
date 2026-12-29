@@ -1,23 +1,23 @@
-package io.coderf.arklab.gnss.api;
+package io.coderf.arklab.gnss.api
 
 /**
  * 定位输出坐标系。
  *
- * <p>系统 {@link android.location.Location} 原始值为 WGS84。
- * 通过 {@link GpsSettingConfig#setCoordinateSystem(CoordinateSystem)} 配置后，
- * 框架在过滤通过后、回调/写文件之前统一转换；默认 {@link #WGS84}，行为与升级前一致。</p>
- *
- * <p>仅覆盖国内业务常用系；其它坐标系请业务侧自行转换。</p>
+ * 系统 [android.location.Location] 原始值为 WGS84。
+ * 通过 [GpsSettingConfig.setCoordinateSystem] 配置后，在过滤通过后、回调/写文件之前统一转换。
  *
  * @author fz
  * @version 1.0
- * @since 4.0.2
+ * @since 1.0
+ * @created 2026/12/29 11:12
  */
-public enum CoordinateSystem {
-    /** 世界大地测量系统 1984，系统原始输出，默认 */
+enum class CoordinateSystem {
+    /** 系统原始输出，默认 */
     WGS84,
-    /** 国测局 GCJ-02（火星坐标），高德 / 腾讯 / 国内 Google 等常用 */
+
+    /** 国测局 GCJ-02（火星坐标） */
     GCJ02,
+
     /** 百度 BD-09 */
-    BD09
+    BD09,
 }

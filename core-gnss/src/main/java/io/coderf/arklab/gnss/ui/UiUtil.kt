@@ -1,96 +1,77 @@
-package io.coderf.arklab.gnss.ui;
-import android.content.Context;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.ShapeDrawable;
-import android.graphics.drawable.shapes.RoundRectShape;
+package io.coderf.arklab.gnss.ui
+
+import android.content.Context
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.ShapeDrawable
+import android.graphics.drawable.shapes.RoundRectShape
 
 /**
- * 模块内 UI 绘制辅助：dp 换算、代码构建圆角矩形背景等
+ * 模块内 UI 绘制辅助：dp 换算、代码构建圆角矩形背景等。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2017/6/15
+ * @updated 2026/12/29 10:38
  */
-public final class UiUtil {
-
-    private UiUtil() {
-    }
+object UiUtil {
 
     /**
-     * 创建支持自定义四个角的圆角矩形 Drawable（无尺寸限制）
-     * @param color 填充颜色
-     * @param topLeftRadius 左上角半径
-     * @param topRightRadius 右上角半径
-     * @param bottomRightRadius 右下角半径
-     * @param bottomLeftRadius 左下角半径
-     * @return GradientDrawable
+     * 创建支持自定义四个角的圆角矩形 Drawable。
      */
-    public static GradientDrawable createRectDrawable(
-            int color,
-            float topLeftRadius,
-            float topRightRadius,
-            float bottomRightRadius,
-            float bottomLeftRadius) {
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setColor(color);
-        drawable.setCornerRadii(new float[]{
+    @JvmStatic
+    fun createRectDrawable(
+        color: Int,
+        topLeftRadius: Float,
+        topRightRadius: Float,
+        bottomRightRadius: Float,
+        bottomLeftRadius: Float,
+    ): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(color)
+            cornerRadii = floatArrayOf(
                 topLeftRadius, topLeftRadius,
                 topRightRadius, topRightRadius,
                 bottomRightRadius, bottomRightRadius,
-                bottomLeftRadius, bottomLeftRadius
-        });
-        return drawable;
+                bottomLeftRadius, bottomLeftRadius,
+            )
+        }
     }
 
     /**
-     * 创建一个圆角矩形Drawable
-     * @param color 填充颜色
-     * @param width 宽度
-     * @param height 高度
-     * @param cornerRadius 圆角半径
-     * @return 圆角矩形ShapeDrawable
+     * 创建一个圆角矩形 Drawable。
      */
-    public static ShapeDrawable createRectDrawable(
-            int color,
-            int width,
-            int height,
-            float cornerRadius) {
-        float[] radii = new float[]{
-                cornerRadius, cornerRadius, // 左上角
-                cornerRadius, cornerRadius, // 右上角
-                cornerRadius, cornerRadius, // 右下角
-                cornerRadius, cornerRadius  // 左下角
-        };
-        RoundRectShape shape = new RoundRectShape(radii, null, null);
-        ShapeDrawable shapeDrawable = new ShapeDrawable(shape);
-        shapeDrawable.getPaint().setColor(color);
-        shapeDrawable.getPaint().setAntiAlias(true); // 启用抗锯齿
-        shapeDrawable.setIntrinsicWidth(width);
-        shapeDrawable.setIntrinsicHeight(height);
-        return shapeDrawable;
+    @JvmStatic
+    fun createRectDrawable(
+        color: Int,
+        width: Int,
+        height: Int,
+        cornerRadius: Float,
+    ): ShapeDrawable {
+        val radii = floatArrayOf(
+            cornerRadius, cornerRadius,
+            cornerRadius, cornerRadius,
+            cornerRadius, cornerRadius,
+            cornerRadius, cornerRadius,
+        )
+        return ShapeDrawable(RoundRectShape(radii, null, null)).apply {
+            paint.color = color
+            paint.isAntiAlias = true
+            intrinsicWidth = width
+            intrinsicHeight = height
+        }
     }
 
-    /**
-     * 创建矩形Drawable（无圆角）
-     * @param color 填充颜色
-     * @param width 宽度
-     * @param height 高度
-     */
-    public static ShapeDrawable createRectDrawable(
-            int color,
-            int width,
-            int height) {
-        return createRectDrawable(color, width, height, 0f);
+    /** 创建矩形 Drawable（无圆角）。 */
+    @JvmStatic
+    fun createRectDrawable(color: Int, width: Int, height: Int): ShapeDrawable {
+        return createRectDrawable(color, width, height, 0f)
     }
 
-    /**
-     * convert dp to its equivalent px
-     * <p>
-     * 将dp转换为与之相等的px
-     */
-    public static int dp2px(Context context, float dipValue) {
-        final float scale = context.getResources().getDisplayMetrics().density;
-        return (int) (dipValue * scale + 0.5f);
+    /** 将 dp 转换为 px。 */
+    @JvmStatic
+    fun dp2px(context: Context, dipValue: Float): Int {
+        val scale = context.resources.displayMetrics.density
+        return (dipValue * scale + 0.5f).toInt()
     }
 }

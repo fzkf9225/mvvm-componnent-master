@@ -1,154 +1,158 @@
-package io.coderf.arklab.gnss.api;
-import android.app.Notification;
-import android.app.NotificationManager;
-import android.content.Context;
-import android.graphics.BitmapFactory;
-import android.location.Location;
-import android.text.TextUtils;
+package io.coderf.arklab.gnss.api
 
-import androidx.core.app.NotificationCompat;
-
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
-
-import io.coderf.arklab.gnss.utils.AppUtil;
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.location.Location
+import android.text.TextUtils
+import androidx.core.app.NotificationCompat
+import io.coderf.arklab.gnss.utils.AppUtil
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
- * 外部配置与回调的扩展适配器
+ * 外部配置与回调扩展点。业务可继承本类覆盖通知、上传、时长上限等。
  *
  * @author fz
  * @version 1.0
  * @since 1.0
- * @created 2026/4/18 10:04
+ * @created 2026/12/29 11:12
  */
-public class GpsCallback {
-    protected NotificationCompat.Builder nfc;
-    private GpsSettingConfig config;
+open class GpsCallback {
 
-    private String logFileName;
+    /** 缓存的通知 Builder，避免每次刷新都重建渠道样式。 */
+    @JvmField
+    protected var nfc: NotificationCompat.Builder? = null
 
-    // 1. 动态配置：默认为全局单例，你可以重写此方法返回自定义配置
-    public GpsSettingConfig getConfig() {
-        if (config == null) {
-            config = GpsSettingConfig.getInstance();
+    /** 业务自定义配置；null 时回退进程默认。 */
+    private var configHolder: GpsSettingConfig? = null
+
+    /** 本会话轨迹文件名缓存；首次 [getLogFileName] 生成。 */
+    private var logFileName: String? = null
+
+    /**
+     * 当前生效配置；未自定义时回退进程默认实例。
+     * Java 侧对应 [getConfig]。
+     */
+    open val config: GpsSettingConfig
+        get() {
+            if (configHolder == null) {
+                configHolder = GpsSettingConfig.getInstance()
+            }
+            return configHolder!!
         }
-        return config;
-    }
 
-    public Notification getNotification(Context context) {
-        final GpsSettingConfig cfg = getConfig();
+    /**
+     * 构建前台通知。动态经纬度、里程、时长请覆盖
+     * [getNotification] `(Context, GnssSessionState)`。
+     */
+    open fun getNotification(context: Context): Notification {
+        val cfg = config
         if (nfc == null) {
-            NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-            cfg.createNotificationChannel(manager);
-            nfc = new NotificationCompat.Builder(context, cfg.getNotificationChannelId())
-                    .setSmallIcon(cfg.getNotificationSmallIconResId() != 0 ?
-                            cfg.getNotificationSmallIconResId() : AppUtil.getAppIcon(context))
-                    .setLargeIcon(cfg.getNotificationLargeIconResId() != 0 ?
-                            BitmapFactory.decodeResource(context.getResources(), cfg.getNotificationLargeIconResId()) :
-                            BitmapFactory.decodeResource(context.getResources(), AppUtil.getAppIcon(context)))
-                    .setPriority(mapImportanceToPriority(cfg.getNotificationImportance()))
-                    .setCategory(NotificationCompat.CATEGORY_SERVICE)
-                    .setVisibility(cfg.getNotificationLockscreenVisibility())
-                    .setContentTitle(cfg.getNotificationTitle())
-                    .setContentText(cfg.getNotificationContent())
-                    .setOngoing(cfg.isNotificationOngoing())
-                    .setOnlyAlertOnce(true);
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            cfg.createNotificationChannel(manager)
+            nfc = NotificationCompat.Builder(context, cfg.notificationChannelId)
+                .setSmallIcon(
+                    if (cfg.notificationSmallIconResId != 0) {
+                        cfg.notificationSmallIconResId
+                    } else {
+                        AppUtil.getAppIcon(context)
+                    },
+                )
+                .setLargeIcon(
+                    if (cfg.notificationLargeIconResId != 0) {
+                        BitmapFactory.decodeResource(
+                            context.resources,
+                            cfg.notificationLargeIconResId,
+                        )
+                    } else {
+                        BitmapFactory.decodeResource(context.resources, AppUtil.getAppIcon(context))
+                    },
+                )
+                .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                .setVisibility(cfg.notificationLockscreenVisibility)
+                .setContentTitle(cfg.notificationTitle)
+                .setContentText(cfg.notificationContent)
+                .setOngoing(cfg.isNotificationOngoing)
+                .setOnlyAlertOnce(true)
         }
-
-        // 使用固定的标题和内容，不动态更新
-        nfc.setContentTitle(cfg.getNotificationTitle());
-        nfc.setContentText(cfg.getNotificationContent());
-
-        return nfc.build();
-    }
-
-    // 3. 位置回调：当位置经过滤镜校验后调用
-    public void onLocationAccepted(Location location) {
-        // 默认空实现，由子类实现上传逻辑
-
+        nfc!!.setContentTitle(cfg.notificationTitle)
+        nfc!!.setContentText(cfg.notificationContent)
+        return nfc!!.build()
     }
 
     /**
-     * 点位被质量过滤器丢弃时回调。默认空实现。
+     * Service 刷新通知时调用，带当前会话摘要。
+     * 默认转发到 [getNotification]；需要读点位/里程/时长时覆盖本方法。
      *
-     * @param location 被丢弃的位置，可能为 null（超时等无点场景）
-     * @param reason   过滤原因（与服务日志文案一致，便于排查）
+     * @param context 服务上下文
+     * @param sessionState 当前会话只读摘要，替代旧版 `Session.getInstance()`
      */
-    public void onLocationFiltered(Location location, String reason) {
+    open fun getNotification(context: Context, sessionState: GnssSessionState): Notification {
+        return getNotification(context)
     }
 
     /**
-     * 会话真正开始记录后回调（重复 start 不会再次触发）。默认空实现。
-     */
-    public void onLoggingStarted() {
-    }
-
-    /**
-     * 会话停止记录后回调。默认空实现。
-     */
-    public void onLoggingStopped() {
-    }
-
-    /**
-     * 定位源不可用（数值与历史 {@code LocationProvider.OUT_OF_SERVICE} 一致）。
-     * 新代码请用本常量，勿再引用已废弃的 LocationProvider 状态常量。
-     */
-    public static final int PROVIDER_OUT_OF_SERVICE = 0;
-
-    /**
-     * 定位源临时不可用（数值与历史 {@code LocationProvider.TEMPORARILY_UNAVAILABLE} 一致）。
-     */
-    public static final int PROVIDER_TEMPORARILY_UNAVAILABLE = 1;
-
-    /**
-     * 定位源可用（数值与历史 {@code LocationProvider.AVAILABLE} 一致）。
-     */
-    public static final int PROVIDER_AVAILABLE = 2;
-
-    /**
-     * 定位源状态变化。status 取值为 {@link #PROVIDER_OUT_OF_SERVICE} /
-     * {@link #PROVIDER_TEMPORARILY_UNAVAILABLE} / {@link #PROVIDER_AVAILABLE}。
-     * <p>Android 10+ 系统很少再回调旧的 {@code LocationListener#onStatusChanged}，
-     * 更多通过 enabled/disabled 路径转发；数值保持兼容便于存量宿主判断。</p>
-     */
-    public void onStatusChanged(String provider, int status) {
-
-    }
-
-    private static int mapImportanceToPriority(int importance) {
-        if (importance >= NotificationManager.IMPORTANCE_HIGH) {
-            return NotificationCompat.PRIORITY_HIGH;
-        }
-        if (importance == NotificationManager.IMPORTANCE_DEFAULT) {
-            return NotificationCompat.PRIORITY_DEFAULT;
-        }
-        if (importance == NotificationManager.IMPORTANCE_LOW) {
-            return NotificationCompat.PRIORITY_LOW;
-        }
-        return NotificationCompat.PRIORITY_MIN;
-    }
-
-    /**
-     * 日志文件名称
-     */
-    public String getLogFileName() {
-        final GpsSettingConfig cfg = getConfig();
-        if (TextUtils.isEmpty(logFileName)) {
-            SimpleDateFormat sdf = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault());
-            logFileName = cfg.getEffectiveFileNamePrefix() + "_" + sdf.format(new Date()) + "." + cfg.getFileLogType();
-        }
-        return logFileName;
-    }
-
-    /**
-     * 达到最大记录时间
+     * 点通过过滤后回调。可靠上传应走这里，而不是 [GpsStarter.locations]（可能丢中间点）。
      *
-     * @param maxTrackDurationMinutes 最大记录时间，单位：分钟
+     * @param location 已按配置转换坐标系的点
      */
-    public void toLimitTracking(long maxTrackDurationMinutes) {
+    open fun onLocationAccepted(location: Location) {}
 
+    /**
+     * 点被过滤时回调。
+     *
+     * @param location 原始或工作中的点，可能为 null
+     * @param reason 过滤原因
+     */
+    open fun onLocationFiltered(location: Location?, reason: String?) {}
+
+    /** 会话真正 start 后回调。 */
+    open fun onLoggingStarted() {}
+
+    /** 会话 teardown 且此前已 start 时回调。 */
+    open fun onLoggingStopped() {}
+
+    /**
+     * Provider 状态变化。
+     *
+     * @param provider 系统 Provider 名
+     * @param status [PROVIDER_OUT_OF_SERVICE] 等常量
+     */
+    open fun onStatusChanged(provider: String?, status: Int) {}
+
+    /**
+     * 本会话轨迹文件名。同一 Callback 实例内缓存，避免每次重新按时间生成。
+     *
+     * @return 含扩展名的文件名
+     */
+    open fun getLogFileName(): String {
+        val cfg = config
+        if (logFileName.isNullOrBlank()) {
+            val sdf = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
+            logFileName =
+                cfg.effectiveFileNamePrefix + "_" + sdf.format(Date()) + "." + cfg.fileLogType
+        }
+        return logFileName!!
     }
 
+    /**
+     * 达到最大记录时长时回调。默认不停服，除非配置了 autoStopOnMaxTrackDuration。
+     *
+     * @param maxTrackDurationMinutes 配置上限（分钟）
+     */
+    open fun toLimitTracking(maxTrackDurationMinutes: Long) {}
 
+    companion object {
+        /** Provider 不可用。 */
+        const val PROVIDER_OUT_OF_SERVICE: Int = 0
+
+        /** Provider 暂时不可用。 */
+        const val PROVIDER_TEMPORARILY_UNAVAILABLE: Int = 1
+
+        /** Provider 可用。 */
+        const val PROVIDER_AVAILABLE: Int = 2
+    }
 }

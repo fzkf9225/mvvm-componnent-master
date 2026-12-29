@@ -2,6 +2,7 @@ package io.coderf.arklab.gnss.track
 
 import android.location.Location
 import io.coderf.arklab.gnss.api.GpsSettingConfig
+import io.coderf.arklab.gnss.service.GpsService
 import io.coderf.arklab.gnss.utils.LogUtil
 import java.io.File
 import java.io.FileWriter
@@ -52,7 +53,9 @@ class GpxFileLogger : IFileLogger {
                 "gps_track_" + sdf.format(Date()) + FILE_EXTENSION
             }
 
-            val folder = Files.storageFolder(GpsSettingConfig.getInstance().application)
+            val app = GpsSettingConfig.getInstance().application
+                ?: throw IllegalStateException("GpsSettingConfig.init(application) 尚未调用")
+            val folder = Files.storageFolder(app)
             if (!folder.exists()) {
                 folder.mkdirs()
             }
@@ -67,9 +70,9 @@ class GpxFileLogger : IFileLogger {
             writeHeader()
             hasWrittenFirstPoint = false
 
-            LogUtil.loggerI(TAG, "Created new GPX file: $currentFilePath")
+            LogUtil.loggerI(GpsService.TAG, "Created new GPX file: $currentFilePath")
         } catch (e: IOException) {
-            LogUtil.loggerI(TAG, "Failed to start GPX log: " + e.message)
+            LogUtil.loggerI(GpsService.TAG, "Failed to start GPX log: " + e.message)
             isWriterReady = false
         }
     }
@@ -102,7 +105,7 @@ class GpxFileLogger : IFileLogger {
     override fun write(loc: Location) {
         val w = writer
         if (w == null || !isWriterReady) {
-            LogUtil.loggerI(TAG, "Writer not initialized, cannot write location")
+            LogUtil.loggerI(GpsService.TAG, "Writer not initialized, cannot write location")
             return
         }
 
@@ -133,13 +136,13 @@ class GpxFileLogger : IFileLogger {
         w.flush()
         hasWrittenFirstPoint = true
 
-        LogUtil.loggerI(TAG, "Written to GPX: ${loc.latitude},${loc.longitude}")
+        LogUtil.loggerI(GpsService.TAG, "Written to GPX: ${loc.latitude},${loc.longitude}")
     }
 
     override fun annotate(description: String, loc: Location) {
         val w = writer
         if (w == null || !isWriterReady) {
-            LogUtil.loggerI(TAG, "Writer not initialized, cannot write annotation")
+            LogUtil.loggerI(GpsService.TAG, "Writer not initialized, cannot write annotation")
             return
         }
 
@@ -151,7 +154,7 @@ class GpxFileLogger : IFileLogger {
         w.println("    <name>" + escapeXml(description) + "</name>")
         w.println("  </wpt>")
         w.flush()
-        LogUtil.loggerI(TAG, "Written annotation to GPX: $description")
+        LogUtil.loggerI(GpsService.TAG, "Written annotation to GPX: $description")
     }
 
     private fun escapeXml(text: String): String {
@@ -170,7 +173,7 @@ class GpxFileLogger : IFileLogger {
             w.close()
             writer = null
             isWriterReady = false
-            LogUtil.loggerI(TAG, "Closed GPX file: $currentFilePath")
+            LogUtil.loggerI(GpsService.TAG, "Closed GPX file: $currentFilePath")
         }
     }
 
@@ -181,7 +184,6 @@ class GpxFileLogger : IFileLogger {
     fun isReady(): Boolean = isWriterReady && writer != null
 
     companion object {
-        private const val TAG = "GpxFileLogger"
         private const val FILE_EXTENSION = ".gpx"
     }
 }

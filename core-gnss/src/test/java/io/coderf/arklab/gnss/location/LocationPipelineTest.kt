@@ -22,7 +22,7 @@ class LocationPipelineTest {
 
     @Before
     fun setUp() {
-        session = Session.getInstance()
+        session = Session()
         session.reset()
         session.isStarted = true
         session.isPaused = false

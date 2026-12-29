@@ -1,6 +1,6 @@
 # 模块说明与使用指南
 
-> 对应版本（以各模块 `build.gradle` 为准）：**common `5.0.0`** · **core-base `3.0.0`** · **core-video `1.0.0`** · **core-scan `1.0.0`** · **core-gallery `1.0.0`** · **core-webview `1.0.0`** · **core-network `3.0.0`** · **core-db `3.0.0`** · **core-ui `1.3.3`** · **core-utils `1.3.0`** · **core-log `1.3.0`** · **room-processor `1.2.0`** · **core-ws `1.0.3`** · **core-form `5.0.0`** · **core-media `5.0.0`** · **core-speak `1.1.5`** · **core-gnss `4.2.0`** · **core-mqtt `1.6.4`**
+> 对应版本（以各模块 `build.gradle` 为准）：**common `5.0.0`** · **core-base `3.0.0`** · **core-video `1.0.0`** · **core-scan `1.0.0`** · **core-gallery `1.0.0`** · **core-webview `1.0.0`** · **core-network `3.0.0`** · **core-db `3.0.0`** · **core-ui `1.3.3`** · **core-utils `1.3.0`** · **core-log `1.3.0`** · **room-processor `1.2.0`** · **core-ws `1.0.3`** · **core-form `5.0.0`** · **core-media `5.0.0`** · **core-speak `1.1.5`** · **core-gnss `5.0.0`** · **core-mqtt `1.6.4`**
 > **本轮（base 3.0）：** 扫码 / 视频 / 预览 / WebView 拆成独立能力模块。详见 [MIGRATION-3.0.0.md](./MIGRATION-3.0.0.md)。  
 > **core-base 2.2.0** ViewBinding 双轨见 [UPGRADE.md §0.0](./UPGRADE.md#00-core-base-220viewbinding-双轨兼容增补)；剔除 `BaseView` 见 [UPGRADE.md §2](./UPGRADE.md#2-120彻底剔除-baseview--mvp-页面绑定)。  
 > 本文说明各模块职责、依赖关系与日常用法。升级请看 [UPGRADE.md](./UPGRADE.md)。
@@ -183,7 +183,7 @@ Demo 参考：`SampleCoreNetworkRepository`、`LoginViewModel`、`DemoFlowPaging
 | WebView GNSS 增强壳 | 本轮已删除；以后如需再以 `core-webview-gnss` 加回 |
 | Session 轨迹缓冲 / GPX·CSV | 可选；`GpsSettingConfig.maxLocationHistorySize` 默认 **1000**（`0`=不限制） |
 | 实时位置上报 | **不在本库**；宿主自行接 `core-ws` / MQTT / HTTP（原 Netty `socket` 包已删除） |
-| 进程级 `getInstance()` 单例 | 注意跨会话串扰；停止定位时调用 Session `clear` |
+| Session | 每会话实例，不再使用 `Session.getInstance()`；摘要走 `GpsStarter.sessionState`。有 `lifecycleOwner` 时 Starter 自动 attach / 销毁 detach |
 
 #### core-media 能力边界
 
@@ -272,7 +272,7 @@ mediaGateway.previewImages(uris, 0);
 | core-media | `io.coderf.arklab.media:media:5.0.0`（原 `commonmedia`；UiState 媒体会话；预览走 gallery） |
 | core-speak | `io.coderf.arklab.speak:speak:1.1.5`（可选；见 [core-speak/README.md](./core-speak/README.md)） |
 | core-form | `io.coderf.arklab.ui:ui:5.0.0`（原 `commonui`；上传状态使用 UiState；显式依赖 gallery + video + media） |
-| core-gnss | `io.coderf.arklab.gnss:core-gnss:4.2.0`（原 `googlegps`，包名 `io.coderf.arklab.gnss`，无旧坐标兼容） |
+| core-gnss | `io.coderf.arklab.gnss:core-gnss:5.0.0`（原 `googlegps`，包名 `io.coderf.arklab.gnss`，无旧坐标兼容） |
 | annotation | `io.coderf.arklab.annotation:annotation:3.3.2` |
 
 宿主若只引 `common`，会通过 POM / `api` 依赖带上对应 `core-*`（以实际发布 POM 为准）。Maven 工程请按 [UPGRADE.md 文首](./UPGRADE.md) **显式钉版本**，避免传递依赖解析到旧 POM。
