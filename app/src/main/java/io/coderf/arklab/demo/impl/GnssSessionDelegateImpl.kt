@@ -18,7 +18,7 @@ import io.coderf.arklab.demo.activity.GNSSActivity
 import io.coderf.arklab.demo.activity.GNSSActivity.Companion.STOP_ACTION_REQUEST_CODE
 import io.coderf.arklab.demo.api.GpsDemoSettingHelper
 import io.coderf.arklab.gnss.api.GnssSessionState
-import io.coderf.arklab.gnss.api.GpsCallback
+import io.coderf.arklab.gnss.api.GnssSessionDelegate
 import io.coderf.arklab.gnss.api.GpsSettingConfig
 import io.coderf.arklab.gnss.api.GpsStarter
 import java.text.SimpleDateFormat
@@ -29,9 +29,9 @@ import java.util.Locale
  * Demo GPS 回调：通知与配置均从 [GpsDemoSettingHelper] 读取。
  * 通知栏动态文案来自 [GnssSessionState]，不再读 Session 单例。
  */
-class GpsCallbackImpl(
+class GnssSessionDelegateImpl(
     private val activity: GNSSActivity
-) : GpsCallback() {
+) : GnssSessionDelegate() {
 
     private var gpsSettingConfig: GpsSettingConfig? = null
 

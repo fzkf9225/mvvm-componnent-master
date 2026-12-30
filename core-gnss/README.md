@@ -12,6 +12,10 @@ namespace：`io.coderf.arklab.gnss`
 
 目前版本为`5.*版本`，适配迁移，可以参考下面的说明
 
+### 5.0.3
+- 修复定位首个点偏移过大的问题，但是修复后会导致首个点获取时间拉长，大约15秒以内
+- `GpsCallback`名称迁移为`GnssSessionDelegate`，相对文件名从`setGpsCallback`迁移为`setSessionDelegate`,字段名也从`gpsCallback`迁移为`sessionDelegate`
+
 ### 5.0.2
 - 优化一些样式
 
@@ -29,7 +33,7 @@ namespace：`io.coderf.arklab.gnss`
 - `LocationUpdates.kt`：`callbackFlow` 工具。
 - **Provider 主路径**：GPS / NETWORK / FUSED / PASSIVE 均走 `callbackFlow`；Job cancel 对称 `removeUpdates` / GNSS 注销。
 - **低功耗 / Alarm**：点间隔仍由 Alarm 唤醒下一次采集，与页面 collect 解耦。
-- `GpsCallback` / `LocationFilter` / `CoordinateSystem` / `IFileLogger`：已 Kotlin 化。
+- `GnssSessionDelegate` / `LocationFilter` / `CoordinateSystem` / `IFileLogger`：已 Kotlin 化。
 - `GpsStarter`：显式 `start`/`stop`，收集取消不停服。有 `lifecycleOwner` 时自动 `attach` / 页面销毁自动 `onDestroy`。
 
 
@@ -67,7 +71,7 @@ implementation "io.coderf.arklab.gnss:core-gnss:5.0.0"
 
 ## 建议
 
-- 上传走 `GpsCallback.onLocationAccepted`
+- 上传走 `GnssSessionDelegate.onLocationAccepted`
 - UI 摘要走 `sessionState`
 
 ---
@@ -102,13 +106,13 @@ class MyActivity : AppCompatActivity() {
         // 有 lifecycleOwner 时会自动 attach，销毁时自动 detach，默认不停服
         gpsStarter = GpsStarter(context = this, lifecycleOwner = this)
 
-        gpsStarter.start(gpsCallback = MyGpsCallback(), once = false)
+        gpsStarter.start(sessionDelegate = MyGnssSessionDelegate(), once = false)
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     gpsStarter.locations.collect { location ->
-                        // 画点；可靠上传请优先 GpsCallback.onLocationAccepted
+                        // 画点；可靠上传请优先 GnssSessionDelegate.onLocationAccepted
                     }
                 }
                 launch {
@@ -133,14 +137,14 @@ class MyActivity : AppCompatActivity() {
 单次：
 
 ```kotlin
-gpsStarter.requestOnce(gpsCallback) { location -> /* 可能为 null */ }
+gpsStarter.requestOnce(sessionDelegate) { location -> /* 可能为 null */ }
 // 或
-gpsStarter.start(once = true, gpsCallback = cb)
+gpsStarter.start(once = true, sessionDelegate = cb)
 ```
 
 跨页复用已在跑的巡护会话：有 `lifecycleOwner` 时构造后已自动 `attach()`，再读 `sessionState`。  
 `lifecycleOwner == null` 时仍需手动 `attach()`。  
-此时 `requestOnce` 只返回当前/下一个 Accepted 点，不会把持续会话改成单次，也不会覆盖原 `GpsCallback`。
+此时 `requestOnce` 只返回当前/下一个 Accepted 点，不会把持续会话改成单次，也不会覆盖原 `GnssSessionDelegate`。
 
 ```kotlin
 gpsStarter.attach { bound ->
@@ -160,9 +164,9 @@ Java 侧可直接调用同一入口（回调即可，不必改成 Flow）：
 
 ```java
 GpsStarter starter = new GpsStarter(this, this, false); // 有 LifecycleOwner 时自动 attach / 销毁 detach
-starter.start(new GpsCallback(), false, true);
+starter.start(new GnssSessionDelegate(), false, true);
 starter.addLocationListener(location -> { /* 画点 */ });
-starter.requestOnce(new GpsCallback(), location -> { /* 可能为 null */ });
+starter.requestOnce(new GnssSessionDelegate(), location -> { /* 可能为 null */ });
 starter.stop();
 ```
 
@@ -177,7 +181,7 @@ GpsStarter(this, this, stopServiceOnDestroy = true) // 页面销毁停服
 
 ### 前台服务（FGS）时序
 
-1. `GpsService.setPendingGpsCallback(callback)`（自定义通知强烈建议）
+1. `GpsService.setPendingSessionDelegate(callback)`（自定义通知强烈建议）
 2. `startForegroundService`（Starter 内部）
 3. `onCreate` → 立即 fallback `startForeground`
 4. `onStartCommand` → 业务通知升级同一 notificationId  
@@ -187,7 +191,7 @@ GpsStarter(this, this, stopServiceOnDestroy = true) // 页面销毁停服
 
 - `LocationPipeline.process`：系统回调线程同步执行，不切 Main/Default
 - 同会话点处理串行
-- `GpsCallback.onLocationAccepted` / `onLocationFiltered`：与 Pipeline 同线程
+- `GnssSessionDelegate.onLocationAccepted` / `onLocationFiltered`：与 Pipeline 同线程
 - `locations` / `sessionState`：由订阅方决定收集线程
 - 轨迹写盘：`CoreExecutors.serial()`
 
@@ -211,8 +215,8 @@ GpsStarter(this, this, stopServiceOnDestroy = true) // 页面销毁停服
 
 1. 全局搜索并删除：`startSingleLocation`、`startContinuousLocation`、`locationFlow(`、`Session.getInstance`
 2. 持续定位：确保有明确的 `stop()` 或通知 STOP（不要依赖页面销毁）
-3. 上传逻辑放在 `GpsCallback.onLocationAccepted`（`locations` 缓冲可能丢中间点）
-4. 通知文案：不要再读 Session 单例。覆盖 `GpsCallback.getNotification(context, sessionState)`，用 `lastAcceptedLocation` / `totalTravelledMeters` / `startedAtMillis`
+3. 上传逻辑放在 `GnssSessionDelegate.onLocationAccepted`（`locations` 缓冲可能丢中间点）
+4. 通知文案：不要再读 Session 单例。覆盖 `GnssSessionDelegate.getNotification(context, sessionState)`，用 `lastAcceptedLocation` / `totalTravelledMeters` / `startedAtMillis`
 5. 升版本到 `5.0.0` 后重新发布 Maven，再改业务工程
 
 ---
@@ -221,7 +225,7 @@ GpsStarter(this, this, stopServiceOnDestroy = true) // 页面销毁停服
 
 | 包 | 内容 |
 |----|------|
-| `api` | `GpsStarter` / `GpsCallback` / `GpsSettingConfig` / `GnssSessionState` / `LocationFilter` / `CoordinateSystem` |
+| `api` | `GpsStarter` / `GnssSessionDelegate` / `GpsSettingConfig` / `GnssSessionState` / `LocationFilter` / `CoordinateSystem` |
 | `service` | `GpsService`（壳）/ `GnssEngine` / `Session` / `GnssLocationHub` |
 | `permission` | `GpsLifecycleObserver` / `PermissionsChecker` |
 | `location` | Listener / `LocationPipeline` |

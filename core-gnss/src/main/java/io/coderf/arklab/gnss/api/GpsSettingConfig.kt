@@ -5,7 +5,6 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.location.Location
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import io.coderf.arklab.gnss.track.Files
 import java.io.BufferedReader
@@ -19,13 +18,13 @@ import java.util.concurrent.CopyOnWriteArrayList
  * GPS 配置。提供默认值，支持链式修改。
  *
  * 进程级 [getInstance] 仅用于 Application 初始化、缺省弹窗文案和文件目录；
- * 会话过滤 / 间隔必须使用本次 [GpsCallback.getConfig]。
+ * 会话过滤 / 间隔必须使用本次 [GnssSessionDelegate.getConfig]。
  *
  * @author fz
- * @version 1.1
+ * @version 1.2
  * @since 1.0
  * @created 2026/4/16 14:21
- * @updated 2026/12/29 10:38
+ * @updated 2026/12/30 18:50
  */
 class GpsSettingConfig @JvmOverloads constructor(
     /** 用于解析轨迹存储目录的 Application，可在 [init] 中补齐。 */
@@ -113,6 +112,17 @@ class GpsSettingConfig @JvmOverloads constructor(
      * 最近一次已接受 GPS/FUSED 点距今不超过该值时，network 点让路。
      */
     var gpsPreferenceHoldSeconds: Int = 8
+        private set
+
+    /**
+     * 冷启动等待可用 GPS 的超时（秒），默认 15。
+     *
+     * GPS 已打开且本会话尚未接受过 GPS 时，超时前忽略 network，避免把粗定位当成里程起点。
+     * 超时后仍无可用 GPS，则启用 network 兜底并开始计里程。
+     * `0` 表示不等待，network 可立即作为起点。仅 network、或 GPS 关闭时本项无效。
+     * 项目可按冷启动时长、室内场景用 [setGpsAcquireTimeoutSeconds] 调整。
+     */
+    var gpsAcquireTimeoutSeconds: Int = 15
         private set
 
     /**
@@ -236,7 +246,7 @@ class GpsSettingConfig @JvmOverloads constructor(
 
     /**
      * 达到 [maxTrackDurationMinutes] 时是否由库内自动 stop。
-     * 默认 false：仅回调 [GpsCallback.toLimitTracking]。
+     * 默认 false：仅回调 [GnssSessionDelegate.toLimitTracking]。
      */
     var isAutoStopOnMaxTrackDuration: Boolean = false
         private set
@@ -548,6 +558,16 @@ class GpsSettingConfig @JvmOverloads constructor(
      */
     fun setGpsPreferenceHoldSeconds(gpsPreferenceHoldSeconds: Int): GpsSettingConfig {
         this.gpsPreferenceHoldSeconds = maxOf(1, gpsPreferenceHoldSeconds)
+        return this
+    }
+
+    /**
+     * 设置冷启动等待 GPS 的超时。
+     *
+     * @param gpsAcquireTimeoutSeconds 秒；`0` 表示不等待，立即允许 network 兜底
+     */
+    fun setGpsAcquireTimeoutSeconds(gpsAcquireTimeoutSeconds: Int): GpsSettingConfig {
+        this.gpsAcquireTimeoutSeconds = maxOf(0, gpsAcquireTimeoutSeconds)
         return this
     }
 

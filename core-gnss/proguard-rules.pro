@@ -56,7 +56,7 @@
 # ==================== 本模块（与 consumer-rules.pro 保持一致） ====================
 -dontwarn io.coderf.arklab.gnss.**
 
-# api        对外公开 API：GpsStarter / GpsCallback / GpsSettingConfig / LocationFilter
+# api        对外公开 API：GpsStarter / GnssSessionDelegate / GpsSettingConfig / LocationFilter
 -keep class io.coderf.arklab.gnss.api.** { *; }
 -keepnames class * implements io.coderf.arklab.gnss.api.LocationFilter
 

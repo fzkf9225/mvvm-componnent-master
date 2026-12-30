@@ -13,7 +13,7 @@ import io.coderf.arklab.core.utils.DateUtil
 import io.coderf.arklab.demo.api.GpsDemoSettingHelper
 import io.coderf.arklab.demo.bean.UseCase
 import io.coderf.arklab.demo.databinding.ActivityGnssBinding
-import io.coderf.arklab.demo.impl.GpsCallbackImpl
+import io.coderf.arklab.demo.impl.GnssSessionDelegateImpl
 import io.coderf.arklab.demo.viewmodel.GNSSViewModel
 import io.coderf.arklab.gnss.api.GnssSessionEvent
 import io.coderf.arklab.gnss.api.GpsStarter
@@ -34,7 +34,7 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
     private var useCase: UseCase? = null
     private lateinit var gpsStarter: GpsStarter
     private var flowJob: Job? = null
-    private val gpsCallback by lazy { GpsCallbackImpl(this) }
+    private val gnssSessionDelegate by lazy { GnssSessionDelegateImpl(this) }
 
     private enum class GpsCase {
         Permission,
@@ -75,7 +75,7 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
         binding.btnResetSettings.setOnClickListener {
             GpsDemoSettingHelper.resetToDefaults()
             bindSettingsToUi()
-            gpsCallback.reloadFromSettings()
+            gnssSessionDelegate.reloadFromSettings()
             refreshSummary("已恢复默认配置")
         }
     }
@@ -110,7 +110,7 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
             GpsCase.Single -> {
                 prepareStart()
                 showStatus("单次定位中…")
-                flowJob = gpsStarter.requestOnce(gpsCallback) { location ->
+                flowJob = gpsStarter.requestOnce(gnssSessionDelegate) { location ->
                     showStatus("【单次定位】\n${formatLocation(location)}")
                 }
             }
@@ -119,7 +119,7 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
                 prepareStart()
                 showStatus("持续定位中…")
                 flowJob = gpsStarter.startLocationFlow(
-                    gpsCallback = gpsCallback,
+                    sessionDelegate = gnssSessionDelegate,
                     onLocation = { location ->
                         showStatus("【持续】\n${formatLocation(location)}")
                     }
@@ -129,7 +129,7 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
             GpsCase.FlowContinuous -> {
                 prepareStart()
                 showStatus("Flow 持续定位中…")
-                gpsStarter.start(gpsCallback = gpsCallback, once = false)
+                gpsStarter.start(sessionDelegate = gnssSessionDelegate, once = false)
                 flowJob = lifecycleScope.launch {
                     gpsStarter.locations.collect { location ->
                         showStatus("【Flow 持续】\n${formatLocation(location)}")
@@ -140,7 +140,7 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
             GpsCase.FlowOnce -> {
                 prepareStart()
                 showStatus("Flow 单次定位中…")
-                flowJob = gpsStarter.requestOnce(gpsCallback) { location ->
+                flowJob = gpsStarter.requestOnce(gnssSessionDelegate) { location ->
                     showStatus("【Flow 单次】\n${formatLocation(location)}")
                 }
             }
@@ -168,7 +168,7 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
             showToast("有参数格式错误，已用上次有效配置启动")
         }
         stopAllLocation()
-        gpsCallback.reloadFromSettings()
+        gnssSessionDelegate.reloadFromSettings()
         refreshSummary()
     }
 
@@ -202,7 +202,7 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
             Toast.makeText(this, "请检查数字格式", Toast.LENGTH_SHORT).show()
             return
         }
-        gpsCallback.reloadFromSettings()
+        gnssSessionDelegate.reloadFromSettings()
         refreshSummary("配置已保存")
         Toast.makeText(this, "已保存到 MMKV", Toast.LENGTH_SHORT).show()
     }

@@ -5,7 +5,6 @@ import android.app.NotificationManager
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.location.Location
-import android.text.TextUtils
 import androidx.core.app.NotificationCompat
 import io.coderf.arklab.gnss.utils.AppUtil
 import java.text.SimpleDateFormat
@@ -20,7 +19,7 @@ import java.util.Locale
  * @since 1.0
  * @created 2026/12/29 11:12
  */
-open class GpsCallback {
+open class GnssSessionDelegate {
 
     /** 缓存的通知 Builder，避免每次刷新都重建渠道样式。 */
     @JvmField

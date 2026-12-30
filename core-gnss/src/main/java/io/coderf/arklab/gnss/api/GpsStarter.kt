@@ -132,7 +132,7 @@ class GpsStarter @JvmOverloads constructor(
     private var currentOnceMode: Boolean = false
 
     /** 本 Client 传入的业务 Callback，可空。 */
-    private var gpsCallback: GpsCallback? = null
+    private var sessionDelegate: GnssSessionDelegate? = null
 
     /** 服务断开后的重连失败次数，用于退避。 */
     private var reconnectFailCount = 0
@@ -281,7 +281,7 @@ class GpsStarter @JvmOverloads constructor(
 
     /** 当前生效配置：优先本 Client Callback，否则进程默认。 */
     private fun currentConfig(): GpsSettingConfig =
-        gpsCallback?.config ?: GpsSettingConfig.getInstance()
+        sessionDelegate?.config ?: GpsSettingConfig.getInstance()
 
     /** 已绑定服务上的 Hub；未绑定时为 null。 */
     private fun engineHub(): GnssLocationHub? = gpsService?.getLocationHub()
@@ -349,13 +349,13 @@ class GpsStarter @JvmOverloads constructor(
     /**
      * 启动定位会话。持续模式与 [locations] 订阅解耦。
      *
-     * @param gpsCallback 通知、配置与点回调，可空
+     * @param sessionDelegate 通知、配置与点回调，可空
      * @param once true 为单次定位
      * @param checkBackPermission 是否检查后台定位权限
      */
     @JvmOverloads
     fun start(
-        gpsCallback: GpsCallback? = null,
+        sessionDelegate: GnssSessionDelegate? = null,
         once: Boolean = false,
         checkBackPermission: Boolean = true,
     ) {
@@ -363,9 +363,9 @@ class GpsStarter @JvmOverloads constructor(
             LogUtil.loggerE(TAG, "GpsStarter 已销毁，忽略 start")
             return
         }
-        this.gpsCallback = gpsCallback
+        this.sessionDelegate = sessionDelegate
         currentOnceMode = once
-        ownsSessionCallback = gpsCallback != null
+        ownsSessionCallback = sessionDelegate != null
         ownsOnceSession = once
         // 持续巡护已在跑时，once 请求只搭车取点，不把本地 Hub 改成单次
         val piggybackOnContinuous = once && isContinuousLogging()
@@ -379,7 +379,7 @@ class GpsStarter @JvmOverloads constructor(
             isRunning = true
             reconnectFailCount = 0
             cancelServiceReconnect()
-            startServiceAndBind(gpsCallback, once)
+            startServiceAndBind(sessionDelegate, once)
         }
 
         if (lifecycleOwner != null && gpsObserver != null) {
@@ -576,7 +576,7 @@ class GpsStarter @JvmOverloads constructor(
      */
     @JvmOverloads
     fun requestOnce(
-        gpsCallback: GpsCallback? = null,
+        sessionDelegate: GnssSessionDelegate? = null,
         checkBackPermission: Boolean = false,
         onResult: (Location?) -> Unit,
     ): Job {
@@ -609,7 +609,7 @@ class GpsStarter @JvmOverloads constructor(
                 }
                 return@launch
             }
-            start(gpsCallback, once = true, checkBackPermission = checkBackPermission)
+            start(sessionDelegate, once = true, checkBackPermission = checkBackPermission)
             ownsOnceSession = true
             try {
                 val terminal = sessionState.first { state ->
@@ -657,12 +657,12 @@ class GpsStarter @JvmOverloads constructor(
      */
     @JvmOverloads
     fun startLocationFlow(
-        gpsCallback: GpsCallback? = null,
+        sessionDelegate: GnssSessionDelegate? = null,
         checkBackPermission: Boolean = true,
         onStart: (() -> Unit)? = null,
         onLocation: (Location) -> Unit,
     ): Job {
-        start(gpsCallback, once = false, checkBackPermission = checkBackPermission)
+        start(sessionDelegate, once = false, checkBackPermission = checkBackPermission)
         onStart?.invoke()
         return addLocationListener(onLocation)
     }
@@ -670,7 +670,7 @@ class GpsStarter @JvmOverloads constructor(
     /**
      * Java / 回调风格订阅热流。取消返回 Job 只退订，不停服。
      *
-     * @param onLocation 每个点回调（可能丢中间点，可靠上传请用 [GpsCallback.onLocationAccepted]）
+     * @param onLocation 每个点回调（可能丢中间点，可靠上传请用 [GnssSessionDelegate.onLocationAccepted]）
      */
     fun addLocationListener(onLocation: (Location) -> Unit): Job {
         val job = starterScope.launch {
@@ -697,16 +697,16 @@ class GpsStarter @JvmOverloads constructor(
      * 持续 `start()` 仍视为会话主人，允许接管通知与上报。
      */
     private fun maybeTakeOverCallback(service: GpsService?) {
-        val callback = gpsCallback ?: return
+        val callback = sessionDelegate ?: return
         val target = service ?: return
         // once 或观察者 Client 不得覆盖巡护 Callback；持续 start 仍可接管
         val piggybackOnContinuous = target.isContinuousLogging() &&
             (currentOnceMode || !ownsSessionCallback)
         if (piggybackOnContinuous) {
-            LogUtil.loggerI(TAG, "持续会话运行中，跳过覆盖 GpsCallback")
+            LogUtil.loggerI(TAG, "持续会话运行中，跳过覆盖 GnssSessionDelegate")
             return
         }
-        target.setGpsCallback(callback)
+        target.setSessionDelegate(callback)
     }
 
     /** 通知所有正在等待 [attach] 的回调，并清空队列。 */
@@ -782,12 +782,12 @@ class GpsStarter @JvmOverloads constructor(
      * 启动前台服务并绑定。
      * 若本 Client 已绑定，仍会再次 bind；Callback 通过 [maybeTakeOverCallback] 按规则注入。
      */
-    private fun startServiceAndBind(gpsCallback: GpsCallback?, once: Boolean) {
+    private fun startServiceAndBind(sessionDelegate: GnssSessionDelegate?, once: Boolean) {
         try {
             // 搭车 once 时不把 pending Callback 交给服务，避免覆盖巡护通知
             val piggyback = once && (gpsService?.isContinuousLogging() == true || isContinuousLogging())
             if (!piggyback) {
-                gpsCallback?.let { GpsService.setPendingGpsCallback(it) }
+                sessionDelegate?.let { GpsService.setPendingSessionDelegate(it) }
             }
             val intent = buildServiceIntent(once)
             context.startForegroundService(intent)
@@ -828,7 +828,7 @@ class GpsStarter @JvmOverloads constructor(
             return
         }
         try {
-            gpsCallback?.let { GpsService.setPendingGpsCallback(it) }
+            sessionDelegate?.let { GpsService.setPendingSessionDelegate(it) }
             val intent = buildServiceIntent(currentOnceMode)
             context.startForegroundService(intent)
             context.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)

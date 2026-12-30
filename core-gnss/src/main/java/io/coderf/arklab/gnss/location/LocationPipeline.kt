@@ -19,10 +19,10 @@ import kotlin.math.abs
  * 由 [io.coderf.arklab.gnss.service.GpsService] 根据 [Result] 执行。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2026/12/1 10:24
- * @updated 2026/12/29 20:09
+ * @updated 2026/12/30 18:50
  */
 object LocationPipeline {
 
@@ -99,9 +99,27 @@ object LocationPipeline {
             session.latestPassiveTimeStamp = loc.time
         }
 
+        // 3.5 冷启动等 GPS：超时前不把 network 当轨迹点，避免粗定位成为里程起点。
+        // 放在原跳点/精度/抖动之前，这些 network 点不会改写静止锚点。
+        if (shouldDeferNetworkUntilGpsAcquire(loc, session, config)) {
+            val waitedSeconds = gpsAcquireWaitedSeconds(session)
+            return filtered(
+                String.format(
+                    Locale.getDefault(),
+                    "等待 GPS 定位，暂不采用 network 点（已等待 %d 秒 / 超时 %d 秒）",
+                    waitedSeconds,
+                    config.gpsAcquireTimeoutSeconds
+                )
+            )
+        }
+
         // 4. 异常跳点：用 dt×合理最大速度 + 精度余量。正常折返/静止抖动远小于该上限。
+        // 当前点仍是 network、新点是 GPS 时不按跳点丢弃，交给后面的源交接重锚定。
         val currentForJump = session.currentLocationInfo
-        if (config.isFilterLargeJump && currentForJump != null) {
+        if (config.isFilterLargeJump &&
+            currentForJump != null &&
+            !isGpsHandoverFromNetwork(loc, currentForJump)
+        ) {
             val distanceTravelled = EsriUtil.calculateDistance(
                 loc.latitude,
                 loc.longitude,
@@ -264,7 +282,7 @@ object LocationPipeline {
         session.firstRetryTimeStamp = 0
         session.currentLocationInfo = workingLoc
         session.incrementNumLegs()
-        updateTotalDistance(workingLoc, session)
+        updateTotalDistance(workingLoc, session, config)
 
         if (isGpsLikeProvider(workingLoc)) {
             session.recordAcceptedWgs84(
@@ -295,7 +313,7 @@ object LocationPipeline {
     /**
      * 过滤未通过：按 [GpsService.TAG] 打原因日志，并返回 [Result.Filtered]。
      *
-     * @param reason 过滤原因，同时写入日志与 [GpsCallback.onLocationFiltered]
+     * @param reason 过滤原因，同时写入日志与 [GnssSessionDelegate.onLocationFiltered]
      * @param stopAndReschedule true 时 Service 应停 manager 并重排闹钟
      */
     private fun filtered(reason: String, stopAndReschedule: Boolean = false): Result.Filtered {
@@ -330,20 +348,100 @@ object LocationPipeline {
         return null
     }
 
-    /** 用 WGS84 折线累加里程，并推进 previous 点。 */
-    private fun updateTotalDistance(loc: Location, session: Session) {
-        if (session.previousLocationInfo == null) {
+    /**
+     * 用 WGS84 折线累加里程，并推进 previous 点。
+     *
+     * network 兜底后若 GPS 回到明显不同的位置，且位移不像真实运动，则只把轨迹锚到 GPS，
+     * 这一跳不计入里程。
+     */
+    private fun updateTotalDistance(loc: Location, session: Session, config: GpsSettingConfig) {
+        val previous = session.previousLocationInfo
+        if (previous == null) {
             session.previousLocationInfo = loc
             return
         }
         val distance = EsriUtil.calculateDistance(
-            session.getPreviousLatitude(),
-            session.getPreviousLongitude(),
+            previous.latitude,
+            previous.longitude,
             loc.latitude,
             loc.longitude
         )
+        if (shouldReanchorGpsFromNetwork(previous, loc, distance, config)) {
+            LogUtil.loggerI(
+                GpsService.TAG,
+                String.format(
+                    Locale.getDefault(),
+                    "GPS 接手 network 轨迹，重锚定且不计该跳里程：%.0f 米",
+                    distance
+                )
+            )
+            session.previousLocationInfo = loc
+            return
+        }
         session.previousLocationInfo = loc
         session.totalTravelled += distance
+    }
+
+    /**
+     * 冷启动尚未拿到 GPS 时，是否应继续忽略 network。
+     *
+     * GPS 关闭、超时为 0、或本会话已接受过 GPS 时不等待。
+     * 超时按会话启动后的墙钟计算，避免 `loc.time` 与开机时钟不一致。
+     */
+    private fun shouldDeferNetworkUntilGpsAcquire(
+        loc: Location,
+        session: Session,
+        config: GpsSettingConfig
+    ): Boolean {
+        if (!config.isEnableGps) return false
+        if (config.gpsAcquireTimeoutSeconds <= 0) return false
+        if (!isNetworkProvider(loc)) return false
+        if (session.lastGpsAcceptedTimeMillis > 0L) return false
+        return gpsAcquireWaitedSeconds(session) < config.gpsAcquireTimeoutSeconds
+    }
+
+    /** 自会话启动起已经过的整秒数，供冷启动等待日志使用。 */
+    private fun gpsAcquireWaitedSeconds(session: Session): Int {
+        val elapsedMs = (System.currentTimeMillis() - session.startTimeStamp).coerceAtLeast(0L)
+        return (elapsedMs / 1000L).toInt()
+    }
+
+    /**
+     * 当前已接受点是 network、新点是 GPS/FUSED：属于源交接，不走普通跳点丢弃。
+     */
+    private fun isGpsHandoverFromNetwork(incoming: Location, current: Location): Boolean {
+        return isGpsLikeProvider(incoming) && isNetworkProvider(current)
+    }
+
+    /**
+     * network 原点切到 GPS 时，是否只重锚定、不加这一跳里程。
+     *
+     * 近距离交接视为同一位置，正常累加。距离明显偏大，且 GPS 近似静止或隐含速度超过上限时，
+     * 判定为源误差而不是真实位移。
+     */
+    private fun shouldReanchorGpsFromNetwork(
+        previous: Location,
+        incoming: Location,
+        distanceMeters: Double,
+        config: GpsSettingConfig
+    ): Boolean {
+        if (!isGpsHandoverFromNetwork(incoming, previous)) return false
+        val accBuffer = maxOf(
+            if (incoming.hasAccuracy()) incoming.accuracy else 0f,
+            if (previous.hasAccuracy()) previous.accuracy else 0f,
+            25f
+        ).toDouble()
+        if (distanceMeters <= accBuffer) return false
+
+        val gpsSpeed = if (incoming.hasSpeed()) incoming.speed else -1f
+        if (gpsSpeed < 0f || gpsSpeed < 1f) return true
+
+        val dtSeconds = maxOf(
+            abs(incoming.time - previous.time) / 1000.0,
+            config.jumpMinTimeSeconds.toDouble()
+        )
+        val impliedSpeed = distanceMeters / dtSeconds
+        return impliedSpeed > config.maxSpeedMps
     }
 
     /**

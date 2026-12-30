@@ -14,7 +14,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
-import io.coderf.arklab.gnss.api.GpsCallback
+import io.coderf.arklab.gnss.api.GnssSessionDelegate
 import io.coderf.arklab.gnss.api.GpsSettingConfig
 import io.coderf.arklab.gnss.api.GpsStarter
 import io.coderf.arklab.gnss.location.LocationHost
@@ -22,7 +22,6 @@ import io.coderf.arklab.gnss.utils.LogUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 
 /**
  * 前台定位服务壳：FGS、通知、Alarm、进程生命周期。
@@ -51,7 +50,7 @@ class GpsService : Service(), LocationHost {
          * [onCreate] / 非闹钟的 [onStartCommand] 消费后清空。
          */
         @Volatile
-        private var pendingGpsCallback: GpsCallback? = null
+        private var pendingGnssSessionDelegate: GnssSessionDelegate? = null
 
         /**
          * 在拉起服务前注入 Callback，保证首帧通知能用业务渠道。
@@ -59,8 +58,8 @@ class GpsService : Service(), LocationHost {
          * @param callback 业务回调；null 表示清空 pending
          */
         @JvmStatic
-        fun setPendingGpsCallback(callback: GpsCallback?) {
-            pendingGpsCallback = callback
+        fun setPendingSessionDelegate(sessionDelegate: GnssSessionDelegate?) {
+            pendingGnssSessionDelegate = sessionDelegate
         }
     }
 
@@ -114,9 +113,9 @@ class GpsService : Service(), LocationHost {
     fun isContinuousLogging(): Boolean = ::engine.isInitialized && engine.isContinuousLogging()
 
     /** 注入业务 Callback；会话未初始化时忽略。 */
-    fun setGpsCallback(callback: GpsCallback) {
+    fun setSessionDelegate(sessionDelegate: GnssSessionDelegate) {
         if (::engine.isInitialized) {
-            engine.setGpsCallback(callback)
+            engine.setSessionDelegate(sessionDelegate)
         }
     }
 
@@ -132,9 +131,9 @@ class GpsService : Service(), LocationHost {
     override fun onCreate() {
         super.onCreate()
         engine = GnssEngine(applicationContext, serviceScope, engineHooks)
-        pendingGpsCallback?.let {
-            engine.setGpsCallback(it)
-            pendingGpsCallback = null
+        pendingGnssSessionDelegate?.let {
+            engine.setSessionDelegate(it)
+            pendingGnssSessionDelegate = null
         }
         promoteToForegroundImmediately()
         nextPointAlarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
@@ -158,7 +157,7 @@ class GpsService : Service(), LocationHost {
     /** 优先业务通知 id，Callback 未就绪时回退临时 id。 */
     private fun resolveForegroundNotificationId(): Int {
         return try {
-            engine.getGpsCallback().config.notificationId
+            engine.getSessionDelegate().config.notificationId
         } catch (_: Throwable) {
             FALLBACK_NOTIFICATION_ID
         }
@@ -172,7 +171,7 @@ class GpsService : Service(), LocationHost {
         var importance = NotificationManager.IMPORTANCE_LOW
         var useBusinessChannel = false // 读到业务 channelId 后改为 true
         try {
-            val config = engine.getGpsCallback().config
+            val config = engine.getSessionDelegate().config
             if (config.notificationChannelId.isNotEmpty()) {
                 channelId = config.notificationChannelId
                 channelName = config.notificationChannelName ?: "位置服务"
@@ -215,16 +214,16 @@ class GpsService : Service(), LocationHost {
         val isNextPoint = intent?.getBooleanExtra(GpsSettingConfig.GET_NEXT_POINT, false) == true
         val once = intent?.getBooleanExtra(GpsSettingConfig.EXTRA_ONCE, false) == true
         if (!isNextPoint) {
-            pendingGpsCallback?.let { pending ->
-                pendingGpsCallback = null
+            pendingGnssSessionDelegate?.let { pending ->
+                pendingGnssSessionDelegate = null
                 // 持续巡护中的 once 请求不得覆盖已有 Callback
                 val keepExistingCallback = engine.isContinuousLogging() && once
                 if (!keepExistingCallback) {
-                    engine.setGpsCallback(pending)
+                    engine.setSessionDelegate(pending)
                 }
             }
         }
-        val cb = engine.getGpsCallback()
+        val cb = engine.getSessionDelegate()
         val notification = buildCallbackNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
@@ -280,14 +279,14 @@ class GpsService : Service(), LocationHost {
     private fun removeNotification() {
         try {
             val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-            nm.cancel(engine.getGpsCallback().config.notificationId)
+            nm.cancel(engine.getSessionDelegate().config.notificationId)
         } catch (_: Throwable) {
         }
     }
 
     /** 用当前会话摘要构建业务通知，供 FGS 与点位刷新共用。 */
     private fun buildCallbackNotification(): Notification {
-        val cb = engine.getGpsCallback()
+        val cb = engine.getSessionDelegate()
         return cb.getNotification(applicationContext, engine.locationHub.sessionState.value)
     }
 
@@ -295,7 +294,7 @@ class GpsService : Service(), LocationHost {
     private fun showBusinessNotification() {
         try {
             val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-            val cb = engine.getGpsCallback()
+            val cb = engine.getSessionDelegate()
             nm.notify(cb.config.notificationId, buildCallbackNotification())
         } catch (t: Throwable) {
             LogUtil.loggerE(TAG, "showNotification: ${t.message}")
@@ -304,7 +303,7 @@ class GpsService : Service(), LocationHost {
 
     /** 低功耗：按 minTimeInterval 安排下一点唤醒。高功耗则取消 Alarm。 */
     private fun setAlarmForNextPoint() {
-        val cb = engine.getGpsCallback()
+        val cb = engine.getSessionDelegate()
         if (cb.config.isHighPowerModeEnabled) {
             stopAlarm()
             return
@@ -371,8 +370,8 @@ class GpsService : Service(), LocationHost {
          *
          * @return 传入的 [options]，便于链式调用
          */
-        fun setGpsOptions(options: GpsCallback): GpsCallback {
-            engine.setGpsCallback(options)
+        fun setGpsOptions(options: GnssSessionDelegate): GnssSessionDelegate {
+            engine.setSessionDelegate(options)
             return options
         }
 

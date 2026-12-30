@@ -91,7 +91,11 @@ object EsriUtil {
         return totalDistance
     }
     /**
-     * 计算两点之间的距离（米）
+     * 计算两点之间的距离（米）。
+     *
+     * 优先使用 Android [Location.distanceBetween]。
+     * JVM 单测里该方法未 mock 时回退 [calculateDistanceHaversine]，真机行为不变。
+     *
      * @param lat1 第一个点的纬度
      * @param lon1 第一个点的经度
      * @param lat2 第二个点的纬度
@@ -100,10 +104,17 @@ object EsriUtil {
      */
     @JvmStatic
     fun calculateDistance(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        // 使用 Android 自带的 distanceBetween 方法
-        val results = FloatArray(1)
-        Location.distanceBetween(lat1, lon1, lat2, lon2, results)
-        return results[0].toDouble()
+        return try {
+            val results = FloatArray(1)
+            Location.distanceBetween(lat1, lon1, lat2, lon2, results)
+            results[0].toDouble()
+        } catch (e: RuntimeException) {
+            if (e.message?.contains("not mocked") == true) {
+                calculateDistanceHaversine(lat1, lon1, lat2, lon2)
+            } else {
+                throw e
+            }
+        }
     }
 
     /**

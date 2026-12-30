@@ -6,7 +6,7 @@ import android.location.LocationListener
 import android.location.OnNmeaMessageListener
 import android.os.Bundle
 import android.os.SystemClock
-import io.coderf.arklab.gnss.api.GpsCallback
+import io.coderf.arklab.gnss.api.GnssSessionDelegate
 import io.coderf.arklab.gnss.api.GpsSettingConfig
 import io.coderf.arklab.gnss.service.GpsService
 import io.coderf.arklab.gnss.utils.LogUtil
@@ -104,13 +104,13 @@ open class GnssLocationListener(
 
     override fun onProviderDisabled(provider: String) {
         LogUtil.loggerI(GpsService.TAG, "定位提供者已禁用: $provider")
-        host.onProviderStatusChanged(provider, GpsCallback.PROVIDER_OUT_OF_SERVICE)
+        host.onProviderStatusChanged(provider, GnssSessionDelegate.PROVIDER_OUT_OF_SERVICE)
         host.restartGpsManagers()
     }
 
     override fun onProviderEnabled(provider: String) {
         LogUtil.loggerI(GpsService.TAG, "定位提供者已启用: $provider")
-        host.onProviderStatusChanged(provider, GpsCallback.PROVIDER_AVAILABLE)
+        host.onProviderStatusChanged(provider, GnssSessionDelegate.PROVIDER_AVAILABLE)
         host.restartGpsManagers()
     }
 

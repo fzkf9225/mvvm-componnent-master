@@ -35,6 +35,9 @@ class LocationPipelineTest {
             .setEnableStationaryJitterFilter(false)
             .setPreferGpsOverNetwork(false)
             .setFilterLocationReplay(false)
+            .setGpsAcquireTimeoutSeconds(0)
+            .setEnableGps(true)
+            .setEnableNetwork(true)
             .setCoordinateSystem(CoordinateSystem.WGS84)
         config.clearLocationFilters()
     }
@@ -176,6 +179,70 @@ class LocationPipelineTest {
     }
 
     @Test
+    fun network_deferredDuringGpsAcquireWindow() {
+        config.setEnableGps(true).setGpsAcquireTimeoutSeconds(15)
+        session.startTimeStamp = System.currentTimeMillis()
+        val network = loc(31.0, 121.0, 30f, 1_000_000L, provider = "network")
+        val result = LocationPipeline.process(network, session, config)
+        assertTrue(result is LocationPipeline.Result.Filtered)
+        assertTrue((result as LocationPipeline.Result.Filtered).reason.contains("等待 GPS"))
+        assertEquals(0.0, session.totalTravelled, 0.0)
+        assertEquals(null, session.currentLocationInfo)
+    }
+
+    @Test
+    fun network_acceptedAfterGpsAcquireTimeout() {
+        config.setEnableGps(true).setGpsAcquireTimeoutSeconds(15)
+        session.startTimeStamp = System.currentTimeMillis() - 16_000L
+        val network = loc(31.0, 121.0, 30f, 1_000_000L, provider = "network")
+        val result = LocationPipeline.process(network, session, config)
+        assertTrue(result is LocationPipeline.Result.Accepted)
+        assertEquals(0.0, session.totalTravelled, 0.0)
+    }
+
+    @Test
+    fun network_acceptedImmediatelyWhenGpsDisabled() {
+        config.setEnableGps(false).setGpsAcquireTimeoutSeconds(15)
+        session.startTimeStamp = System.currentTimeMillis()
+        val network = loc(31.0, 121.0, 30f, 1_000_000L, provider = "network")
+        val result = LocationPipeline.process(network, session, config)
+        assertTrue(result is LocationPipeline.Result.Accepted)
+    }
+
+    @Test
+    fun gpsHandoverFromNetwork_reanchorsWithoutJumpMileage() {
+        config.setFilterLargeJump(true).setMaxSpeedMps(40f).setJumpMinTimeSeconds(0.5f)
+        config.setEnableGps(true).setGpsAcquireTimeoutSeconds(0)
+        val t0 = 1_000_000L
+        val network = loc(31.832022, 117.24948, 30f, t0, provider = "network", speed = 0.05f)
+        assertTrue(LocationPipeline.process(network, session, config) is LocationPipeline.Result.Accepted)
+        // 约 1.45km 外的静止 GPS，冷启动实测点；不应记成一跳里程
+        val gps = loc(31.830518, 117.264758, 11.1f, t0 + 36_000L, speed = 0f)
+        val result = LocationPipeline.process(gps, session, config)
+        assertTrue(result is LocationPipeline.Result.Accepted)
+        assertEquals(0.0, session.totalTravelled, 0.5)
+        val next = loc(31.830518, 117.264858, 11.1f, t0 + 37_000L, speed = 5f)
+        assertTrue(LocationPipeline.process(next, session, config) is LocationPipeline.Result.Accepted)
+        assertTrue(session.totalTravelled > 5.0)
+        assertTrue(session.totalTravelled < 20.0)
+    }
+
+    @Test
+    fun gpsHandoverFromNetwork_addsMileageWhenNearby() {
+        config.setFilterLargeJump(true).setMaxSpeedMps(40f)
+        config.setEnableGps(true).setGpsAcquireTimeoutSeconds(0)
+        val t0 = 1_000_000L
+        val network = loc(31.0, 121.0, 20f, t0, provider = "network", speed = 0f)
+        assertTrue(LocationPipeline.process(network, session, config) is LocationPipeline.Result.Accepted)
+        // 约 11m，落在精度余量内，按正常交接累加
+        val gps = loc(31.0, 121.0001, 8f, t0 + 2_000L, speed = 4f)
+        val result = LocationPipeline.process(gps, session, config)
+        assertTrue(result is LocationPipeline.Result.Accepted)
+        assertTrue(session.totalTravelled > 5.0)
+        assertTrue(session.totalTravelled < 20.0)
+    }
+
+    @Test
     fun stationaryJitter_stillAppliedToGps() {
         config.setEnableStationaryJitterFilter(true)
             .setStationaryRadiusMeters(10f)
@@ -199,6 +266,7 @@ class LocationPipelineTest {
         accuracy: Float,
         time: Long,
         provider: String = "gps",
+        speed: Float = 0f,
     ): Location {
         val location = mock(Location::class.java)
         `when`(location.provider).thenReturn(provider)
@@ -207,6 +275,8 @@ class LocationPipelineTest {
         `when`(location.accuracy).thenReturn(accuracy)
         `when`(location.hasAccuracy()).thenReturn(true)
         `when`(location.time).thenReturn(time)
+        `when`(location.hasSpeed()).thenReturn(true)
+        `when`(location.speed).thenReturn(speed)
         `when`(location.extras).thenReturn(null)
         return location
     }

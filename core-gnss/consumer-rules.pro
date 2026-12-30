@@ -2,7 +2,7 @@
 # core-gnss consumer 混淆规则（随 AAR 发布，宿主 App 开启 R8 时自动生效）
 #
 # 包结构（io.coderf.arklab.gnss.*）：
-#   api        对外公开 API：GpsStarter / GpsCallback / GpsSettingConfig / LocationFilter
+#   api        对外公开 API：GpsStarter / GnssSessionDelegate / GpsSettingConfig / LocationFilter
 #   service    前台定位服务 GpsService（Manifest 注册）+ 会话运行态 Session
 #   permission GPS 开关 / 前后台定位权限引导（GpsLifecycleObserver 可被宿主直接使用）
 #   track      轨迹文件读写：IFileLogger / Csv / Gpx / Files / GpsFileParser
@@ -16,7 +16,7 @@
 
 -dontwarn io.coderf.arklab.gnss.**
 
-# ---------- 对外 API：宿主会继承 GpsCallback、实现 LocationFilter、链式调用 Config ----------
+# ---------- 对外 API：宿主会继承 GnssSessionDelegate、实现 LocationFilter、链式调用 Config ----------
 -keep class io.coderf.arklab.gnss.api.** { *; }
 # 自定义过滤器以 getClass().getSimpleName() 作为日志/回调里的过滤器名，保留实现类名以便排查
 -keepnames class * implements io.coderf.arklab.gnss.api.LocationFilter

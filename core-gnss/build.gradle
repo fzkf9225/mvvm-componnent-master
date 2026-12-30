@@ -100,7 +100,7 @@ afterEvaluate {
                 from components.release
                 groupId = 'io.coderf.arklab.gnss'
                 artifactId = 'core-gnss'
-                version = '5.0.2'
+                version = '5.0.3'
             }
         }
         repositories {

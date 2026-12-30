@@ -482,7 +482,7 @@ TAG值为类名：`ApiRetrofit`
 #          / utils(工具)  —— 均保留；location / ui 为内部实现，允许混淆（原 socket 上传已移除）
 -dontwarn io.coderf.arklab.gnss.**
 
-# 对外 API：GpsStarter / GpsCallback / GpsSettingConfig / LocationFilter
+# 对外 API：GpsStarter / GnssSessionDelegate / GpsSettingConfig / LocationFilter
 -keep class io.coderf.arklab.gnss.api.** { *; }
 -keepnames class * implements io.coderf.arklab.gnss.api.LocationFilter
 

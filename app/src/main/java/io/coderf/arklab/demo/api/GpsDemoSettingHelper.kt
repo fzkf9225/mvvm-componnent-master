@@ -31,9 +31,9 @@ object GpsDemoSettingHelper {
     const val DEFAULT_FILE_NAME_PREFIX = "gps_track"
     const val DEFAULT_MAX_TRACK_DURATION_MINUTES = 90L
     const val DEFAULT_MIN_TIME_INTERVAL = 2000L
-    const val DEFAULT_MIN_DISTANCE_INTERVAL = 0f
+    const val DEFAULT_MIN_DISTANCE_INTERVAL = 1f
     const val DEFAULT_FILTER_LARGE_JUMP = true
-    const val DEFAULT_MIN_ACCURACY = 200f
+    const val DEFAULT_MIN_ACCURACY = 50f
     const val DEFAULT_FILTER_STALE_LOCATION = true
     const val DEFAULT_ENABLE_STATIONARY_JITTER = true
     const val DEFAULT_STATIONARY_MIN_DURATION_SECONDS = 60

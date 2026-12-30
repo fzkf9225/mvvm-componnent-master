@@ -9,9 +9,8 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
-import io.coderf.arklab.gnss.api.GpsCallback
+import io.coderf.arklab.gnss.api.GnssSessionDelegate
 import io.coderf.arklab.gnss.api.GpsSettingConfig
-import io.coderf.arklab.gnss.location.GnssLocationListener
 import io.coderf.arklab.gnss.location.LocationHost
 import io.coderf.arklab.gnss.location.LocationPipeline
 import io.coderf.arklab.gnss.location.gnssProviderUpdates
@@ -79,7 +78,7 @@ class GnssEngine(
     private val fileLogger = FileLoggerFactory()
 
     /** 当前业务 Callback；未注入时使用默认实现。 */
-    private var gpsCallback: GpsCallback = GpsCallback()
+    private var sessionDelegate: GnssSessionDelegate = GnssSessionDelegate()
 
     /** 主线程 Handler，供 GNSS/NMEA 与 getCurrentLocation 回调。 */
     private val handler = Handler(Looper.getMainLooper())
@@ -100,12 +99,12 @@ class GnssEngine(
     private var currentLocationCancellation: CancellationSignal? = null
 
     /** 注入业务 Callback。 */
-    fun setGpsCallback(callback: GpsCallback) {
-        gpsCallback = callback
+    fun setSessionDelegate(sessionDelegate: GnssSessionDelegate) {
+        this.sessionDelegate = sessionDelegate
     }
 
     /** 当前业务 Callback。 */
-    fun getGpsCallback(): GpsCallback = gpsCallback
+    fun getSessionDelegate(): GnssSessionDelegate = sessionDelegate
 
     /** 暂停或恢复点分发。 */
     fun setPaused(paused: Boolean) {
@@ -145,9 +144,9 @@ class GnssEngine(
         session.reset()
         if (once) session.isSinglePointMode = true
         locationHub.markStarting(once)
-        if (gpsCallback.config.isFileLogEnabled) {
-            val fileType = gpsCallback.config.fileLogType
-            val logName = gpsCallback.getLogFileName()
+        if (sessionDelegate.config.isFileLogEnabled) {
+            val fileType = sessionDelegate.config.fileLogType
+            val logName = sessionDelegate.getLogFileName()
             fileLogger.init(fileType, logName)
             session.currentFileName = logName
             LogUtil.loggerI(GpsService.TAG, "文件记录已启用: $fileType / $logName")
@@ -157,7 +156,7 @@ class GnssEngine(
         session.isStarted = true
         locationHub.markRunning(session, once)
         try {
-            gpsCallback.onLoggingStarted()
+            sessionDelegate.onLoggingStarted()
         } catch (t: Throwable) {
             LogUtil.loggerE(GpsService.TAG, "onLoggingStarted: ${t.message}")
         }
@@ -183,7 +182,7 @@ class GnssEngine(
         locationHub.markIdle()
         if (wasStarted) {
             try {
-                gpsCallback.onLoggingStopped()
+                sessionDelegate.onLoggingStopped()
             } catch (t: Throwable) {
                 LogUtil.loggerE(GpsService.TAG, "onLoggingStopped: ${t.message}")
             }
@@ -230,7 +229,7 @@ class GnssEngine(
         LogUtil.loggerI(GpsService.TAG, "重启定位管理器")
         stopGpsManager()
         startGpsManager()
-        if (gpsCallback.config.isHighPowerModeEnabled) {
+        if (sessionDelegate.config.isHighPowerModeEnabled) {
             hooks.cancelNextPointAlarm()
         }
     }
@@ -244,7 +243,7 @@ class GnssEngine(
     }
 
     override fun onLocationChanged(loc: Location) {
-        when (val result = LocationPipeline.process(loc, session, gpsCallback.config)) {
+        when (val result = LocationPipeline.process(loc, session, sessionDelegate.config)) {
             is LocationPipeline.Result.Paused -> return
             is LocationPipeline.Result.SessionNotStarted -> {
                 hooks.onSessionShouldStop()
@@ -262,17 +261,17 @@ class GnssEngine(
                 stopManagerAndResetAlarm()
                 dispatchAcceptedLocation(output)
                 // 达到上限：先回调宿主；配置了自动停服才请求 teardown
-                val maxMin = gpsCallback.config.maxTrackDurationMinutes
+                val maxMin = sessionDelegate.config.maxTrackDurationMinutes
                 if (maxMin > 0 &&
                     System.currentTimeMillis() - session.startTimeStamp >= maxMin * 60_000L
                 ) {
                     try {
-                        gpsCallback.toLimitTracking(maxMin)
+                        sessionDelegate.toLimitTracking(maxMin)
                     } catch (t: Throwable) {
                         LogUtil.loggerE(GpsService.TAG, "toLimitTracking: ${t.message}")
                     }
                     locationHub.publishLimitTracking(maxMin)
-                    if (gpsCallback.config.isAutoStopOnMaxTrackDuration) {
+                    if (sessionDelegate.config.isAutoStopOnMaxTrackDuration) {
                         LogUtil.loggerI(GpsService.TAG, "autoStopOnMaxTrackDuration → 停会话")
                         hooks.onSessionShouldStop()
                         return
@@ -288,7 +287,7 @@ class GnssEngine(
 
     override fun onProviderStatusChanged(provider: String, status: Int) {
         try {
-            gpsCallback.onStatusChanged(provider, status)
+            sessionDelegate.onStatusChanged(provider, status)
         } catch (t: Throwable) {
             LogUtil.loggerE(GpsService.TAG, "onStatusChanged: ${t.message}")
         }
@@ -301,20 +300,20 @@ class GnssEngine(
 
     override fun onNmeaSentence(timestamp: Long, nmeaSentence: String) = Unit
 
-    /** 把 Accepted 点写入热流，并回调业务 [GpsCallback.onLocationAccepted]。 */
+    /** 把 Accepted 点写入热流，并回调业务 [GnssSessionDelegate.onLocationAccepted]。 */
     private fun dispatchAcceptedLocation(loc: Location) {
         locationHub.emitAccepted(loc, session)
         try {
-            gpsCallback.onLocationAccepted(loc)
+            sessionDelegate.onLocationAccepted(loc)
         } catch (t: Throwable) {
             LogUtil.loggerE(GpsService.TAG, "onLocationAccepted: ${t.message}")
         }
     }
 
-    /** 回调 [GpsCallback.onLocationFiltered]；过滤原因已由 [LocationPipeline] 按 [GpsService.TAG] 打出。 */
+    /** 回调 [GnssSessionDelegate.onLocationFiltered]；过滤原因已由 [LocationPipeline] 按 [GpsService.TAG] 打出。 */
     private fun notifyLocationFiltered(loc: Location, reason: String) {
         try {
-            gpsCallback.onLocationFiltered(loc, reason)
+            sessionDelegate.onLocationFiltered(loc, reason)
         } catch (t: Throwable) {
             LogUtil.loggerE(GpsService.TAG, "onLocationFiltered: ${t.message}")
         }
@@ -322,7 +321,7 @@ class GnssEngine(
 
     /** 按配置订阅 PASSIVE；取消 Job 时对称注销。 */
     private fun startPassiveManager() {
-        if (!gpsCallback.config.isEnablePassive) return
+        if (!sessionDelegate.config.isEnablePassive) return
         stopPassiveManager()
         val manager = gpsLocationManager
             ?: (appContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager).also {
@@ -359,7 +358,7 @@ class GnssEngine(
                 appContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         }
         val manager = gpsLocationManager ?: return
-        val config = gpsCallback.config
+        val config = sessionDelegate.config
         val intervalMillis =
             if (config.isHighPowerModeEnabled) config.highPowerIntervalMillis else 1000L
         val gpsOn = manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
@@ -489,7 +488,7 @@ class GnssEngine(
 
     /** 为 getCurrentLocation 选择当前可用的 Provider。 */
     private fun resolveCurrentLocationProvider(manager: LocationManager): String? {
-        val config = gpsCallback.config
+        val config = sessionDelegate.config
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             config.isEnableFused &&
             manager.isProviderEnabled(LocationManager.FUSED_PROVIDER)
@@ -532,17 +531,17 @@ class GnssEngine(
      * 超过 lastKnownMaxAgeMillis 则跳过。
      */
     private fun emitLastKnownLocationIfEnabled() {
-        if (!gpsCallback.config.isPreferLastKnownLocation) return
+        if (!sessionDelegate.config.isPreferLastKnownLocation) return
         val manager = gpsLocationManager
             ?: (appContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager).also {
                 gpsLocationManager = it
             }
         var last: Location? = null // 按 GPS → NETWORK → FUSED 顺序取最近已知点
         try {
-            if (gpsCallback.config.isEnableGps) {
+            if (sessionDelegate.config.isEnableGps) {
                 last = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
             }
-            if (last == null && gpsCallback.config.isEnableNetwork) {
+            if (last == null && sessionDelegate.config.isEnableNetwork) {
                 last = manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
             }
             if (last == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -553,13 +552,13 @@ class GnssEngine(
             return
         }
         if (last == null) return
-        val maxAge = gpsCallback.config.lastKnownMaxAgeMillis
+        val maxAge = sessionDelegate.config.lastKnownMaxAgeMillis
         if (maxAge > 0 && abs(System.currentTimeMillis() - last.time) > maxAge) {
             LogUtil.loggerI(GpsService.TAG, "lastKnownLocation 过期，跳过首帧补发")
             return
         }
         val converted =
-            CoordinateConverter.convert(last, gpsCallback.config.coordinateSystem) ?: return
+            CoordinateConverter.convert(last, sessionDelegate.config.coordinateSystem) ?: return
         locationHub.emitDisplayOnly(converted)
     }
 
@@ -572,22 +571,22 @@ class GnssEngine(
 
     /** 开启显著运动记录且静止超过最小间隔时，跳过本次采点。 */
     private fun userHasBeenStillForTooLong(): Boolean {
-        if (!gpsCallback.config.isLogOnlyOnSignificantMotion) return false
+        if (!sessionDelegate.config.isLogOnlyOnSignificantMotion) return false
         return session.userStillSinceTimeStamp > 0 &&
             System.currentTimeMillis() - session.userStillSinceTimeStamp >
-            gpsCallback.config.minTimeInterval
+            sessionDelegate.config.minTimeInterval
     }
 
     /** 低功耗下启动绝对超时；到期放弃本轮并走 Alarm 重调度。 */
     private fun startAbsoluteTimer() {
         stopAbsoluteTimer()
-        if (gpsCallback.config.isHighPowerModeEnabled) return
-        val seconds = gpsCallback.config.absoluteTimeoutSeconds
+        if (sessionDelegate.config.isHighPowerModeEnabled) return
+        val seconds = sessionDelegate.config.absoluteTimeoutSeconds
         if (seconds < 1) return
         absoluteTimeoutJob = scope.launch {
             delay((seconds * 1000L).milliseconds)
             if (!isActive) return@launch
-            if (gpsCallback.config.isHighPowerModeEnabled) return@launch
+            if (sessionDelegate.config.isHighPowerModeEnabled) return@launch
             LogUtil.loggerI(GpsService.TAG, "绝对超时，放弃本次位置获取")
             stopManagerAndResetAlarm()
         }
@@ -603,7 +602,7 @@ class GnssEngine(
      * 采到点或放弃本轮后：高功耗只停超时；低功耗停 manager 并安排下一点 Alarm。
      */
     private fun stopManagerAndResetAlarm() {
-        if (gpsCallback.config.isHighPowerModeEnabled) {
+        if (sessionDelegate.config.isHighPowerModeEnabled) {
             stopAbsoluteTimer()
             return
         }
@@ -615,7 +614,7 @@ class GnssEngine(
     /** 启动时打印当前采集相关配置，失败忽略。 */
     private fun logEffectiveConfig() {
         try {
-            val c = gpsCallback.config
+            val c = sessionDelegate.config
             LogUtil.loggerI(
                 GpsService.TAG,
                 "配置: gps=${c.isEnableGps} net=${c.isEnableNetwork} passive=${c.isEnablePassive} " +
