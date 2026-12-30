@@ -280,6 +280,24 @@
                     app:label="静止抖动过滤"
                     app:labelAlign="left"
                     app:labelTextStyle="bold" />
+                <io.coderf.arklab.ui.form.FormSwitch
+                    android:id="@+id/switch_prefer_gps"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:bottomBorder="true"
+                    app:label="GPS 优先于 Network"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
+
+                <io.coderf.arklab.ui.form.FormSwitch
+                    android:id="@+id/switch_filter_replay"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:bottomBorder="true"
+                    app:label="过滤 Network 回放点"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
+
 
                 <io.coderf.arklab.ui.form.FormEditText
                     android:id="@+id/et_high_power_interval"
@@ -390,6 +408,31 @@
                     app:digits="1"
                     app:hint="例如 20"
                     app:label="退出静止最小移动（米）"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
+
+
+                <io.coderf.arklab.ui.form.FormEditText
+                    android:id="@+id/et_gps_hold_seconds"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="number"
+                    app:bottomBorder="true"
+                    app:hint="例如 8"
+                    app:label="GPS 优先保持窗口（秒）"
+                    app:labelAlign="left"
+                    app:labelTextStyle="bold" />
+
+                <io.coderf.arklab.ui.form.FormEditText
+                    android:id="@+id/et_gps_acquire_timeout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionDone"
+                    android:inputType="number"
+                    app:bottomBorder="true"
+                    app:hint="0 表示不等待"
+                    app:label="冷启动等待 GPS（秒）"
                     app:labelAlign="left"
                     app:labelTextStyle="bold" />
 

@@ -186,6 +186,8 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
         binding.switchFilterJump.isChecked = s.getFilterLargeJump()
         binding.switchFilterStale.isChecked = s.getFilterStaleLocation()
         binding.switchStationary.isChecked = s.getEnableStationaryJitterFilter()
+        binding.switchPreferGps.isChecked = s.getPreferGpsOverNetwork()
+        binding.switchFilterReplay.isChecked = s.getFilterLocationReplay()
         binding.etHighPowerInterval.setText(s.getHighPowerIntervalMs().toString())
         binding.etMinTime.setText(s.getMinTimeInterval().toString())
         binding.etMinDistance.setText(s.getMinDistanceInterval().toString())
@@ -195,6 +197,8 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
         binding.etStationaryDuration.setText(s.getStationaryMinDurationSeconds().toString())
         binding.etStationaryRadius.setText(s.getStationaryRadiusMeters().toString())
         binding.etStationaryMove.setText(s.getStationaryMinMoveMeters().toString())
+        binding.etGpsHoldSeconds.setText(s.getGpsPreferenceHoldSeconds().toString())
+        binding.etGpsAcquireTimeout.setText(s.getGpsAcquireTimeoutSeconds().toString())
     }
 
     private fun saveSettingsFromUi() {
@@ -218,6 +222,8 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
             s.setFilterLargeJump(binding.switchFilterJump.isChecked)
             s.setFilterStaleLocation(binding.switchFilterStale.isChecked)
             s.setEnableStationaryJitterFilter(binding.switchStationary.isChecked)
+            s.setPreferGpsOverNetwork(binding.switchPreferGps.isChecked)
+            s.setFilterLocationReplay(binding.switchFilterReplay.isChecked)
             s.setHighPowerIntervalMs(formText(binding.etHighPowerInterval.text).toLong())
             s.setMinTimeInterval(formText(binding.etMinTime.text).toLong())
             s.setMinDistanceInterval(formText(binding.etMinDistance.text).toFloat())
@@ -227,6 +233,8 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
             s.setStationaryMinDurationSeconds(formText(binding.etStationaryDuration.text).toInt())
             s.setStationaryRadiusMeters(formText(binding.etStationaryRadius.text).toFloat())
             s.setStationaryMinMoveMeters(formText(binding.etStationaryMove.text).toFloat())
+            s.setGpsPreferenceHoldSeconds(formText(binding.etGpsHoldSeconds.text).toInt())
+            s.setGpsAcquireTimeoutSeconds(formText(binding.etGpsAcquireTimeout.text).toInt())
             true
         } catch (_: NumberFormatException) {
             false

@@ -115,14 +115,14 @@ class GpsSettingConfig @JvmOverloads constructor(
         private set
 
     /**
-     * 冷启动等待可用 GPS 的超时（秒），默认 15。
+     * 冷启动等待可用 GPS 的超时（秒），默认 0（不等待）。
      *
      * GPS 已打开且本会话尚未接受过 GPS 时，超时前忽略 network，避免把粗定位当成里程起点。
      * 超时后仍无可用 GPS，则启用 network 兜底并开始计里程。
      * `0` 表示不等待，network 可立即作为起点。仅 network、或 GPS 关闭时本项无效。
-     * 项目可按冷启动时长、室内场景用 [setGpsAcquireTimeoutSeconds] 调整。
+     * 轨迹质量场景请用 [GpsScene.ContinuousTrack] 或 [setGpsAcquireTimeoutSeconds] 显式开启。
      */
-    var gpsAcquireTimeoutSeconds: Int = 15
+    var gpsAcquireTimeoutSeconds: Int = 0
         private set
 
     /**
@@ -405,6 +405,9 @@ class GpsSettingConfig @JvmOverloads constructor(
         absoluteTimeoutSeconds = 120
         isFilterLargeJump = true
         isEnableStationaryJitterFilter = true
+        isPreferGpsOverNetwork = true
+        isFilterLocationReplay = true
+        gpsAcquireTimeoutSeconds = 0
         return this
     }
 
@@ -423,6 +426,9 @@ class GpsSettingConfig @JvmOverloads constructor(
         absoluteTimeoutSeconds = 60
         isFilterLargeJump = true
         isEnableStationaryJitterFilter = true
+        isPreferGpsOverNetwork = true
+        isFilterLocationReplay = true
+        gpsAcquireTimeoutSeconds = 0
         return this
     }
 
@@ -437,15 +443,19 @@ class GpsSettingConfig @JvmOverloads constructor(
         minDistanceInterval = 0f
         minAccuracy = 15f
         isEnableStationaryJitterFilter = false
+        isPreferGpsOverNetwork = true
+        isFilterLocationReplay = false
+        gpsAcquireTimeoutSeconds = 0
         return this
     }
 
     /**
-     * 轨迹质量增强预设。以 GNSS 为主、关掉 Fused 双源，收紧精度/位移与静止抖动过滤。
+     * 轨迹质量增强预设。以 GNSS 为主、可 network 兜底，收紧精度/位移与静止抖动过滤。
+     * 含冷启动等 GPS（15s）与 network 回放过滤，适合巡护类持续轨迹。
      */
     fun setTrackingQualityMode(): GpsSettingConfig {
         isEnableGps = true
-        isEnableNetwork = false
+        isEnableNetwork = true
         isEnablePassive = false
         isEnableFused = false
         isPreferGetCurrentLocation = false
@@ -457,6 +467,10 @@ class GpsSettingConfig @JvmOverloads constructor(
         absoluteTimeoutSeconds = 120
         isFilterLargeJump = true
         isEnableStationaryJitterFilter = true
+        isPreferGpsOverNetwork = true
+        gpsPreferenceHoldSeconds = 8
+        isFilterLocationReplay = true
+        gpsAcquireTimeoutSeconds = 15
         return this
     }
 
@@ -946,6 +960,51 @@ class GpsSettingConfig @JvmOverloads constructor(
         manager.createNotificationChannel(channel)
     }
 
+
+    /**
+     * 按场景生成一份独立配置（不改写 [getInstance]）。
+     * 业务可再链式覆盖个别项；全量自定义仍可直接 [GpsSettingConfig] 构造。
+     */
+    fun applyScene(scene: GpsScene): GpsSettingConfig {
+        when (scene) {
+            GpsScene.OnceCoarse -> {
+                isEnableGps = true
+                isEnableNetwork = true
+                isEnablePassive = false
+                isEnableFused = true
+                isPreferGetCurrentLocation = true
+                minTimeInterval = 1000L
+                minDistanceInterval = 0f
+                minAccuracy = 100f
+                isFilterLargeJump = false
+                isFilterStaleLocation = true
+                isEnableStationaryJitterFilter = false
+                isPreferGpsOverNetwork = false
+                isFilterLocationReplay = false
+                gpsAcquireTimeoutSeconds = 0
+                isFileLogEnabled = false
+            }
+            GpsScene.OncePrecise -> {
+                setHighAccuracyMode()
+                minAccuracy = 20f
+                isPreferGetCurrentLocation = true
+                isFileLogEnabled = false
+                gpsAcquireTimeoutSeconds = 0
+            }
+            GpsScene.ContinuousTrack -> {
+                setTrackingQualityMode()
+                isFileLogEnabled = true
+            }
+            GpsScene.PowerSave -> {
+                setPowerSaveMode()
+            }
+            GpsScene.GpsOnly -> {
+                setGpsOnlyMode()
+            }
+        }
+        return this
+    }
+
     companion object {
         const val GET_NEXT_POINT: String = "GET_NEXT_POINT"
         const val HDOP: String = "HDOP"
@@ -974,5 +1033,17 @@ class GpsSettingConfig @JvmOverloads constructor(
         /** 进程级默认配置，仅用于 Application 初始化与缺省回退。 */
         @JvmStatic
         fun getInstance(): GpsSettingConfig = instance
+
+        /**
+         * 按场景新建配置实例（不修改进程 [getInstance]）。
+         *
+         * @param scene 场景
+         * @param application 可选，用于轨迹目录等
+         */
+        @JvmStatic
+        @JvmOverloads
+        fun forScene(scene: GpsScene, application: Application? = null): GpsSettingConfig {
+            return GpsSettingConfig(application).applyScene(scene)
+        }
     }
 }

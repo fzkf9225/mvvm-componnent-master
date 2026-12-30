@@ -23,6 +23,10 @@ object GpsDemoSettingHelper {
     private const val STATIONARY_MIN_DURATION_SECONDS = "gps_demo_stationary_min_duration_seconds"
     private const val STATIONARY_MIN_MOVE_METERS = "gps_demo_stationary_min_move_meters"
     private const val STATIONARY_RADIUS_METERS = "gps_demo_stationary_radius_meters"
+    private const val PREFER_GPS_OVER_NETWORK = "gps_demo_prefer_gps_over_network"
+    private const val GPS_PREFERENCE_HOLD_SECONDS = "gps_demo_gps_preference_hold_seconds"
+    private const val FILTER_LOCATION_REPLAY = "gps_demo_filter_location_replay"
+    private const val GPS_ACQUIRE_TIMEOUT_SECONDS = "gps_demo_gps_acquire_timeout_seconds"
 
     const val DEFAULT_HIGH_POWER_MODE = true
     const val DEFAULT_HIGH_POWER_INTERVAL_MS = 1000L
@@ -39,6 +43,11 @@ object GpsDemoSettingHelper {
     const val DEFAULT_STATIONARY_MIN_DURATION_SECONDS = 60
     const val DEFAULT_STATIONARY_MIN_MOVE_METERS = 20f
     const val DEFAULT_STATIONARY_RADIUS_METERS = 10f
+    const val DEFAULT_PREFER_GPS_OVER_NETWORK = true
+    const val DEFAULT_GPS_PREFERENCE_HOLD_SECONDS = 8
+    const val DEFAULT_FILTER_LOCATION_REPLAY = true
+    /** 与 core-gnss 库默认一致：0=不等待；轨迹演示可在 UI 改为 15 */
+    const val DEFAULT_GPS_ACQUIRE_TIMEOUT_SECONDS = 0
 
     private val mmkv get() = MMKVHelper.getInstance()
 
@@ -155,6 +164,39 @@ object GpsDemoSettingHelper {
         mmkv.put(STATIONARY_RADIUS_METERS, meters.coerceAtLeast(0f))
     }
 
+
+    fun getPreferGpsOverNetwork(): Boolean =
+        mmkv.getBoolean(PREFER_GPS_OVER_NETWORK, DEFAULT_PREFER_GPS_OVER_NETWORK)
+            ?: DEFAULT_PREFER_GPS_OVER_NETWORK
+
+    fun setPreferGpsOverNetwork(enabled: Boolean) {
+        mmkv.put(PREFER_GPS_OVER_NETWORK, enabled)
+    }
+
+    fun getGpsPreferenceHoldSeconds(): Int =
+        mmkv.getInt(GPS_PREFERENCE_HOLD_SECONDS, DEFAULT_GPS_PREFERENCE_HOLD_SECONDS)
+            ?: DEFAULT_GPS_PREFERENCE_HOLD_SECONDS
+
+    fun setGpsPreferenceHoldSeconds(seconds: Int) {
+        mmkv.put(GPS_PREFERENCE_HOLD_SECONDS, seconds.coerceAtLeast(1))
+    }
+
+    fun getFilterLocationReplay(): Boolean =
+        mmkv.getBoolean(FILTER_LOCATION_REPLAY, DEFAULT_FILTER_LOCATION_REPLAY)
+            ?: DEFAULT_FILTER_LOCATION_REPLAY
+
+    fun setFilterLocationReplay(enabled: Boolean) {
+        mmkv.put(FILTER_LOCATION_REPLAY, enabled)
+    }
+
+    fun getGpsAcquireTimeoutSeconds(): Int =
+        mmkv.getInt(GPS_ACQUIRE_TIMEOUT_SECONDS, DEFAULT_GPS_ACQUIRE_TIMEOUT_SECONDS)
+            ?: DEFAULT_GPS_ACQUIRE_TIMEOUT_SECONDS
+
+    fun setGpsAcquireTimeoutSeconds(seconds: Int) {
+        mmkv.put(GPS_ACQUIRE_TIMEOUT_SECONDS, seconds.coerceAtLeast(0))
+    }
+
     fun resetToDefaults() {
         setHighPowerModeEnabled(DEFAULT_HIGH_POWER_MODE)
         setHighPowerIntervalMs(DEFAULT_HIGH_POWER_INTERVAL_MS)
@@ -171,6 +213,10 @@ object GpsDemoSettingHelper {
         setStationaryMinDurationSeconds(DEFAULT_STATIONARY_MIN_DURATION_SECONDS)
         setStationaryMinMoveMeters(DEFAULT_STATIONARY_MIN_MOVE_METERS)
         setStationaryRadiusMeters(DEFAULT_STATIONARY_RADIUS_METERS)
+        setPreferGpsOverNetwork(DEFAULT_PREFER_GPS_OVER_NETWORK)
+        setGpsPreferenceHoldSeconds(DEFAULT_GPS_PREFERENCE_HOLD_SECONDS)
+        setFilterLocationReplay(DEFAULT_FILTER_LOCATION_REPLAY)
+        setGpsAcquireTimeoutSeconds(DEFAULT_GPS_ACQUIRE_TIMEOUT_SECONDS)
     }
 
     /** 将当前持久化配置应用到 [GpsSettingConfig]。 */
@@ -190,6 +236,10 @@ object GpsDemoSettingHelper {
             .setStationaryMinDurationSeconds(getStationaryMinDurationSeconds())
             .setStationaryMinMoveMeters(getStationaryMinMoveMeters())
             .setStationaryRadiusMeters(getStationaryRadiusMeters())
+            .setPreferGpsOverNetwork(getPreferGpsOverNetwork())
+            .setGpsPreferenceHoldSeconds(getGpsPreferenceHoldSeconds())
+            .setFilterLocationReplay(getFilterLocationReplay())
+            .setGpsAcquireTimeoutSeconds(getGpsAcquireTimeoutSeconds())
     }
 
     fun summary(): String = buildString {
@@ -201,5 +251,8 @@ object GpsDemoSettingHelper {
         append(" · 跳点=${getFilterLargeJump()}")
         append(" · 过时=${getFilterStaleLocation()}")
         append(" · 静止过滤=${getEnableStationaryJitterFilter()}")
+        append(" · GPS优先=${getPreferGpsOverNetwork()}(${getGpsPreferenceHoldSeconds()}s)")
+        append(" · 回放过滤=${getFilterLocationReplay()}")
+        append(" · 等GPS=${getGpsAcquireTimeoutSeconds()}s")
     }
 }

@@ -13,8 +13,9 @@ namespace：`io.coderf.arklab.gnss`
 目前版本为`5.*版本`，适配迁移，可以参考下面的说明
 
 ### 5.0.3
-- 修复定位首个点偏移过大的问题，但是修复后会导致首个点获取时间拉长，大约15秒以内
-- `GpsCallback`名称迁移为`GnssSessionDelegate`，相对文件名从`setGpsCallback`迁移为`setSessionDelegate`,字段名也从`gpsCallback`迁移为`sessionDelegate`
+- 修复「首个 network 点当轨迹起点偏移过大」：可选冷启动等待 GPS（`gpsAcquireTimeoutSeconds`）；**库默认 0（不等待）**，轨迹场景用 `GpsScene.ContinuousTrack` 或自行设为 15
+- 新增场景预设 `GpsScene` + `GpsSettingConfig.forScene`：`OnceCoarse` / `OncePrecise` / `ContinuousTrack` / `PowerSave` / `GpsOnly`（不改写 `getInstance()`）
+- `GpsCallback` 名称迁移为 `GnssSessionDelegate`；`setGpsCallback` → `setSessionDelegate`，字段 `gpsCallback` → `sessionDelegate`
 
 ### 5.0.2
 - 优化一些样式
