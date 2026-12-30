@@ -1,99 +1,59 @@
 package io.coderf.arklab.mqtt.presence
 
-import io.coderf.arklab.mqtt.utils.MqttLog
-import io.coderf.arklab.mqtt.AbstractMqttListener
+import io.coderf.arklab.mqtt.MqttClient
 import io.coderf.arklab.mqtt.MqttConfig
-import io.coderf.arklab.mqtt.MqttListener
+import io.coderf.arklab.mqtt.MqttConnectResult
+import io.coderf.arklab.mqtt.MqttConnectionState
 import io.coderf.arklab.mqtt.MqttLwt
-import io.coderf.arklab.mqtt.MqttRawMessage
-import io.coderf.arklab.mqtt.core.MqttConnection
-import org.eclipse.paho.mqttv5.common.MqttException
-import org.eclipse.paho.mqttv5.common.MqttMessage
-import java.nio.charset.StandardCharsets
+import io.coderf.arklab.mqtt.MqttOpResult
+import io.coderf.arklab.mqtt.MqttPublishResult
+import io.coderf.arklab.mqtt.utils.MqttLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 
 /**
- * 设备在线专用 MQTT 客户端（Eclipse Paho MQTT v5）。
+ * 设备在线专用 MQTT 客户端。
  *
- * 在 [MqttConnection] 之上封装 Presence 场景常用能力：
- * - 独立连接实例，可与其它业务 MQTT 通道同时存在
- * - 支持 LWT 遗嘱（异常断开时 Broker 代为发布）
- * - 提供心跳 / 离线消息发布辅助方法
- * - 完整转发连接/断连/重连/错误/消息回调（不再只透传 onConnected）
+ * 内部组合独立的协程 [MqttClient]，可与其它业务 MQTT 通道同时存在。
+ * 支持 LWT、心跳 / 离线发布；连接结果通过 [connect] 返回，状态见 [connectionState]。
  *
- * 应用层定时心跳请配合 [HeartbeatScheduler] 使用；
- * 完整生命周期编排见 [PresenceManager] 接口（由宿主 App 实现）。
- *
- * ## Java 接入示例
- * ```
- * PresenceClient client = new PresenceClient();
- * PresenceConfig info = new PresenceConfig(
- *     "tcp://broker:1883", "clientId", "user", "pass",
- *     60, "device/offline", "{\"online\":false}", "device/heartbeat"
- * );
- * client.connect(info, new AbstractPresenceListener() {
- *     @Override public void onConnected(boolean reconnect) { ... }
- *     @Override public void onDisconnected() { ... }
- * });
- * client.publishHeartbeat(info.heartbeatTopic, client.buildHeartbeatPayload(userId));
- * client.disconnect();
- * ```
+ * 应用层定时心跳请配合 [HeartbeatScheduler]；完整生命周期编排见 [PresenceManager]。
  *
  * @author fz
- * @version 1.0
+ * @version 2.0
  * @since 1.0
  * @created 2026/7/27 10:10
+ * @updated 2026/12/30 11:00
  */
-class PresenceClient {
+class PresenceClient(
+    parentScope: CoroutineScope? = null,
+) {
 
-    /** 底层同步连接封装 */
-    private val connection = MqttConnection(TAG)
+    /** 独立协程客户端，与业务通道隔离 */
+    private val client = MqttClient(TAG, parentScope)
 
-    /** 最近一次成功用于建连的配置，供心跳发布时读取 topic 等 */
+    /** 最近一次用于建连的配置，供心跳发布时读取 topic 等 */
     private var currentInfo: PresenceConfig? = null
 
+    /** 连接状态 */
+    val connectionState: StateFlow<MqttConnectionState> = client.connectionState
+
     /** 是否已连接 Broker */
-    fun isConnected(): Boolean = connection.isConnected()
+    fun isConnected(): Boolean = client.isConnected()
 
     /**
      * 使用 [PresenceConfig] 建立（或重建）MQTT 连接。
      *
-     * 必填字段缺失时记录日志并跳过；若已连接则直接回调 onConnected(false)，不重复建连。
-     * 仅关心连接成功时可用此简化重载。
+     * 必填字段缺失时返回 [MqttConnectResult.Failure]。
      */
-    fun connect(info: PresenceConfig, onConnected: (reconnect: Boolean) -> Unit) {
-        connect(info, object : AbstractPresenceListener() {
-            override fun onConnected(reconnect: Boolean) {
-                onConnected(reconnect)
-            }
-        })
-    }
-
-    /**
-     * Java 友好重载：使用简化 [PresenceConnectCallback] 接收连接回调。
-     */
-    fun connect(info: PresenceConfig, listener: PresenceConnectCallback) {
-        connect(info, object : AbstractPresenceListener() {
-            override fun onConnected(reconnect: Boolean) {
-                listener.onConnected(reconnect)
-            }
-        })
-    }
-
-    /**
-     * 使用完整 Presence 监听建立连接（推荐：可感知断连/重连/错误）。
-     */
-    fun connect(info: PresenceConfig, listener: PresenceListener) {
-        @Suppress("SENSELESS_COMPARISON")
-        if (info == null) {
-            MqttLog.logger(TAG, "PresenceConfig 为 null，跳过连接")
-            return
-        }
-        // isNullOrBlank：兼容 Java 写入的平台 null 字符串
-        if (info.brokerAddress.isNullOrBlank() || info.clientId.isNullOrBlank()
-            || info.username.isNullOrBlank() || info.password.isNullOrBlank()
+    suspend fun connect(info: PresenceConfig): MqttConnectResult {
+        if (info.brokerAddress.isBlank() || info.clientId.isBlank()
+            || info.username.isBlank() || info.password.isBlank()
         ) {
             MqttLog.logger(TAG, "MQTT 连接参数不完整，跳过连接")
-            return
+            return MqttConnectResult.Failure(
+                IllegalArgumentException("PresenceConfig 连接参数不完整"),
+            )
         }
         currentInfo = info
         val keepAlive = info.keepAliveSeconds.takeIf { it > 0 }
@@ -101,10 +61,7 @@ class PresenceClient {
         val lwtTopic = info.lwtTopic
         val lwtMessage = info.lwtMessage
         val lwt = if (!lwtTopic.isNullOrBlank() && !lwtMessage.isNullOrBlank()) {
-            MqttLwt(
-                topic = lwtTopic,
-                message = lwtMessage,
-            )
+            MqttLwt(topic = lwtTopic, message = lwtMessage)
         } else {
             null
         }
@@ -115,122 +72,65 @@ class PresenceClient {
             .password(info.password)
             .keepAliveSeconds(keepAlive)
             .lwt(lwt)
-            .dispatchConnectOnMainThread(true)
-            .dispatchMessageOnMainThread(true)
             .maxReconnectAttempts(info.maxReconnectAttempts)
             .reconnectIntervalSeconds(info.reconnectIntervalSeconds)
             .build()
-        connection.connect(config, object : AbstractMqttListener() {
-            override fun onConnected(reconnect: Boolean) {
-                listener.onConnected(reconnect)
-            }
-
-            override fun onDisconnected() {
-                listener.onDisconnected()
-            }
-
-            override fun onReconnecting(attempt: Int, maxAttempts: Int, nextRetryDelaySeconds: Int) {
-                listener.onReconnecting(attempt, maxAttempts, nextRetryDelaySeconds)
-            }
-
-            override fun onReconnectExhausted() {
-                listener.onReconnectExhausted()
-            }
-
-            override fun onError(exception: MqttException?) {
-                listener.onError(exception)
-            }
-
-            override fun onMessage(topic: String, payload: String) {
-                listener.onMessage(topic, payload)
-            }
-
-            override fun onMessageRaw(message: MqttRawMessage) {
-                listener.onMessageRaw(message)
-            }
-
-            override fun onDeliveryComplete() {
-                listener.onDeliveryComplete()
-            }
-        })
+        return client.connect(config)
     }
 
-    /**
-     * 直接使用底层 [MqttListener] 连接（高级场景）。
-     */
-    fun connect(info: PresenceConfig, listener: MqttListener) {
-        connect(info, object : AbstractPresenceListener() {
-            override fun onConnected(reconnect: Boolean) = listener.onConnected(reconnect)
-            override fun onDisconnected() = listener.onDisconnected()
-            override fun onReconnecting(attempt: Int, maxAttempts: Int, nextRetryDelaySeconds: Int) =
-                listener.onReconnecting(attempt, maxAttempts, nextRetryDelaySeconds)
-            override fun onReconnectExhausted() = listener.onReconnectExhausted()
-            override fun onError(exception: MqttException?) = listener.onError(exception)
-            override fun onMessage(topic: String, payload: String) = listener.onMessage(topic, payload)
-            override fun onMessageRaw(message: MqttRawMessage) = listener.onMessageRaw(message)
-            override fun onDeliveryComplete() = listener.onDeliveryComplete()
-        })
-    }
-
-    /** 主动断开 MQTT 并释放客户端资源 */
-    fun disconnect() {
+    /** 主动断开 MQTT */
+    suspend fun disconnect(): MqttOpResult {
         currentInfo = null
-        connection.disconnect()
+        return client.disconnect()
+    }
+
+    /** 释放内部 Client */
+    fun shutdown() {
+        currentInfo = null
+        client.shutdown()
     }
 
     /** 获取当前缓存的连接信息（心跳 topic 等） */
     fun getCurrentInfo(): PresenceConfig? = currentInfo
 
     /**
-     * 主动发布离线消息（与 CONNECT 注册的 LWT 同 topic/payload，由客户端主动发出）。
+     * 主动发布离线消息。
      *
-     * QoS 默认为 1，降低弱网下登出/进程退出补发丢包概率。
-     *
-     * @param topic 离线消息主题；为空时不发送
-     * @param payload 消息体
-     * @param qos QoS，默认 1
-     * @return 是否发送成功
+     * @return 发布结果
      */
-    @JvmOverloads
-    fun publishOffline(topic: String?, payload: String, qos: Int = DEFAULT_MESSAGE_QOS): Boolean {
-        return publishMessage(topic, payload, qos)
-    }
+    suspend fun publishOffline(
+        topic: String?,
+        payload: String,
+        qos: Int = DEFAULT_MESSAGE_QOS,
+    ): MqttPublishResult = publishMessage(topic, payload, qos)
 
     /**
      * 向心跳主题发布一条应用层心跳消息。
      *
-     * @param topic 心跳主题；为空时不发送
-     * @param payload 心跳消息体
-     * @param qos QoS，默认 1
-     * @return 是否发送成功
+     * @return 发布结果
      */
-    @JvmOverloads
-    fun publishHeartbeat(topic: String?, payload: String, qos: Int = DEFAULT_MESSAGE_QOS): Boolean {
-        return publishMessage(topic, payload, qos)
-    }
+    suspend fun publishHeartbeat(
+        topic: String?,
+        payload: String,
+        qos: Int = DEFAULT_MESSAGE_QOS,
+    ): MqttPublishResult = publishMessage(topic, payload, qos)
 
     /**
      * 构造默认应用层心跳消息体（JSON）：`userId` + `heartbeatAt`。
-     *
-     * 若服务端约定不同格式，宿主 App 可自行组装 payload 后调用 [publishHeartbeat]。
-     *
-     * @param userId 用户 ID，可为 null
-     * @return JSON 格式心跳消息体
      */
     fun buildHeartbeatPayload(userId: Long?): String {
         return """{"userId":${userId ?: "null"},"heartbeatAt":${System.currentTimeMillis()}}"""
     }
 
-    /** 组装并发布 UTF-8 文本消息（心跳/离线共用） */
-    private fun publishMessage(topic: String?, payload: String, qos: Int): Boolean {
+    private suspend fun publishMessage(
+        topic: String?,
+        payload: String,
+        qos: Int,
+    ): MqttPublishResult {
         if (topic.isNullOrBlank()) {
-            return false
+            return MqttPublishResult.Failure(null)
         }
-        val message = MqttMessage(payload.toByteArray(StandardCharsets.UTF_8)).apply {
-            this.qos = qos
-            isRetained = false
-        }
-        return connection.publish(topic, message)
+        return client.publish(topic, payload, qos, retained = false)
     }
 
     companion object {

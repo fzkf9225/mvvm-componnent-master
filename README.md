@@ -25,7 +25,7 @@
 
 历史文档仍保留备查，不再作为当前接入 / 迁移入口：[UPGRADE.md](UPGRADE.md)、[MODULES.md](MODULES.md)、[MIGRATION-2.0.0.md](MIGRATION-2.0.0.md)、[MIGRATION-3.0.0.md](MIGRATION-3.0.0.md)。
 
-当前预览版坐标：**common `5.0.0`** · **core-base `4.0.0`** · **core-video `1.1.0`** · **core-scan `1.1.0`** · **core-gallery `1.0.1`** · **core-webview `1.1.0`** · **core-network `3.0.0`** · **core-db `3.0.0`** · **core-ui `1.4.0`** · **core-utils `1.3.2`** · **core-log `1.3.0`** · **room-processor `1.3.0`** · **core-form `5.0.0`** · **core-media `5.0.0`** · **core-speak `1.1.5`** · **core-ws `1.0.3`** · **core-mqtt `1.6.4`** · **core-gnss `4.2.0`** · **annotation `3.3.2`**。主题为 **Material3 DayNight**（Views + MDC 1.14）。页面由单一 `uiState` 驱动。业务侧仍可依赖 `common`，但 Maven 请 **显式钉住** 上述坐标。`core-base` 包名仍为 `io.coderf.arklab.common`。Rx 轨见 [mvvm-rx-demo](https://github.com/fzkf9225/mvvm-rx-demo)。
+当前预览版坐标：**common `5.0.0`** · **core-base `4.0.0`** · **core-video `1.1.0`** · **core-scan `1.1.0`** · **core-gallery `1.0.1`** · **core-webview `1.1.0`** · **core-network `3.0.0`** · **core-db `3.0.0`** · **core-ui `1.4.0`** · **core-utils `1.3.2`** · **core-log `1.3.0`** · **room-processor `1.3.0`** · **core-form `5.0.0`** · **core-media `5.0.0`** · **core-speak `1.1.5`** · **core-ws `1.0.3`** · **core-mqtt `2.0.0`** · **core-gnss `4.2.0`** · **annotation `3.3.2`**。主题为 **Material3 DayNight**（Views + MDC 1.14）。页面由单一 `uiState` 驱动。业务侧仍可依赖 `common`，但 Maven 请 **显式钉住** 上述坐标。`core-base` 包名仍为 `io.coderf.arklab.common`。Rx 轨见 [mvvm-rx-demo](https://github.com/fzkf9225/mvvm-rx-demo)。
 
 当前页面契约：`BaseViewModel<S>` 持有 `uiState`，宿主渲染 `chrome` 后页面 `render(state)`。Loading / Toast / 错误 / 路由写入 `ScreenChrome`。
 
@@ -68,7 +68,7 @@
     - core-speak：仿微信输入法语音面板 / 本地录音与 Room 元数据（可选；本期无 ASR/Gateway）
     - core-form：UI 组件封装，主要为表单组件（原 commonui）
     - core-gnss：GPS工具类
-    - mqttcomponent：MQTT 封装（不含 Gateway）
+    - core-mqtt：MQTT 协程封装（不含 Gateway）
     - base：Demo/case 基建（Gateway、AppPropertiesConfig、BaseAppActivity 等；**非框架**，勿与 core-base 混淆）
     - userapi：用户模块对外接口（UserService / UserInfo / Router）
     - user：示例业务 module（依赖 common + base + userapi）
@@ -113,7 +113,7 @@ implementation project(':base')      // Gateway / 配置 / BaseApp*
 implementation project(':userapi')   // 需要用户契约时
 ```
 
-### mqttcomponent / core-media / websocket
+### core-mqtt / core-media / websocket
 
 实现库仍可单独依赖，但 **业务 module 不要直接依赖**。应注入：
 
@@ -497,6 +497,14 @@ TAG值为类名：`ApiRetrofit`
 
 # 工具类 DebugUtil / LogUtil / EsriUtil
 -keep class io.coderf.arklab.gnss.utils.** { *; }
+```
+
+```
+# ==================== MQTT Library ====================
+# 以下规则已内置在 core-mqtt 的 consumer-rules.pro 中，随 AAR 自动生效，宿主无需重复声明。
+# 保留对外 API 与 Paho（ServiceLoader / 日志反射）；internal 与弹窗辅助类允许混淆。
+-dontwarn org.eclipse.paho.**
+-keep class org.eclipse.paho.** { *; }
 ```
 ### hilt框架依赖
 

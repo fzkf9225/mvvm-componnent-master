@@ -1,359 +1,334 @@
-package io.coderf.arklab.demo.activity;
-import androidx.annotation.NonNull;
-import android.os.Bundle;
-import android.text.TextUtils;
+package io.coderf.arklab.demo.activity
 
-import androidx.annotation.Nullable;
-
-import org.eclipse.paho.mqttv5.common.MqttException;
-
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
-
-import dagger.hilt.android.AndroidEntryPoint;
-import io.coderf.arklab.common.base.viewbinding.BaseVbActivity;
-import io.coderf.arklab.common.viewmodel.EmptyViewModel;
-import io.coderf.arklab.demo.R;
-import io.coderf.arklab.demo.databinding.ActivityMqttDemoBinding;
-import io.coderf.arklab.mqtt.AbstractMqttListener;
-import io.coderf.arklab.mqtt.MqttClient;
-import io.coderf.arklab.mqtt.MqttConfig;
-import io.coderf.arklab.mqtt.presence.HeartbeatAction;
-import io.coderf.arklab.mqtt.presence.HeartbeatScheduler;
-import io.coderf.arklab.mqtt.presence.PresenceConfig;
-import io.coderf.arklab.mqtt.presence.PresenceConnectCallback;
-import io.coderf.arklab.mqtt.presence.PresenceClient;
-import io.coderf.arklab.mqtt.widget.MqttReconnectDialog;
+import android.os.Bundle
+import android.text.TextUtils
+import androidx.lifecycle.lifecycleScope
+import dagger.hilt.android.AndroidEntryPoint
+import io.coderf.arklab.common.base.viewbinding.BaseVbActivity
+import io.coderf.arklab.common.viewmodel.EmptyViewModel
+import io.coderf.arklab.demo.databinding.ActivityMqttDemoBinding
+import io.coderf.arklab.mqtt.MqttClient
+import io.coderf.arklab.mqtt.MqttConfig
+import io.coderf.arklab.mqtt.MqttConnectResult
+import io.coderf.arklab.mqtt.MqttConnectionState
+import io.coderf.arklab.mqtt.MqttPublishResult
+import io.coderf.arklab.mqtt.presence.HeartbeatScheduler
+import io.coderf.arklab.mqtt.presence.PresenceClient
+import io.coderf.arklab.mqtt.presence.PresenceConfig
+import io.coderf.arklab.mqtt.ui.MqttReconnectDialog
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
- * MQTT 组件演示页（Java 接入示例）。
- * <p>
- * 演示内容：
- * <ul>
- *     <li>{@link MqttClient} + {@link MqttConfig.Builder} 建立连接、订阅、发布（推荐入口）</li>
- *     <li>{@link AbstractMqttListener} 接收连接与下行消息</li>
- *     <li>意外断连后的自定义自动重连（{@code maxReconnectAttempts} / {@code reconnectIntervalSeconds}）</li>
- *     <li>{@link MqttReconnectDialog} 展示重连进度，支持「直接退出」</li>
- *     <li>{@link PresenceClient} + {@link HeartbeatScheduler} 在线心跳（独立通道示例）</li>
- * </ul>
- * <p>
- * 默认 Broker 为 EMQX 公共测试节点，仅供联调；生产环境请替换为服务端下发的连接参数。
+ * MQTT 组件演示页（Kotlin 协程接入）。
+ *
+ * 演示 [MqttClient] 的 suspend 连接 / 发布、[MqttConnectionState] 驱动重连弹窗，
+ * 以及独立 [PresenceClient] 心跳通道。
  *
  * @author fz
- * @version 1.0
+ * @version 2.0
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @created 2026/12/30 11:00
  */
 @AndroidEntryPoint
-public class MqttDemoActivity extends BaseVbActivity<EmptyViewModel, ActivityMqttDemoBinding> {
-/** 业务推送 / 订阅通道（核心 API 示例） */
-    private MqttClient mqttClient;
+class MqttDemoActivity : BaseVbActivity<EmptyViewModel, ActivityMqttDemoBinding>() {
 
-    /** 在线心跳通道（与上方独立实例，互不影响） */
-    @Nullable
-    private PresenceClient presenceClient;
+    /** 业务推送 / 订阅通道 */
+    private var mqttClient: MqttClient? = null
 
-    @Nullable
-    private HeartbeatScheduler heartbeatScheduler;
+    /** 在线心跳通道 */
+    private var presenceClient: PresenceClient? = null
 
-    @Nullable
-    private MqttReconnectDialog reconnectDialog;
+    private var heartbeatScheduler: HeartbeatScheduler? = null
 
-    private final StringBuilder logBuffer = new StringBuilder();
-    private final SimpleDateFormat timeFormat =
-            new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
+    private var reconnectDialog: MqttReconnectDialog? = null
 
-    @Override
-    public String setTitleBar() {
-        return "MQTT 组件示例";
+    private var stateJob: Job? = null
+    private var messageJob: Job? = null
+
+    private val logBuffer = StringBuilder()
+    private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+
+    override fun setTitleBar(): String = "MQTT 组件示例"
+
+    override fun initView(savedInstanceState: Bundle?) {
+        binding.editClientId.setText("android_demo_" + System.currentTimeMillis())
+        appendLog("请填写 Broker 与账号，点击「连接」开始演示。")
+        appendLog("连接后可关闭网络模拟断连，观察自动重连与弹窗。")
+        binding.btnConnect.setOnClickListener { connectMqtt() }
+        binding.btnDisconnect.setOnClickListener { disconnectMqtt() }
+        binding.btnPublish.setOnClickListener { publishMessage() }
+        binding.btnPresenceHeartbeat.setOnClickListener { demoPresenceHeartbeat() }
+        binding.btnClearLog.setOnClickListener {
+            logBuffer.setLength(0)
+            binding.tvLog.text = ""
+        }
     }
 
-    @Override
-    public void initView(Bundle savedInstanceState) {
-        binding.editClientId.setText("android_demo_" + System.currentTimeMillis());
-        appendLog("请填写 Broker 与账号，点击「连接」开始演示。");
-        appendLog("连接后可关闭网络模拟断连，观察自动重连与弹窗。");
-
-        binding.btnConnect.setOnClickListener(v -> connectMqtt());
-        binding.btnDisconnect.setOnClickListener(v -> disconnectMqtt());
-        binding.btnPublish.setOnClickListener(v -> publishMessage());
-        binding.btnPresenceHeartbeat.setOnClickListener(v -> demoPresenceHeartbeat());
-        binding.btnClearLog.setOnClickListener(v -> {
-            logBuffer.setLength(0);
-            binding.tvLog.setText("");
-        });
-    }
-
-    @Override
-    public void initData(Bundle bundle) {
+    override fun initData(bundle: Bundle?) {
         // 本页无额外数据加载
     }
 
-    /**
-     * 核心层示例：Java 通过 Builder 组装 {@link MqttConfig} 并连接。
-     * 配置自定义重连策略后，意外断连将自动重试并在 UI 展示 {@link MqttReconnectDialog}。
-     */
-    private void connectMqtt() {
-        String broker = textOf(binding.editBroker);
-        String clientId = textOf(binding.editClientId);
-        String username = textOf(binding.editUsername);
-        String password = textOf(binding.editPassword);
-        String subscribeTopic = textOf(binding.editSubscribeTopic);
-        int maxReconnectAttempts = parsePositiveInt(textOf(binding.editMaxReconnectAttempts), 20);
-        int reconnectIntervalSeconds = parsePositiveInt(textOf(binding.editReconnectIntervalSeconds), 5);
-
+    private fun connectMqtt() {
+        val broker = textOf(binding.editBroker)
+        val clientId = textOf(binding.editClientId)
+        val username = textOf(binding.editUsername)
+        val password = textOf(binding.editPassword)
+        val subscribeTopic = textOf(binding.editSubscribeTopic)
+        val maxReconnectAttempts = parsePositiveInt(textOf(binding.editMaxReconnectAttempts), 20)
+        val reconnectIntervalSeconds = parsePositiveInt(textOf(binding.editReconnectIntervalSeconds), 5)
         if (TextUtils.isEmpty(broker) || TextUtils.isEmpty(clientId)
-                || TextUtils.isEmpty(username) || TextUtils.isEmpty(password)) {
-            showToast("Broker、ClientId、用户名、密码不能为空");
-            return;
+            || TextUtils.isEmpty(username) || TextUtils.isEmpty(password)
+        ) {
+            showToast("Broker、ClientId、用户名、密码不能为空")
+            return
         }
-
-        MqttConfig.Builder builder = MqttConfig.builder()
-                .brokerAddress(broker)
-                .clientId(clientId)
-                .username(username)
-                .password(password)
-                .keepAliveSeconds(60)
-                .automaticReconnect(true)
-                .maxReconnectAttempts(maxReconnectAttempts)
-                .reconnectIntervalSeconds(reconnectIntervalSeconds)
-                .resubscribeOnReconnect(true)
-                .dispatchConnectOnMainThread(true);
-
+        val builder = MqttConfig.builder()
+            .brokerAddress(broker)
+            .clientId(clientId)
+            .username(username)
+            .password(password)
+            .keepAliveSeconds(60)
+            .automaticReconnect(true)
+            .maxReconnectAttempts(maxReconnectAttempts)
+            .reconnectIntervalSeconds(reconnectIntervalSeconds)
+            .resubscribeOnReconnect(true)
         if (!TextUtils.isEmpty(subscribeTopic)) {
-            builder.subscribeTopics(subscribeTopic);
+            builder.subscribeTopics(subscribeTopic)
         }
-
-        MqttConfig config = builder.build();
-
-        if (mqttClient == null) {
-            mqttClient = new MqttClient("MqttDemo");
-        }
-
-        dismissReconnectDialog();
-        appendLog("正在连接 " + broker + " ...");
-        appendLog("重连策略: 最多 " + maxReconnectAttempts + " 次, 间隔 " + reconnectIntervalSeconds + " 秒");
-        updateStatus("连接中...");
-
-        mqttClient.connect(config, new AbstractMqttListener() {
-            @Override
-            public void onConnected(boolean reconnect) {
-                dismissReconnectDialog();
-                appendLog(reconnect ? "自动重连成功" : "连接成功");
-                updateStatus("已连接");
-            }
-
-            @Override
-            public void onDisconnected() {
-                appendLog("意外断连，即将自动重连...");
-                updateStatus("重连中...");
-            }
-
-            @Override
-            public void onReconnecting(int attempt, int maxAttempts, int nextRetryDelaySeconds) {
-                appendLog("安排第 " + attempt + "/" + maxAttempts + " 次重连，"
-                        + nextRetryDelaySeconds + " 秒后尝试");
-                showOrUpdateReconnectDialog(attempt, maxAttempts, nextRetryDelaySeconds);
-            }
-
-            @Override
-            public void onReconnectExhausted() {
-                dismissReconnectDialog();
-                appendLog("已达最大重连次数，停止重连");
-                updateStatus("重连失败");
-                showToast("MQTT 重连失败，请检查网络后重新连接");
-            }
-
-            @Override
-            public void onError(@Nullable MqttException exception) {
-                appendLog("MQTT 错误: " + (exception != null ? exception.getMessage() : "unknown"));
-                updateStatus("错误");
-            }
-
-            @Override
-            public void onMessage(String topic, String payload) {
-                appendLog("收到消息 [" + topic + "]: " + payload);
-            }
-
-            @Override
-            public void onDeliveryComplete() {
-                appendLog("消息投递完成");
-            }
-        });
-    }
-
-    private void disconnectMqtt() {
-        dismissReconnectDialog();
-        stopPresenceDemo();
-        if (mqttClient != null) {
-            mqttClient.disconnect();
-            appendLog("已主动断开连接");
-        }
-        updateStatus("未连接");
-    }
-
-    private void publishMessage() {
-        if (mqttClient == null || !mqttClient.isConnected()) {
-            showToast("请先连接 MQTT");
-            return;
-        }
-        String topic = textOf(binding.editPublishTopic);
-        String payload = textOf(binding.editPublishMessage);
-        if (TextUtils.isEmpty(topic) || TextUtils.isEmpty(payload)) {
-            showToast("发布主题与消息不能为空");
-            return;
-        }
-        mqttClient.publish(topic, payload, 1, false, ok ->
-                appendLog(ok ? "发布成功 -> " + topic : "发布失败"));
-    }
-
-    private void showOrUpdateReconnectDialog(int attempt, int maxAttempts, int nextRetryDelaySeconds) {
-        if (isFinishing() || isDestroyed()) {
-            return;
-        }
-        if (reconnectDialog == null || !reconnectDialog.isShowing()) {
-            reconnectDialog = new MqttReconnectDialog(this)
-                    .setOnExitClickListener(() -> {
-                        appendLog("用户取消重连，主动断开");
-                        disconnectMqtt();
-                    })
-                    .builder();
-            reconnectDialog.show();
-        }
-        reconnectDialog.updateReconnectState(attempt, maxAttempts, nextRetryDelaySeconds);
-    }
-
-    private void dismissReconnectDialog() {
-        if (reconnectDialog != null) {
-            reconnectDialog.dismiss();
-            reconnectDialog = null;
-        }
-    }
-
-    /**
-     * Presence 层示例：独立 {@link PresenceClient} 建连并启动应用层心跳。
-     * <p>
-     * 与上方 {@link #mqttClient} 使用不同 clientId，可同时在线。
-     */
-    private void demoPresenceHeartbeat() {
-        String broker = textOf(binding.editBroker);
-        String username = textOf(binding.editUsername);
-        String password = textOf(binding.editPassword);
-        if (TextUtils.isEmpty(broker) || TextUtils.isEmpty(username) || TextUtils.isEmpty(password)) {
-            showToast("请先填写 Broker 与账号");
-            return;
-        }
-
-        stopPresenceDemo();
-
-        String presenceClientId = textOf(binding.editClientId) + "_presence";
-        String heartbeatTopic = textOf(binding.editPublishTopic) + "/heartbeat";
-
-        PresenceConfig info = new PresenceConfig(
-                broker,
-                presenceClientId,
-                username,
-                password,
-                60,
-                heartbeatTopic + "/lwt",
-                "{\"online\":false}",
-                heartbeatTopic
-        );
-
-        PresenceClient client = new PresenceClient();
-        presenceClient = client;
-        appendLog("Presence 通道连接中 clientId=" + presenceClientId);
-
-        client.connect(info, new PresenceConnectCallback() {
-            @Override
-            public void onConnected(boolean reconnect) {
-                // 已 stop / 被新实例替换时，忽略迟到的旧连接回调
-                if (presenceClient != client) {
-                    return;
+        val config = builder.build()
+        val client = mqttClient ?: MqttClient("MqttDemo").also { mqttClient = it }
+        observeClient(client)
+        dismissReconnectDialog()
+        appendLog("正在连接 $broker ...")
+        appendLog("重连策略: 最多 $maxReconnectAttempts 次, 间隔 $reconnectIntervalSeconds 秒")
+        updateStatus("连接中...")
+        lifecycleScope.launch {
+            when (val result = client.connect(config)) {
+                is MqttConnectResult.Success -> {
+                    appendLog(if (result.reconnect) "自动重连成功" else "连接成功")
+                    updateStatus("已连接")
                 }
-                appendLog("Presence 连接成功 reconnect=" + reconnect);
-                startPresenceHeartbeat(client, info);
+                is MqttConnectResult.Failure -> {
+                    appendLog("连接失败: ${result.cause?.message ?: "unknown"}")
+                    updateStatus("错误")
+                }
             }
-        });
+        }
     }
 
-    private void startPresenceHeartbeat(@NonNull PresenceClient client, PresenceConfig info) {
-        if (presenceClient != client) {
-            return;
+    private fun observeClient(client: MqttClient) {
+        if (stateJob?.isActive == true) {
+            return
         }
-        if (heartbeatScheduler == null) {
-            heartbeatScheduler = new HeartbeatScheduler();
-        }
-        HeartbeatScheduler scheduler = heartbeatScheduler;
-        HeartbeatAction action = () -> {
-            // stopPresenceDemo 后字段已清空；复用本地 client 仍需判空字段，避免迟到 tick NPE
-            if (presenceClient != client) {
-                return;
+        stateJob = lifecycleScope.launch {
+            client.connectionState.collect { state ->
+                when (state) {
+                    is MqttConnectionState.Connected -> {
+                        dismissReconnectDialog()
+                        updateStatus("已连接")
+                    }
+                    is MqttConnectionState.Reconnecting -> {
+                        appendLog(
+                            "安排第 ${state.attempt}/${state.maxAttempts} 次重连，" +
+                                "${state.nextRetryDelaySeconds} 秒后尝试",
+                        )
+                        updateStatus("重连中...")
+                        showOrUpdateReconnectDialog(
+                            state.attempt,
+                            state.maxAttempts,
+                            state.nextRetryDelaySeconds,
+                        )
+                    }
+                    MqttConnectionState.ReconnectExhausted -> {
+                        dismissReconnectDialog()
+                        appendLog("已达最大重连次数，停止重连")
+                        updateStatus("重连失败")
+                        showToast("MQTT 重连失败，请检查网络后重新连接")
+                    }
+                    is MqttConnectionState.Error -> {
+                        appendLog("MQTT 错误: ${state.exception?.message ?: "unknown"}")
+                        updateStatus("错误")
+                    }
+                    MqttConnectionState.Disconnected -> updateStatus("未连接")
+                    MqttConnectionState.Connecting -> updateStatus("连接中...")
+                }
             }
-            String payload = client.buildHeartbeatPayload(10001L);
-            boolean ok = client.publishHeartbeat(info.heartbeatTopic, payload);
-            runOnUiThread(() -> appendLog(ok
-                    ? "Presence 心跳已发送: " + payload
-                    : "Presence 心跳发送失败"));
-        };
-        // start() 内部会先取消已有调度，重连时不会叠加多个闹钟
-        scheduler.start(action);
-        action.run();
-        appendLog("Presence 心跳调度已启动（30s 间隔）");
-    }
-
-    private void stopPresenceDemo() {
-        if (heartbeatScheduler != null) {
-            heartbeatScheduler.stop();
-            heartbeatScheduler = null;
         }
-        if (presenceClient != null) {
-            presenceClient.disconnect();
-            presenceClient = null;
-            appendLog("Presence 通道已断开");
+        messageJob = lifecycleScope.launch {
+            client.messages.collect { raw ->
+                appendLog("收到消息 [${raw.topic}]: ${raw.payloadAsUtf8()}")
+            }
         }
     }
 
-    private void updateStatus(String status) {
-        binding.tvStatus.setText("状态：" + status);
+    private fun disconnectMqtt() {
+        dismissReconnectDialog()
+        stopPresenceDemo()
+        val client = mqttClient ?: return
+        lifecycleScope.launch {
+            client.disconnect()
+            appendLog("已主动断开连接")
+            updateStatus("未连接")
+        }
     }
 
-    private void appendLog(String line) {
-        runOnUiThread(() -> {
+    private fun publishMessage() {
+        val client = mqttClient
+        if (client == null || !client.isConnected()) {
+            showToast("请先连接 MQTT")
+            return
+        }
+        val topic = textOf(binding.editPublishTopic)
+        val payload = textOf(binding.editPublishMessage)
+        if (TextUtils.isEmpty(topic) || TextUtils.isEmpty(payload)) {
+            showToast("发布主题与消息不能为空")
+            return
+        }
+        lifecycleScope.launch {
+            when (client.publish(topic, payload, 1, false)) {
+                MqttPublishResult.Success -> appendLog("发布成功 -> $topic")
+                is MqttPublishResult.Failure -> appendLog("发布失败")
+            }
+        }
+    }
+
+    private fun showOrUpdateReconnectDialog(
+        attempt: Int,
+        maxAttempts: Int,
+        nextRetryDelaySeconds: Int,
+    ) {
+        if (isFinishing || isDestroyed) {
+            return
+        }
+        val dialog = reconnectDialog
+        if (dialog == null || !dialog.isShowing) {
+            reconnectDialog = MqttReconnectDialog(this)
+                .setOnExitClickListener {
+                    appendLog("用户取消重连，主动断开")
+                    disconnectMqtt()
+                }
+                .builder()
+                .also { it.show() }
+        }
+        reconnectDialog?.updateReconnectState(attempt, maxAttempts, nextRetryDelaySeconds)
+    }
+
+    private fun dismissReconnectDialog() {
+        reconnectDialog?.dismiss()
+        reconnectDialog = null
+    }
+
+    private fun demoPresenceHeartbeat() {
+        val broker = textOf(binding.editBroker)
+        val username = textOf(binding.editUsername)
+        val password = textOf(binding.editPassword)
+        if (TextUtils.isEmpty(broker) || TextUtils.isEmpty(username) || TextUtils.isEmpty(password)) {
+            showToast("请先填写 Broker 与账号")
+            return
+        }
+        stopPresenceDemo()
+        val presenceClientId = textOf(binding.editClientId) + "_presence"
+        val heartbeatTopic = textOf(binding.editPublishTopic) + "/heartbeat"
+        val info = PresenceConfig(
+            broker,
+            presenceClientId,
+            username,
+            password,
+            60,
+            "$heartbeatTopic/lwt",
+            "{\"online\":false}",
+            heartbeatTopic,
+        )
+        val client = PresenceClient()
+        presenceClient = client
+        appendLog("Presence 通道连接中 clientId=$presenceClientId")
+        lifecycleScope.launch {
+            when (val result = client.connect(info)) {
+                is MqttConnectResult.Success -> {
+                    if (presenceClient !== client) {
+                        return@launch
+                    }
+                    appendLog("Presence 连接成功 reconnect=${result.reconnect}")
+                    startPresenceHeartbeat(client, info)
+                }
+                is MqttConnectResult.Failure -> {
+                    appendLog("Presence 连接失败: ${result.cause?.message ?: "unknown"}")
+                }
+            }
+        }
+    }
+
+    private fun startPresenceHeartbeat(client: PresenceClient, info: PresenceConfig) {
+        if (presenceClient !== client) {
+            return
+        }
+        val scheduler = heartbeatScheduler ?: HeartbeatScheduler().also { heartbeatScheduler = it }
+        scheduler.start(lifecycleScope) {
+            if (presenceClient !== client) {
+                return@start
+            }
+            val payload = client.buildHeartbeatPayload(10001L)
+            val ok = client.publishHeartbeat(info.heartbeatTopic, payload) is MqttPublishResult.Success
+            appendLog(if (ok) "Presence 心跳已发送: $payload" else "Presence 心跳发送失败")
+        }
+        appendLog("Presence 心跳调度已启动（30s 间隔）")
+    }
+
+    private fun stopPresenceDemo() {
+        heartbeatScheduler?.stop()
+        heartbeatScheduler = null
+        presenceClient?.let { client ->
+            lifecycleScope.launch { client.disconnect() }
+            presenceClient = null
+            appendLog("Presence 通道已断开")
+        }
+    }
+
+    private fun updateStatus(status: String) {
+        binding.tvStatus.text = "状态：$status"
+    }
+
+    private fun appendLog(line: String) {
+        runOnUiThread {
             logBuffer.append('[')
-                    .append(timeFormat.format(new Date()))
-                    .append("] ")
-                    .append(line)
-                    .append('\n');
-            binding.tvLog.setText(logBuffer.toString());
-        });
-    }
-
-    private static String textOf(android.widget.EditText editText) {
-        return editText.getText() == null ? "" : editText.getText().toString().trim();
-    }
-
-    private static int parsePositiveInt(String value, int defaultValue) {
-        if (TextUtils.isEmpty(value)) {
-            return defaultValue;
-        }
-        try {
-            int parsed = Integer.parseInt(value);
-            return parsed > 0 ? parsed : defaultValue;
-        } catch (NumberFormatException ignored) {
-            return defaultValue;
+                .append(timeFormat.format(Date()))
+                .append("] ")
+                .append(line)
+                .append('\n')
+            binding.tvLog.text = logBuffer.toString()
         }
     }
 
-    @Override
-    protected void onDestroy() {
-        dismissReconnectDialog();
-        stopPresenceDemo();
-        if (mqttClient != null) {
-            mqttClient.disconnect();
-            mqttClient = null;
+    override fun onDestroy() {
+        dismissReconnectDialog()
+        heartbeatScheduler?.stop()
+        heartbeatScheduler = null
+        presenceClient?.shutdown()
+        presenceClient = null
+        mqttClient?.shutdown()
+        mqttClient = null
+        super.onDestroy()
+    }
+
+    companion object {
+        private fun textOf(editText: android.widget.EditText): String {
+            return editText.text?.toString()?.trim().orEmpty()
         }
-        super.onDestroy();
+
+        private fun parsePositiveInt(value: String, defaultValue: Int): Int {
+            if (TextUtils.isEmpty(value)) {
+                return defaultValue
+            }
+            return try {
+                val parsed = value.toInt()
+                if (parsed > 0) parsed else defaultValue
+            } catch (_: NumberFormatException) {
+                defaultValue
+            }
+        }
     }
 }

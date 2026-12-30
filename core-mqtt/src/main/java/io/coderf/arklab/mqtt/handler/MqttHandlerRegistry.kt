@@ -1,6 +1,11 @@
 package io.coderf.arklab.mqtt.handler
 
+import io.coderf.arklab.mqtt.MqttRawMessage
 import io.coderf.arklab.mqtt.utils.MqttLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.launch
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -24,6 +29,9 @@ class MqttHandlerRegistry {
 
     /** 已注册的业务处理器集合 */
     private val handlers = CopyOnWriteArrayList<MqttMessageHandler>()
+
+    /** [start] 启动的收集任务 */
+    private var collectJob: Job? = null
 
     /** 注册处理器；重复注册同一实例会被忽略 */
     fun register(handler: MqttMessageHandler) {
@@ -76,6 +84,31 @@ class MqttHandlerRegistry {
             }
         }
         return hit
+    }
+
+    /**
+     * 从消息流收集并分发。
+     *
+     * @param keyExtractor 由宿主从原始消息解析路由键；返回空白则跳过
+     */
+    fun start(
+        scope: CoroutineScope,
+        messages: SharedFlow<MqttRawMessage>,
+        keyExtractor: (MqttRawMessage) -> String,
+    ) {
+        collectJob?.cancel()
+        collectJob = scope.launch {
+            messages.collect { raw ->
+                val key = runCatching { keyExtractor(raw) }.getOrDefault("")
+                dispatch(key, raw.topic, raw.payloadAsUtf8())
+            }
+        }
+    }
+
+    /** 停止 [start] 启动的收集 */
+    fun stop() {
+        collectJob?.cancel()
+        collectJob = null
     }
 
     companion object {

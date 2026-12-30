@@ -18,7 +18,7 @@
                 android:layout_marginStart="@dimen/horizontal_margin_l"
                 android:layout_marginTop="@dimen/vertical_margin_m"
                 android:layout_marginEnd="@dimen/horizontal_margin_l"
-                android:text="填写 Broker 与账号后连接。本页以 Java 调用 mqttcomponent 核心 API（MqttConnection）为例；在线心跳见 PresenceMqttClient。"
+                android:text="填写 Broker 与账号后连接。本页以 Kotlin 协程调用 MqttClient（suspend + Flow）；在线心跳见 PresenceClient。"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="@dimen/font_size_s"
                 app:layout_constraintEnd_toEndOf="parent"

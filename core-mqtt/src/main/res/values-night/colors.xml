@@ -13,4 +13,9 @@
 
     <!-- Hint 文字色 -->
     <color name="mqtt_text_hint">#FF938F99</color>
+
+    <color name="mqtt_dialog_surface">#FF1C1B1F</color>
+    <color name="mqtt_dialog_on_surface">#FFE6E1E5</color>
+    <color name="mqtt_dialog_on_surface_variant">#FFCAC4D0</color>
+    <color name="mqtt_dialog_primary">#FFA9C7FF</color>
 </resources>

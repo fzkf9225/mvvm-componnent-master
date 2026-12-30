@@ -92,7 +92,7 @@ public enum UseCaseEnum {
     WEB_VIEW_BASIC(WebViewBasicDemoActivity.class, "WebView 基础能力", "common：ArkWebView.execute(service,action) + 内置插件，assets+沙盒", null),
     CUSTOM_CAMERA(CustomCameraActivity.class, "自定义相机", "通过自定义相机实现拍照录像功能", null),
     SPEAK(SpeakDemoActivity.class, "语音 Speak", "core-speak：仿微信输入法按住说话、文件契约、Room 持久化与回放", null),
-    MQTT(MqttDemoActivity.class, "MQTT 组件", "mqttcomponent：Java 接入 MqttConnection / Presence 心跳示例", null),
+    MQTT(MqttDemoActivity.class, "MQTT 组件", "core-mqtt：协程接入 MqttClient / Presence 心跳示例", null),
     WEB_SOCKET(WsDemoActivity.class, "WebSocket 组件", "core-ws：鉴权/匿名直连、频道 Session、有限重连弹窗、Presence", null),
 
     ;

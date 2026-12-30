@@ -1,350 +1,464 @@
 package io.coderf.arklab.mqtt
 
-import io.coderf.arklab.mqtt.utils.MqttLog
-import android.os.Handler
-import android.os.Looper
 import io.coderf.arklab.mqtt.core.MqttConnection
+import io.coderf.arklab.mqtt.internal.ConnectionMqttTransport
+import io.coderf.arklab.mqtt.internal.MqttConnectionEvents
+import io.coderf.arklab.mqtt.internal.MqttTransport
+import io.coderf.arklab.mqtt.utils.MqttLog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.eclipse.paho.mqttv5.common.MqttException
 import org.eclipse.paho.mqttv5.common.MqttMessage
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.CoroutineContext
 
 /**
- * **模块推荐入口**：异步 MQTT 客户端。
+ * **模块推荐入口**：真协程 MQTT 客户端。
  *
- * 将阻塞的 Paho connect / subscribe / unsubscribe / publish 投递到单线程 Worker，
- * 连接结果与消息回调默认抛到主线程，避免 ANR。日常业务推送通道只需依赖本类 + [MqttConfig] + [MqttListener]。
+ * 阻塞的 Paho 调用在专用单线程 Dispatcher 上串行执行。
+ * 连接状态见 [connectionState]，下行消息见 [messages] / [textMessages]。
  *
- * 底层同步实现见 [io.coderf.arklab.mqtt.core.MqttConnection]（一般无需直接使用）。
- *
- * ## 使用示例
- * ```
- * MqttClient client = new MqttClient("BizMqtt");
- * MqttConfig config = MqttConfig.builder()
- *         .brokerAddress("tcp://broker:1883")
- *         .clientId("app_" + deviceId)
- *         .username(user)
- *         .password(token)
- *         .subscribeTopics("push/#")
- *         .build();
- * client.connect(config, new AbstractMqttListener() {
- *     @Override public void onConnected(boolean reconnect) { ... }
- *     @Override public void onMessage(String topic, String payload) { ... }
- * });
- * client.syncTopics(desiredTopics);
- * client.disconnect();
- * ```
+ * [messages] 为热流、不 replay；collector 生命周期独立于单次 connect / disconnect。
+ * 缓冲默认 [MESSAGE_BUFFER_CAPACITY]，溢出丢弃最旧消息，避免反压拖死 Paho 回调线程。
  *
  * @param tag 日志 Tag
+ * @param parentScope 可选宿主 Scope（如 applicationScope）；[shutdown] 只取消本客户端子 Job
  *
  * @author fz
- * @version 1.0
+ * @version 2.0
  * @since 1.0
  * @created 2026/7/27 10:10
+ * @updated 2026/12/30 11:00
  */
-class MqttClient @JvmOverloads constructor(
-    private val tag: String = TAG,
+class MqttClient private constructor(
+    private val tag: String,
+    parentScope: CoroutineScope?,
+    private val transport: MqttTransport,
+    private val mqttDispatcher: CoroutineDispatcher,
+    private val eventContext: CoroutineContext,
+    private val executor: ExecutorService?,
 ) {
 
-    /** 底层同步连接实现 */
-    private val connection = MqttConnection(tag)
+    /** 公开构造：内部创建同步 [MqttConnection] 与单线程 Dispatcher */
+    @JvmOverloads
+    constructor(
+        tag: String = TAG,
+        parentScope: CoroutineScope? = null,
+    ) : this(PublicDeps(tag, parentScope))
 
-    /** 主线程 Handler，用于连接/消息回调切主线程 */
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private constructor(deps: PublicDeps) : this(
+        tag = deps.tag,
+        parentScope = deps.parentScope,
+        transport = ConnectionMqttTransport(MqttConnection(deps.tag)),
+        mqttDispatcher = deps.dispatcher,
+        eventContext = Dispatchers.Main.immediate,
+        executor = deps.executor,
+    )
 
-    /** 单线程 Worker，承载阻塞的 Paho 调用 */
-    private val worker: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "$tag-Worker").apply { isDaemon = true }
-    }
+    private val ownsScope: Boolean = parentScope == null
+    private val scope: CoroutineScope
+    private val clientJob = SupervisorJob(parentScope?.coroutineContext?.get(Job))
 
-    /** 一次性连接结果回调集合（连接结束时通知并清空） */
-    private val connectListeners = CopyOnWriteArrayList<(Boolean) -> Unit>()
+    private val connectMutex = Mutex()
 
-    /** 文本消息监听集合 */
-    private val messageListeners = CopyOnWriteArrayList<(String, String) -> Unit>()
+    /** 进行中的首次连接，供并发 connect 合并 */
+    private var connectJob: Job? = null
 
-    /** 原始消息监听集合 */
-    private val rawMessageListeners = CopyOnWriteArrayList<(MqttRawMessage) -> Unit>()
+    /** 自定义重连任务 */
+    private var reconnectJob: Job? = null
 
-    /** 是否有连接请求进行中 */
-    private val connectInFlight = AtomicBoolean(false)
-
-    /** 用户业务监听（connect 传入，disconnect 时清空） */
     @Volatile
-    private var userListener: MqttListener? = null
+    private var shutdown = false
 
-    /** 是否已连接 */
-    fun isConnected(): Boolean = connection.isConnected()
+    private val _connectionState =
+        MutableStateFlow<MqttConnectionState>(MqttConnectionState.Disconnected)
 
-    /** 当前动态订阅主题快照 */
-    fun getSubscribedTopics(): Set<String> = connection.getSubscribedTopics()
+    /** 当前连接状态；后订阅者可立即读到最新值 */
+    val connectionState: StateFlow<MqttConnectionState> = _connectionState.asStateFlow()
+
+    private val _messages = MutableSharedFlow<MqttRawMessage>(
+        extraBufferCapacity = MESSAGE_BUFFER_CAPACITY,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
 
     /**
-     * 异步建立连接。
+     * 原始下行消息热流（多订阅者；不重放历史）。
      *
-     * 会强制打开主线程分发（连接 + 消息），便于 UI 层直接更新。
-     * 多次调用在连接进行中会合并；已连接时立即回调成功。
-     *
-     * @param config 连接配置（内部会覆盖 dispatch 开关为 true）
-     * @param listener 事件监听；可为 null，仅依赖 addXxxListener
-     * @param onConnected 一次性连接结果回调（主线程，成功或失败都会通知）
+     * 请在 Main 收集。Paho 回调线程只 [MutableSharedFlow.tryEmit]。
      */
-    @JvmOverloads
-    fun connect(
-        config: MqttConfig,
-        listener: MqttListener? = null,
-        onConnected: ((Boolean) -> Unit)? = null,
-    ) {
-        onConnected?.let { connectListeners.add(it) }
-        if (listener != null) {
-            userListener = listener
+    val messages: SharedFlow<MqttRawMessage> = _messages.asSharedFlow()
+
+    private val _textMessages = MutableSharedFlow<Pair<String, String>>(
+        extraBufferCapacity = MESSAGE_BUFFER_CAPACITY,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /** UTF-8 文本便捷流，语义与 [messages] 相同 */
+    val textMessages: SharedFlow<Pair<String, String>> = _textMessages.asSharedFlow()
+
+    init {
+        scope = if (parentScope != null) {
+            CoroutineScope(parentScope.coroutineContext + clientJob)
+        } else {
+            CoroutineScope(SupervisorJob() + mqttDispatcher)
         }
-        if (connection.isConnected()) {
-            finishConnect(success = true)
-            return
-        }
-        if (!connectInFlight.compareAndSet(false, true)) {
-            return
-        }
-        val safeConfig = ensureMainThreadDispatch(config)
-        worker.execute {
-            try {
-                connection.connect(safeConfig, internalListener)
-            } catch (e: Exception) {
-                MqttLog.logger(tag, "异步连接异常: ${e.message}")
-                finishConnect(success = false)
+        bindTransport()
+        scope.launch {
+            messages.collect { raw ->
+                _textMessages.tryEmit(raw.topic to raw.payloadAsUtf8())
             }
         }
     }
 
-    /** 异步断开并清空监听缓存 */
-    fun disconnect() {
-        connectInFlight.set(false)
-        userListener = null
-        connectListeners.clear()
-        worker.execute {
-            connection.disconnect()
+    /** 是否已连接 */
+    fun isConnected(): Boolean = transport.isConnected()
+
+    /** 当前动态订阅主题快照 */
+    fun getSubscribedTopics(): Set<String> = transport.getSubscribedTopics()
+
+    /**
+     * 挂起直到连接成功或失败。
+     *
+     * 已连接则立即 [MqttConnectResult.Success]；连接进行中的多次调用合并为同一次结果。
+     * 参数非法立即失败，不会停在 Connecting。
+     */
+    suspend fun connect(config: MqttConfig): MqttConnectResult {
+        validateConfig(config)?.let { return MqttConnectResult.Failure(it) }
+        if (shutdown) {
+            return MqttConnectResult.Failure(IllegalStateException("MqttClient 已 shutdown"))
+        }
+        if (transport.isConnected()) {
+            setState(MqttConnectionState.Connected(reconnect = false))
+            return MqttConnectResult.Success(reconnect = false)
+        }
+        val job = connectMutex.withLock {
+            val existing = connectJob
+            if (existing != null && existing.isActive) {
+                existing
+            } else {
+                scope.launch {
+                    runConnect(config)
+                }.also { connectJob = it }
+            }
+        }
+        job.join()
+        return when (val state = _connectionState.value) {
+            is MqttConnectionState.Connected -> MqttConnectResult.Success(state.reconnect)
+            is MqttConnectionState.Error -> MqttConnectResult.Failure(state.exception)
+            else -> if (transport.isConnected()) {
+                MqttConnectResult.Success(false)
+            } else {
+                MqttConnectResult.Failure(null)
+            }
         }
     }
 
-    /** 添加消息监听（主线程） */
-    fun addMessageListener(listener: (String, String) -> Unit) {
-        messageListeners.add(listener)
-    }
-
-    /** 移除消息监听 */
-    fun removeMessageListener(listener: (String, String) -> Unit) {
-        messageListeners.remove(listener)
-    }
-
-    /** Java：添加消息监听 */
-    fun addMessageListener(listener: MqttTextListener) {
-        addMessageListener { topic, payload -> listener.onMessage(topic, payload) }
-    }
-
-    /** 添加原始消息监听（主线程） */
-    fun addRawMessageListener(listener: (MqttRawMessage) -> Unit) {
-        rawMessageListeners.add(listener)
-    }
-
-    /** 移除原始消息监听 */
-    fun removeRawMessageListener(listener: (MqttRawMessage) -> Unit) {
-        rawMessageListeners.remove(listener)
-    }
-
-    /** Java：添加原始消息监听 */
-    fun addRawMessageListener(listener: MqttBytesListener) {
-        addRawMessageListener { message -> listener.onMessage(message) }
-    }
-
-    /** 异步订阅 */
-    @JvmOverloads
-    fun subscribe(topics: Array<String>?, qos: IntArray? = null) {
-        // 空集合表示不订阅，合法；null（Java）按空数组处理，不崩溃。
-        val safeTopics = topics ?: emptyArray()
-        worker.execute {
-            connection.subscribe(safeTopics, qos)
+    /** 挂起直到断开完成；取消自定义重连，状态落到 Disconnected */
+    suspend fun disconnect(): MqttOpResult {
+        reconnectJob?.cancel()
+        reconnectJob = null
+        connectJob?.cancel()
+        connectJob = null
+        return try {
+            withContext(mqttDispatcher) {
+                transport.disconnect()
+            }
+            setState(MqttConnectionState.Disconnected)
+            MqttOpResult.Success
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            MqttOpResult.Failure(e)
         }
     }
 
-    /** 异步退订 */
-    fun unsubscribe(topics: Array<String>?) {
-        val safeTopics = topics ?: emptyArray()
-        worker.execute {
-            connection.unsubscribe(safeTopics)
-        }
+    /** 挂起直到订阅操作完成；未连接时仍登记主题 */
+    suspend fun subscribe(topics: Array<String>, qos: IntArray? = null): MqttOpResult {
+        return runOp { transport.subscribe(topics, qos) }
     }
 
-    /** 异步按目标集合 diff 同步订阅 */
-    @JvmOverloads
-    fun syncTopics(
-        desiredTopics: Collection<String>?,
+    /** 挂起直到退订完成 */
+    suspend fun unsubscribe(topics: Array<String>): MqttOpResult {
+        return runOp { transport.unsubscribe(topics) }
+    }
+
+    /**
+     * 按目标集合 diff 订退，挂起直到完成。
+     * 未连接时更新本地登记，连上后按配置恢复。
+     */
+    suspend fun syncTopics(
+        desiredTopics: Collection<String>,
         qos: Int = MqttConfig.DEFAULT_SUBSCRIBE_QOS,
-    ) {
-        val safeTopics = desiredTopics ?: emptyList()
-        worker.execute {
-            connection.syncTopics(safeTopics, qos)
+    ): MqttOpResult {
+        return try {
+            withContext(mqttDispatcher) {
+                transport.syncTopics(desiredTopics, qos)
+            }
+            MqttOpResult.Success
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            MqttOpResult.Failure(e)
         }
     }
 
-    /** 异步发布文本；[callback] 在主线程回调结果 */
-    @JvmOverloads
-    fun publish(
+    /**
+     * 挂起直到 publish 调用返回。
+     * Success 以 Paho 返回为准，不默认等待 PUBACK。
+     */
+    suspend fun publish(
         topic: String,
         payload: String,
         qos: Int = MqttConfig.DEFAULT_PUBLISH_QOS,
         retained: Boolean = false,
-        callback: MqttPublishCallback? = null,
-    ) {
-        worker.execute {
-            val ok = connection.publish(topic, payload, qos, retained)
-            if (callback != null) {
-                mainHandler.post { callback.onResult(ok) }
+    ): MqttPublishResult {
+        if (topic.isBlank()) {
+            return MqttPublishResult.Failure(null)
+        }
+        return try {
+            val ok = withContext(mqttDispatcher) {
+                transport.publish(topic, payload, qos, retained)
             }
+            if (ok) MqttPublishResult.Success else MqttPublishResult.Failure(null)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            MqttPublishResult.Failure(e)
         }
     }
 
-    /** 异步发布 [MqttMessage]；[callback] 在主线程回调结果 */
-    @JvmOverloads
-    fun publish(
-        topic: String,
-        message: MqttMessage,
-        callback: MqttPublishCallback? = null,
-    ) {
-        worker.execute {
-            val ok = connection.publish(topic, message)
-            if (callback != null) {
-                mainHandler.post { callback.onResult(ok) }
+    /** 挂起直到发布 [MqttMessage] 调用返回 */
+    suspend fun publish(topic: String, message: MqttMessage): MqttPublishResult {
+        if (topic.isBlank()) {
+            return MqttPublishResult.Failure(null)
+        }
+        return try {
+            val ok = withContext(mqttDispatcher) {
+                transport.publish(topic, message)
             }
+            if (ok) MqttPublishResult.Success else MqttPublishResult.Failure(null)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            MqttPublishResult.Failure(e)
         }
     }
 
     /**
-     * 释放 Worker 线程池。一般随进程生命周期持有，仅在明确不再使用时调用。
+     * 断开连接、取消本客户端子任务并关闭 Dispatcher。
+     *
+     * 不会 cancel 构造时传入的 parentScope。
      */
     fun shutdown() {
-        disconnect()
-        worker.shutdownNow()
-    }
-
-    /** 复制配置并强制打开连接/消息主线程分发，便于 UI 层直接更新 */
-    private fun ensureMainThreadDispatch(config: MqttConfig): MqttConfig {
-        return MqttConfig.builder()
-            .brokerAddress(config.brokerAddress)
-            .clientId(config.clientId)
-            .username(config.username)
-            .password(config.password)
-            .keepAliveSeconds(config.keepAliveSeconds)
-            .connectionTimeoutSeconds(config.connectionTimeoutSeconds)
-            .cleanStart(config.cleanStart)
-            .automaticReconnect(config.automaticReconnect)
-            .lwt(config.lwt)
-            .subscribeTopics(*(config.subscribeTopics ?: emptyArray()))
-            .subscribeQos(config.subscribeQos)
-            .resubscribeOnReconnect(config.resubscribeOnReconnect)
-            .dispatchConnectOnMainThread(true)
-            .dispatchMessageOnMainThread(true)
-            .requireAuth(config.requireAuth)
-            .defaultPublishQos(config.defaultPublishQos)
-            .defaultPublishRetained(config.defaultPublishRetained)
-            .maxReconnectAttempts(config.maxReconnectAttempts)
-            .reconnectIntervalSeconds(config.reconnectIntervalSeconds)
-            .reconnectMinDelaySeconds(config.reconnectMinDelaySeconds)
-            .reconnectMaxDelaySeconds(config.reconnectMaxDelaySeconds)
-            .build()
-    }
-
-    /** 结束一次连接请求：通知并清空一次性连接回调（主线程） */
-    private fun finishConnect(success: Boolean) {
-        connectInFlight.set(false)
-        val listeners = connectListeners.toList()
-        connectListeners.clear()
-        mainHandler.post {
-            listeners.forEach { it.invoke(success) }
+        if (shutdown) {
+            return
         }
-    }
-
-    /** 内部监听：把底层回调转投给 userListener 与各 listener 集合 */
-    private val internalListener = object : AbstractMqttListener() {
-        override fun onConnected(reconnect: Boolean) {
-            finishConnect(success = true)
-            userListener?.onConnected(reconnect)
-        }
-
-        override fun onDisconnected() {
-            userListener?.onDisconnected()
-        }
-
-        override fun onReconnecting(attempt: Int, maxAttempts: Int, nextRetryDelaySeconds: Int) {
-            userListener?.onReconnecting(attempt, maxAttempts, nextRetryDelaySeconds)
-        }
-
-        override fun onReconnectExhausted() {
-            finishConnect(success = false)
-            userListener?.onReconnectExhausted()
-        }
-
-        override fun onError(exception: MqttException?) {
-            // 首次连接失败时也要通知等待方
-            if (connectInFlight.get()) {
-                finishConnect(success = false)
+        shutdown = true
+        reconnectJob?.cancel()
+        connectJob?.cancel()
+        scope.launch {
+            runCatching {
+                withContext(mqttDispatcher) { transport.disconnect() }
             }
-            userListener?.onError(exception)
+            setState(MqttConnectionState.Disconnected)
+            clientJob.cancel()
+            if (ownsScope) {
+                scope.cancel()
+            }
+            (mqttDispatcher as? kotlinx.coroutines.ExecutorCoroutineDispatcher)?.close()
+            executor?.shutdownNow()
         }
+    }
 
-        override fun onMessage(topic: String, payload: String) {
-            userListener?.onMessage(topic, payload)
-            messageListeners.forEach { it.invoke(topic, payload) }
-        }
+    private fun bindTransport() {
+        transport.setEvents(object : MqttConnectionEvents {
+            override fun onConnected(reconnect: Boolean) {
+                scope.launch(mqttDispatcher) {
+                    transport.resubscribeIfNeeded()
+                }
+                scope.launch {
+                    setState(MqttConnectionState.Connected(reconnect))
+                }
+            }
 
-        override fun onMessageRaw(message: MqttRawMessage) {
-            userListener?.onMessageRaw(message)
-            rawMessageListeners.forEach { it.invoke(message) }
-        }
+            override fun onDisconnected() {
+                scope.launch {
+                    handleUnexpectedDisconnect()
+                }
+            }
 
-        override fun onDeliveryComplete() {
-            userListener?.onDeliveryComplete()
+            override fun onError(exception: MqttException?) {
+                scope.launch {
+                    if (_connectionState.value is MqttConnectionState.Connecting) {
+                        setState(MqttConnectionState.Error(exception))
+                    }
+                }
+            }
+
+            override fun onMessage(message: MqttRawMessage) {
+                _messages.tryEmit(message)
+            }
+        })
+    }
+
+    private suspend fun runConnect(config: MqttConfig) {
+        setState(MqttConnectionState.Connecting)
+        val ok = try {
+            withContext(mqttDispatcher) {
+                transport.connect(config)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            MqttLog.logger(tag, "异步连接异常: ${e.message}")
+            setState(MqttConnectionState.Error(e))
+            return
         }
+        if (ok || transport.isConnected()) {
+            withContext(mqttDispatcher) {
+                transport.resubscribeIfNeeded()
+            }
+            setState(MqttConnectionState.Connected(reconnect = false))
+        } else if (_connectionState.value !is MqttConnectionState.Error) {
+            setState(MqttConnectionState.Error(null))
+        }
+    }
+
+    private suspend fun handleUnexpectedDisconnect() {
+        if (transport.isManualDisconnect() || shutdown) {
+            return
+        }
+        setState(MqttConnectionState.Disconnected)
+        val config = transport.currentConfig() ?: return
+        if (!transport.hasConnectedOnce() || !config.usesCustomReconnect()) {
+            return
+        }
+        startCustomReconnect(config)
+    }
+
+    private fun startCustomReconnect(config: MqttConfig) {
+        reconnectJob?.cancel()
+        reconnectJob = scope.launch {
+            val maxAttempts = config.maxReconnectAttempts ?: return@launch
+            var attempt = 0
+            while (isActive && !transport.isManualDisconnect() && !shutdown) {
+                attempt++
+                if (attempt > maxAttempts) {
+                    MqttLog.logger(tag, "MQTT 已达最大重连次数: $maxAttempts")
+                    setState(MqttConnectionState.ReconnectExhausted)
+                    return@launch
+                }
+                val delaySeconds = config.effectiveReconnectIntervalSeconds()
+                MqttLog.logger(
+                    tag,
+                    "MQTT 安排重连: attempt=$attempt/$maxAttempts delay=${delaySeconds}s",
+                )
+                setState(
+                    MqttConnectionState.Reconnecting(
+                        attempt = attempt,
+                        maxAttempts = maxAttempts,
+                        nextRetryDelaySeconds = delaySeconds,
+                    ),
+                )
+                delay(delaySeconds * 1000L)
+                if (transport.isManualDisconnect() || shutdown) {
+                    return@launch
+                }
+                setState(MqttConnectionState.Connecting)
+                val ok = withContext(mqttDispatcher) {
+                    transport.reconnect()
+                }
+                if (ok || transport.isConnected()) {
+                    withContext(mqttDispatcher) {
+                        transport.resubscribeIfNeeded()
+                    }
+                    setState(MqttConnectionState.Connected(reconnect = true))
+                    return@launch
+                }
+            }
+        }
+    }
+
+    private suspend fun runOp(block: () -> Boolean): MqttOpResult {
+        return try {
+            val ok = withContext(mqttDispatcher) { block() }
+            if (ok) MqttOpResult.Success else MqttOpResult.Failure(null)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            MqttOpResult.Failure(e)
+        }
+    }
+
+    private suspend fun setState(state: MqttConnectionState) {
+        withContext(eventContext) {
+            _connectionState.value = state
+        }
+    }
+
+    private fun validateConfig(config: MqttConfig): Throwable? {
+        if (config.brokerAddress.isBlank() || config.clientId.isBlank()) {
+            return IllegalArgumentException("MQTT 连接参数不完整（address/clientId）")
+        }
+        if (config.requireAuth && (config.username.isBlank() || config.password.isBlank())) {
+            return IllegalArgumentException("MQTT 鉴权参数不完整（username/password）")
+        }
+        return null
     }
 
     companion object {
         private const val TAG = "MqttClient"
+
+        /** 消息热流额外缓冲条数 */
+        const val MESSAGE_BUFFER_CAPACITY = 64
+
+        private class PublicDeps(
+            val tag: String,
+            val parentScope: CoroutineScope?,
+        ) {
+            val executor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+                Thread(runnable, "$tag-Mqtt").apply { isDaemon = true }
+            }
+            val dispatcher: CoroutineDispatcher = executor.asCoroutineDispatcher()
+        }
+
+        /**
+         * 单测入口：注入 Fake 传输与测试 Dispatcher，避免依赖 Android Main。
+         */
+        internal fun createForTest(
+            transport: MqttTransport,
+            mqttDispatcher: CoroutineDispatcher,
+            eventContext: CoroutineContext,
+            tag: String = "MqttTest",
+        ): MqttClient {
+            return MqttClient(
+                tag = tag,
+                parentScope = null,
+                transport = transport,
+                mqttDispatcher = mqttDispatcher,
+                eventContext = eventContext,
+                executor = null,
+            )
+        }
     }
-}
-
-/**
- * Java 文本消息监听。
- *
- * @author fz
- * @version 1.3
- * @since 1.2
- * @created 2026/7/27 10:10
- */
-fun interface MqttTextListener {
-    fun onMessage(topic: String, payload: String)
-}
-
-/**
- * Java 原始消息监听。
- *
- * @author fz
- * @version 1.3
- * @since 1.2
- * @created 2026/7/27 10:10
- */
-fun interface MqttBytesListener {
-    fun onMessage(message: MqttRawMessage)
-}
-
-/**
- * Java 发布结果回调。
- *
- * @author fz
- * @version 1.3
- * @since 1.3
- */
-fun interface MqttPublishCallback {
-    fun onResult(success: Boolean)
 }

@@ -5,8 +5,8 @@ import java.nio.charset.StandardCharsets
 /**
  * MQTT 下行原始消息封装。
  *
- * 在文本 [MqttListener.onMessage] 之外，提供字节载荷与 QoS / retained 元数据，
- * 便于业务层做二进制解析或按需转码。
+ * 提供字节载荷与 QoS / retained 元数据，便于业务层做二进制解析或按需转码。
+ * 文本场景可使用 [payloadAsUtf8]。
  *
  * @property topic 主题
  * @property payload 原始字节载荷

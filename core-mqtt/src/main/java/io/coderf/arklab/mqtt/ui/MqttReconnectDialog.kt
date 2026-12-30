@@ -1,9 +1,8 @@
-package io.coderf.arklab.mqtt.widget
+package io.coderf.arklab.mqtt.ui
 
-import android.app.Dialog
 import android.content.Context
+import android.graphics.drawable.Drawable
 import android.os.CountDownTimer
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.ViewGroup
 import io.coderf.arklab.mqtt.R
@@ -12,31 +11,27 @@ import io.coderf.arklab.mqtt.databinding.DialogMqttReconnectBinding
 /**
  * MQTT 重连等待弹窗：转圈 + 重试进度文案 + 可选退出按钮。
  *
- * 配合 [io.coderf.arklab.mqtt.MqttListener.onReconnecting] 使用：
+ * 继承本模块极简 [BaseDialog]：默认背景为 M3 `surfaceContainerHigh` + 16dp 圆角，
+ * 宽度默认屏宽 4/5，文字与分割线走 [MqttThemeAttrs]，与 ConfirmDialog 总体观感对齐，
+ * 但不依赖、不继承 core-base。
+ *
+ * 配合 [io.coderf.arklab.mqtt.MqttConnectionState.Reconnecting] 使用：
  * ```
  * dialog.updateReconnectState(attempt, maxAttempts, nextRetryDelaySeconds)
  * ```
  *
- * Java 接入：
- * ```
- * MqttReconnectDialog dialog = new MqttReconnectDialog(context);
- * dialog.setOnExitClickListener(() -> { ... });
- * dialog.builder().show();
- * dialog.updateReconnectState(1, 20, 5);
- * ```
- *
  * @param context 上下文
- * @param dialogWidthDp 弹窗宽度（dp），默认 300
+ * @param dialogWidthDp 弹窗宽度（dp）；`<=0` 时使用 [BaseDialog] 默认占屏比 4/5
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2026/7/27 10:10
  */
 class MqttReconnectDialog @JvmOverloads constructor(
     context: Context,
-    private val dialogWidthDp: Int = DEFAULT_DIALOG_WIDTH_DP,
-) : Dialog(context, R.style.MqttReconnectDialogTheme) {
+    private val dialogWidthDp: Int = 0,
+) : BaseDialog(context) {
 
     /** ViewBinding */
     private val binding = DialogMqttReconnectBinding.inflate(layoutInflater)
@@ -54,12 +49,12 @@ class MqttReconnectDialog @JvmOverloads constructor(
     private var maxAttempts = 0
 
     init {
+        outSide = false
         setContentView(binding.root)
-        setCanceledOnTouchOutside(false)
-        setCancelable(false)
         binding.btnExit.setOnClickListener {
             onExitClickListener?.invoke()
         }
+        applyThemeTokens()
     }
 
     /** Java：设置退出按钮回调 */
@@ -74,15 +69,32 @@ class MqttReconnectDialog @JvmOverloads constructor(
         return this
     }
 
-    /** 配置弹窗尺寸/位置/透明背景并开启进度环，供链式 show */
+    override fun setWidthRatio(widthNumerator: Int, widthDenominator: Int): MqttReconnectDialog {
+        super.setWidthRatio(widthNumerator, widthDenominator)
+        return this
+    }
+
+    override fun setBgDrawable(bgDrawable: Drawable?): MqttReconnectDialog {
+        super.setBgDrawable(bgDrawable)
+        return this
+    }
+
+    override fun setCanOutSide(outSide: Boolean): MqttReconnectDialog {
+        super.setCanOutSide(outSide)
+        return this
+    }
+
+    /** 配置弹窗尺寸/位置/圆角背景并开启进度环，供链式 show */
     fun builder(): MqttReconnectDialog {
-        window?.apply {
-            setLayout(
-                dpToPx(context, dialogWidthDp.toFloat()),
+        applyThemeTokens()
+        applyDefaultWindowAfterContent()
+        if (dialogWidthDp > 0) {
+            applyWindow(
+                Gravity.CENTER,
+                MqttUiUtil.dp2px(context, dialogWidthDp.toFloat()),
                 ViewGroup.LayoutParams.WRAP_CONTENT,
+                resolveBackgroundDrawable(),
             )
-            setGravity(Gravity.CENTER)
-            setBackgroundDrawableResource(android.R.color.transparent)
         }
         binding.progressReconnect.isIndeterminate = true
         return this
@@ -117,6 +129,18 @@ class MqttReconnectDialog @JvmOverloads constructor(
         binding.progressReconnect.hide()
         cancelCountdown()
         super.dismiss()
+    }
+
+    /** 把标题、次要文案、分割线、退出按钮与进度环对齐当前主题 Token */
+    private fun applyThemeTokens() {
+        val ctx = context
+        binding.tvTitle.setTextColor(MqttThemeAttrs.onSurface(ctx))
+        binding.tvStatus.setTextColor(MqttThemeAttrs.onSurfaceVariant(ctx))
+        binding.tvDetail.setTextColor(MqttThemeAttrs.onSurfaceVariant(ctx))
+        binding.divider.setBackgroundColor(MqttThemeAttrs.outlineVariant(ctx))
+        binding.btnExit.setTextColor(MqttThemeAttrs.error(ctx))
+        binding.progressReconnect.setIndicatorColor(MqttThemeAttrs.primary(ctx))
+        binding.progressReconnect.trackColor = MqttThemeAttrs.outlineVariant(ctx)
     }
 
     /** 启动秒级倒计时刷新文案；秒数 ≤0 时直接展示「重试中」 */
@@ -164,19 +188,5 @@ class MqttReconnectDialog @JvmOverloads constructor(
                 maxAttempts,
             )
         }
-    }
-
-    /** dp 转 px */
-    private fun dpToPx(context: Context, dp: Float): Int {
-        return TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP,
-            dp,
-            context.resources.displayMetrics,
-        ).toInt()
-    }
-
-    companion object {
-        /** 默认弹窗宽度（dp） */
-        private const val DEFAULT_DIALOG_WIDTH_DP = 300
     }
 }

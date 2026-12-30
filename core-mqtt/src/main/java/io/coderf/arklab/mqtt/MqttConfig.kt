@@ -8,9 +8,9 @@ package io.coderf.arklab.mqtt
  * ## 重连策略
  * - [maxReconnectAttempts] 为 null：委托 Paho 自动重连（指数退避 1s→120s，无限重试）
  * - [maxReconnectAttempts] 有值：关闭 Paho 自动重连，按固定间隔 [reconnectIntervalSeconds] 重试，
- *   超出次数后回调 [MqttListener.onReconnectExhausted]
+ *   超出次数后状态变为 [MqttConnectionState.ReconnectExhausted]
  *
- * Java 接入请使用 [builder] 构建，避免 Kotlin 默认参数兼容问题。
+ * 接入请使用 [builder] 构建。
  *
  * @author fz
  * @version 1.0
@@ -53,10 +53,6 @@ class MqttConfig private constructor(
 
     /** 重连成功后是否恢复订阅 */
     @JvmField val resubscribeOnReconnect: Boolean,
-    /** 连接相关回调（connected / disconnected / reconnecting / exhausted / error）是否切到主线程 */
-    @JvmField val dispatchConnectOnMainThread: Boolean,
-    /** 消息相关回调（onMessage / onDeliveryComplete）是否切到主线程 */
-    @JvmField val dispatchMessageOnMainThread: Boolean,
     /**
      * 是否强制要求 username / password 非空。
      * 设为 false 时允许匿名 Broker（仅校验 brokerAddress + clientId）。
@@ -109,8 +105,6 @@ class MqttConfig private constructor(
         private var subscribeTopics: Array<String>? = null
         private var subscribeQos: IntArray? = null
         private var resubscribeOnReconnect: Boolean = true
-        private var dispatchConnectOnMainThread: Boolean = false
-        private var dispatchMessageOnMainThread: Boolean = false
         private var requireAuth: Boolean = true
         private var defaultPublishQos: Int = DEFAULT_PUBLISH_QOS
         private var defaultPublishRetained: Boolean = false
@@ -133,8 +127,6 @@ class MqttConfig private constructor(
         }
         fun subscribeQos(value: IntArray?) = apply { subscribeQos = value }
         fun resubscribeOnReconnect(value: Boolean) = apply { resubscribeOnReconnect = value }
-        fun dispatchConnectOnMainThread(value: Boolean) = apply { dispatchConnectOnMainThread = value }
-        fun dispatchMessageOnMainThread(value: Boolean) = apply { dispatchMessageOnMainThread = value }
         fun requireAuth(value: Boolean) = apply { requireAuth = value }
         fun defaultPublishQos(value: Int) = apply { defaultPublishQos = value }
         fun defaultPublishRetained(value: Boolean) = apply { defaultPublishRetained = value }
@@ -184,8 +176,6 @@ class MqttConfig private constructor(
                 subscribeTopics = subscribeTopics,
                 subscribeQos = subscribeQos,
                 resubscribeOnReconnect = resubscribeOnReconnect,
-                dispatchConnectOnMainThread = dispatchConnectOnMainThread,
-                dispatchMessageOnMainThread = dispatchMessageOnMainThread,
                 requireAuth = requireAuth,
                 defaultPublishQos = defaultPublishQos,
                 defaultPublishRetained = defaultPublishRetained,

@@ -1,9 +1,10 @@
 # 升级与迁移说明
 
 > **当前主干（以各模块 `build.gradle` 发布号为准）：**  
-> **common `5.0.0`** · **core-base `4.0.0`** · **core-video `1.0.0`** · **core-scan `1.0.0`** · **core-gallery `1.0.0`** · **core-webview `1.0.0`** · **core-network `2.5.0`** · **core-db `2.1.2`** · **core-ui `1.4.0`** · **core-utils `1.3.0`** · **core-log `1.3.0`** · **core-autosize `1.1.0`** · **room-processor `1.2.0`** · **core-mqtt `1.6.4`** · **core-ws `1.0.3`** · **core-form `5.0.0`** · **core-media `5.0.0`** · **core-speak `1.1.5`** · **core-gnss `4.2.0`** · **annotation `3.3.2`**
+> **common `5.0.0`** · **core-base `4.0.0`** · **core-video `1.0.0`** · **core-scan `1.0.0`** · **core-gallery `1.0.0`** · **core-webview `1.0.0`** · **core-network `2.5.0`** · **core-db `2.1.2`** · **core-ui `1.4.0`** · **core-utils `1.3.0`** · **core-log `1.3.0`** · **core-autosize `1.1.0`** · **room-processor `1.2.0`** · **core-mqtt `2.0.0`** · **core-ws `1.0.3`** · **core-form `5.0.0`** · **core-media `5.0.0`** · **core-speak `1.1.5`** · **core-gnss `4.2.0`** · **annotation `3.3.2`**
 >
-> **本轮重点：** core-form / core-media 5.0.0 破坏性迁移。详见 [§0.0g](#00g-core-form--core-media-500-uistate-迁移)、[core-form README](./core-form/README.md#500-迁移说明) 与 [core-media README](./core-media/README.md#500-迁移说明)。上一轮单一 `uiState` 驱动见 [§0.0f](#00f-本轮-base-400--ui-140-单一-uistate) 与 [MIGRATION-4.0.0.md](./MIGRATION-4.0.0.md)。
+> **本轮重点：** `core-mqtt` 升 `2.0.0`（真协程 + Flow，删除 Listener）。详见 [§0.0h](#00h-core-mqtt-200-preview-真协程迁移) 与 [core-mqtt README](./core-mqtt/README.md)。  
+> **上一轮重点：** core-form / core-media 5.0.0 破坏性迁移。详见 [§0.0g](#00g-core-form--core-media-500-uistate-迁移)、[core-form README](./core-form/README.md#500-迁移说明) 与 [core-media README](./core-media/README.md#500-迁移说明)。上一轮单一 `uiState` 驱动见 [§0.0f](#00f-本轮-base-400--ui-140-单一-uistate) 与 [MIGRATION-4.0.0.md](./MIGRATION-4.0.0.md)。
 > **上一轮：** 扫码 / 视频 / 大图预览 / WebView 从 `core-base` 拆成独立模块。详见 [§0.0e](#00e-本轮-base-300-能力模块拆分) 与 [MIGRATION-3.0.0.md](./MIGRATION-3.0.0.md)。
 > **上一轮：** WebView JsBridge 插件化（base 2.6.0）；`RequestHeaderProvider` + `TokenRefresher` 收口（network 2.2.0）。详见 [§0.0d](#00d-本轮-base-260--network-220--db-211--form-3102--media-422--gnss-414--utils-126--speak-114)。  
 > **更早一轮：** MMKV Secure；Host 错误 UI 改 `Channel<AppError>`；网络写操作 `allowTransientRetry`。见 [§0.0c](#00c-本轮-base-250--network--db-210--form-3101--media--gnss--mqtt--ws)。  
@@ -12,6 +13,22 @@
 > **core-base `2.2.0` ViewBinding 双轨：** 见 [§0.0](#00-core-base-220viewbinding-双轨兼容增补)。  
 > **2.0.0 请求契约：** 见 [**MIGRATION-2.0.0.md**](./MIGRATION-2.0.0.md)。  
 > 用法速查：[QuickStart.md](./QuickStart.md)；模块职责：[MODULES.md](./MODULES.md)。
+
+---
+
+## 0.0h core-mqtt `2.0.0` 真协程迁移
+
+破坏性主版本。无回调过渡 API。`1.6.4` 仍可解析，仅作回滚兜底。
+
+| 旧 | 新 |
+|----|----|
+| `connect(config, listener)` | `suspend connect(config): MqttConnectResult` + collect `connectionState` |
+| `MqttListener.onMessage` | collect `messages` / `textMessages` |
+| `PresenceClient.connect(info, listener)` | `suspend PresenceClient.connect(info)` |
+
+```gradle
+implementation 'io.coderf.arklab.mqtt:mqtt:2.0.0'
+```
 
 ---
 
