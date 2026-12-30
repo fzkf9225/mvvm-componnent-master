@@ -1,6 +1,6 @@
 # 五分钟快速入门
 
-> 对应各模块 `build.gradle` 发布号：**common `5.0.0`** · **core-base `4.0.0`** · **core-video `1.1.0`** · **core-scan `1.1.0`** · **core-gallery `1.0.1`** · **core-webview `1.1.0`** · **core-network `3.0.0`** · **core-db `3.0.0`** · **core-ui `1.4.0`** · **core-utils `1.3.2`** · **core-log `1.3.0`** · **room-processor `1.3.0`** · **core-form `5.0.0`** · **core-media `5.0.0`** · **core-speak `1.1.5`** · **core-ws `1.0.3`** · **core-mqtt `2.0.0`** · **core-gnss `4.2.0`**。主题为 **Material3 DayNight**（Views + Material Components，不是 Compose）。
+> 对应各模块 `build.gradle` 发布号：**common `5.0.0`** · **core-base `4.0.0`** · **core-video `1.1.0`** · **core-scan `1.1.0`** · **core-gallery `1.0.1`** · **core-webview `1.1.0`** · **core-network `3.0.0`** · **core-db `3.0.0`** · **core-ui `1.4.0`** · **core-utils `1.3.2`** · **core-log `1.3.0`** · **room-processor `1.3.0`** · **core-form `5.0.0`** · **core-media `5.0.0`** · **core-speak `1.1.5`** · **core-ws `2.0.0`** · **core-mqtt `2.0.0`** · **core-gnss `4.2.0`**。主题为 **Material3 DayNight**（Views + Material Components，不是 Compose）。
 > 新代码只走协程：网络用 `BaseNetworkRepository`，本地库用 `RoomDataRepository`。页面由单一 `uiState` 驱动。
 > 从旧版升级见 [MIGRATION-4.0.0.md](./MIGRATION-4.0.0.md)。模块当前说明见各模块 `README.md`。
 
@@ -63,7 +63,7 @@ coreUi = "1.4.0"
 coreUtils = "1.3.2"
 coreLog = "1.3.0"
 coreAutosize = "1.1.0"
-coreWs = "1.0.3"
+coreWs = "2.0.0"
 coreMqtt = "2.0.0"
 [libraries]
 base-common = { module = "io.coderf.arklab.common:common", version.ref = "commonVersion" }

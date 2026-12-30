@@ -1,6 +1,6 @@
 # 模块说明与使用指南
 
-> 对应版本（以各模块 `build.gradle` 为准）：**common `5.0.0`** · **core-base `3.0.0`** · **core-video `1.0.0`** · **core-scan `1.0.0`** · **core-gallery `1.0.0`** · **core-webview `1.0.0`** · **core-network `3.0.0`** · **core-db `3.0.0`** · **core-ui `1.3.3`** · **core-utils `1.3.0`** · **core-log `1.3.0`** · **room-processor `1.2.0`** · **core-ws `1.0.3`** · **core-form `5.0.0`** · **core-media `5.0.0`** · **core-speak `1.1.5`** · **core-gnss `5.0.0`** · **core-mqtt `2.0.0`**
+> 对应版本（以各模块 `build.gradle` 为准）：**common `5.0.0`** · **core-base `3.0.0`** · **core-video `1.0.0`** · **core-scan `1.0.0`** · **core-gallery `1.0.0`** · **core-webview `1.0.0`** · **core-network `3.0.0`** · **core-db `3.0.0`** · **core-ui `1.3.3`** · **core-utils `1.3.0`** · **core-log `1.3.0`** · **room-processor `1.2.0`** · **core-ws `2.0.0`** · **core-form `5.0.0`** · **core-media `5.0.0`** · **core-speak `1.1.5`** · **core-gnss `5.0.0`** · **core-mqtt `2.0.0`**
 > **本轮（base 3.0）：** 扫码 / 视频 / 预览 / WebView 拆成独立能力模块。详见 [MIGRATION-3.0.0.md](./MIGRATION-3.0.0.md)。  
 > **core-base 2.2.0** ViewBinding 双轨见 [UPGRADE.md §0.0](./UPGRADE.md#00-core-base-220viewbinding-双轨兼容增补)；剔除 `BaseView` 见 [UPGRADE.md §2](./UPGRADE.md#2-120彻底剔除-baseview--mvp-页面绑定)。  
 > 本文说明各模块职责、依赖关系与日常用法。升级请看 [UPGRADE.md](./UPGRADE.md)。
@@ -268,7 +268,7 @@ mediaGateway.previewImages(uris, 0);
 | core-autosize | `io.coderf.arklab.core:autosize:1.1.0` |
 | room-processor | `io.coderf.arklab.room:room-processor:1.2.0`（见 [room-processor/README.md](./room-processor/README.md)） |
 | core-mqtt | `io.coderf.arklab.mqtt:mqtt:2.0.0` |
-| core-ws | `io.coderf.arklab.ws:ws:1.0.3` |
+| core-ws | `io.coderf.arklab.ws:ws:2.0.0` |
 | core-media | `io.coderf.arklab.media:media:5.0.0`（原 `commonmedia`；UiState 媒体会话；预览走 gallery） |
 | core-speak | `io.coderf.arklab.speak:speak:1.1.5`（可选；见 [core-speak/README.md](./core-speak/README.md)） |
 | core-form | `io.coderf.arklab.ui:ui:5.0.0`（原 `commonui`；上传状态使用 UiState；显式依赖 gallery + video + media） |

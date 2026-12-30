@@ -1,7 +1,10 @@
 package io.coderf.arklab.ws.presence
 
-import android.os.Handler
-import android.os.Looper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /**
  * 应用层 WebSocket 心跳调度器。
@@ -19,60 +22,43 @@ import android.os.Looper
  * - **进入前台**：调用 [start]，并建议立即 [publishOnce] 补发一次
  * - **进入后台**：调用 [stop]，停止应用层心跳以省电；连接保持，依赖协议层 ping
  *
- * ## Java 接入示例
- * ```
- * HeartbeatScheduler scheduler = new HeartbeatScheduler();
- * scheduler.start(() -> client.sendHeartbeat(payload));
- * scheduler.publishOnce();
- * scheduler.stop();
- * ```
+ * [start] 会立即执行一次 [publish]，之后按间隔循环。publish 应在内部切到 WS 串行线程（由 [PresenceClient] 保证）。
  *
  * @param intervalMs 心跳间隔（毫秒），默认 30 秒
  *
  * @author fz
- * @version 1.0
+ * @version 2.0
  * @since 1.0
  * @created 2026/10/30
+ * @updated 2026/12/30 11:00
  */
 class HeartbeatScheduler @JvmOverloads constructor(
     private val intervalMs: Long = DEFAULT_INTERVAL_MS,
 ) {
 
-    /** 主线程 Handler，驱动周期心跳 */
-    private val handler = Handler(Looper.getMainLooper())
-
     /** 当前周期调度任务 */
-    private var tickRunnable: Runnable? = null
+    private var tickJob: Job? = null
 
     /** 单次心跳执行体 */
-    private var publishAction: (() -> Unit)? = null
+    private var publishAction: (suspend () -> Unit)? = null
 
     /**
      * 启动周期性心跳。
      *
-     * 会先取消已有调度再重新开始；首次执行在下一个消息循环立即触发，
-     * 之后每 [intervalMs] 执行一次。
+     * 会先取消已有调度再重新开始；首次执行立即触发。
      *
-     * @param publish 单次心跳执行体，内部应自行切到 IO 线程（若发送调用阻塞）
+     * @param scope 调度所用协程域，取消后心跳停止
+     * @param publish 单次心跳执行体
      */
-    fun start(publish: () -> Unit) {
+    fun start(scope: CoroutineScope, publish: suspend () -> Unit) {
         publishAction = publish
         stopTicks()
-        val runnable = object : Runnable {
-            override fun run() {
+        tickJob = scope.launch {
+            while (isActive) {
                 publishAction?.invoke()
-                handler.postDelayed(this, intervalMs)
+                delay(intervalMs)
             }
         }
-        tickRunnable = runnable
-        handler.post(runnable)
-    }
-
-    /**
-     * Java 友好重载。
-     */
-    fun start(action: HeartbeatAction) {
-        start { action.run() }
     }
 
     /** 停止周期性心跳，不清空 publishAction（便于 [publishOnce] 仍可使用） */
@@ -83,35 +69,24 @@ class HeartbeatScheduler @JvmOverloads constructor(
     /**
      * 立即执行一次心跳（不重置周期计时）。
      *
-     * 用于 App 从后台回到前台时「补发心跳」，缩短服务端感知在线的延迟。
+     * 用于 App 从后台回到前台时「补发心跳」。需传入执行用的 Scope。
      */
-    fun publishOnce() {
-        publishAction?.invoke()
+    fun publishOnce(scope: CoroutineScope) {
+        val action = publishAction ?: return
+        scope.launch { action.invoke() }
     }
 
     /** 是否正在调度中 */
-    fun isRunning(): Boolean = tickRunnable != null
+    fun isRunning(): Boolean = tickJob?.isActive == true
 
-    /** 移除已安排的周期任务（保留 publishAction，便于 [publishOnce] 仍可用） */
+    /** 取消周期任务（保留 publishAction，便于 [publishOnce] 仍可用） */
     private fun stopTicks() {
-        tickRunnable?.let { handler.removeCallbacks(it) }
-        tickRunnable = null
+        tickJob?.cancel()
+        tickJob = null
     }
 
     companion object {
         /** 默认应用层心跳间隔：30 秒 */
         const val DEFAULT_INTERVAL_MS = 30_000L
     }
-}
-
-/**
- * Java 心跳动作接口。
- *
- * @author fz
- * @version 1.0
- * @since 1.0
- * @created 2026/10/30
- */
-fun interface HeartbeatAction {
-    fun run()
 }

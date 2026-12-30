@@ -12,7 +12,7 @@ package io.coderf.arklab.ws
  *
  * ## 重连策略
  * - [maxReconnectAttempts] 为 null：无限重连，指数退避（[reconnectMinDelaySeconds]→[reconnectMaxDelaySeconds]）
- * - [maxReconnectAttempts] 有值：固定间隔 [reconnectIntervalSeconds]，超出后 [WsListener.onReconnectExhausted]
+ * - [maxReconnectAttempts] 有值：固定间隔 [reconnectIntervalSeconds]，超出后状态 [WsConnectionState.ReconnectExhausted]
  *
  * ## 逻辑频道
  * WebSocket 无 MQTT 式主题；[subscribeChannels] 仅为「期望逻辑频道」登记，
@@ -70,12 +70,6 @@ class WsConfig private constructor(
 
     /** 重连成功后是否触发频道同步（调用 [WsChannelBinder]） */
     @JvmField val resubscribeOnReconnect: Boolean,
-
-    /** 连接相关回调是否切到主线程 */
-    @JvmField val dispatchConnectOnMainThread: Boolean,
-
-    /** 消息相关回调是否切到主线程 */
-    @JvmField val dispatchMessageOnMainThread: Boolean,
 
     /**
      * 是否强制要求鉴权信息非空。
@@ -157,12 +151,6 @@ class WsConfig private constructor(
         /** 重连成功后是否触发频道同步 */
         private var resubscribeOnReconnect: Boolean = true
 
-        /** 连接类回调是否切到主线程（[WsClient.connect] 会强制为 true） */
-        private var dispatchConnectOnMainThread: Boolean = false
-
-        /** 消息类回调是否切到主线程（[WsClient.connect] 会强制为 true） */
-        private var dispatchMessageOnMainThread: Boolean = false
-
         /** true：要求鉴权信息非空；false：允许匿名直连 */
         private var requireAuth: Boolean = true
 
@@ -219,8 +207,6 @@ class WsConfig private constructor(
         }
 
         fun resubscribeOnReconnect(value: Boolean) = apply { resubscribeOnReconnect = value }
-        fun dispatchConnectOnMainThread(value: Boolean) = apply { dispatchConnectOnMainThread = value }
-        fun dispatchMessageOnMainThread(value: Boolean) = apply { dispatchMessageOnMainThread = value }
         fun requireAuth(value: Boolean) = apply { requireAuth = value }
         fun maxReconnectAttempts(value: Int?) = apply { maxReconnectAttempts = value }
         fun reconnectIntervalSeconds(value: Int?) = apply { reconnectIntervalSeconds = value }
@@ -253,8 +239,6 @@ class WsConfig private constructor(
                 automaticReconnect = automaticReconnect,
                 subscribeChannels = subscribeChannels,
                 resubscribeOnReconnect = resubscribeOnReconnect,
-                dispatchConnectOnMainThread = dispatchConnectOnMainThread,
-                dispatchMessageOnMainThread = dispatchMessageOnMainThread,
                 requireAuth = requireAuth,
                 maxReconnectAttempts = maxReconnectAttempts,
                 reconnectIntervalSeconds = reconnectIntervalSeconds,

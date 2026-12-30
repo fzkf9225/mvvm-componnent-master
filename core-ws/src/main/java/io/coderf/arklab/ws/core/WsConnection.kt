@@ -1,13 +1,11 @@
 package io.coderf.arklab.ws.core
 
-import android.os.Handler
-import android.os.Looper
 import io.coderf.arklab.ws.WsChannelBinder
 import io.coderf.arklab.ws.WsConfig
 import io.coderf.arklab.ws.WsException
-import io.coderf.arklab.ws.WsListener
 import io.coderf.arklab.ws.WsRawMessage
 import io.coderf.arklab.ws.internal.ChannelDiff
+import io.coderf.arklab.ws.internal.WsConnectionEvents
 import io.coderf.arklab.ws.utils.WsLog
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -26,45 +24,64 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * ## 设计要点
  * - 每个实例独立 OkHttp WebSocket，多实例互不影响
- * - 支持 Header / Query 鉴权、匿名直连、可配置重连、协议 ping
+ * - 支持 Header / Query 鉴权、匿名直连、协议 ping
  * - 支持运行时 [syncChannels]；真正的订退帧由可选 [WsChannelBinder] 编码
  * - 连接参数全部来自 [WsConfig]，库内无硬编码业务配置
  *
- * 本类可在 Worker 线程调用；**一般业务请使用根包入口 [io.coderf.arklab.ws.WsClient]**。
+ * 本类只负责单次 open / close 与「是否 manualDisconnect」；重连策略由
+ * [io.coderf.arklab.ws.WsClient] 协程驱动。握手结果通过 [WsConnectionEvents] 回流，
+ * 不面向业务公开回调。一般业务请使用根包入口 [io.coderf.arklab.ws.WsClient]。
  *
  * @param tag 日志 Tag，便于多实例区分
  *
  * @author fz
- * @version 1.0
+ * @version 2.0
  * @since 1.0
  * @created 2026/10/30
+ * @updated 2026/12/30 11:00
  */
 class WsConnection @JvmOverloads constructor(
     private val tag: String = TAG,
 ) {
 
     private val lock = Any()
-    private val mainHandler = Handler(Looper.getMainLooper())
 
     private var okHttpClient: OkHttpClient? = null
     private var webSocket: WebSocket? = null
     private var currentConfig: WsConfig? = null
-    private var listener: WsListener? = null
+    private var events: WsConnectionEvents? = null
     private var channelBinder: WsChannelBinder? = null
 
     private var manualDisconnect = false
     private var hasConnectedOnce = false
-    private var reconnectAttempt = 0
-    private var reconnectRunnable: Runnable? = null
-    private var infiniteBackoffSeconds = 0
 
-    /** 打开中 / 已打开 */
+    /** 握手进行中或 socket 仍存活；不表示已 onOpen */
     private val openingOrOpen = AtomicBoolean(false)
+
+    /**
+     * 握手是否已完成。
+     *
+     * 仅在 [WebSocketListener.onOpen] 之后为 true；完成前 [isConnected] 必须为 false。
+     */
+    private val socketOpened = AtomicBoolean(false)
 
     /** 运行时逻辑频道登记（保持顺序） */
     private val dynamicChannels = linkedSetOf<String>()
 
-    fun isConnected(): Boolean = openingOrOpen.get() && webSocket != null
+    /** 注册内部事件接收器；传 null 表示清空（internal：仅 [io.coderf.arklab.ws.internal.ConnectionWsTransport] 使用） */
+    internal fun setEvents(events: WsConnectionEvents?) {
+        synchronized(lock) {
+            this.events = events
+        }
+    }
+
+    /**
+     * 当前是否已完成握手。
+     *
+     * OkHttp `newWebSocket` 返回后到 `onOpen` 之前仍处于握手中，此时返回 false，
+     * 避免 Client / Session 把 in-flight 当成已连接。
+     */
+    fun isConnected(): Boolean = socketOpened.get() && webSocket != null
 
     /** 当前已登记逻辑频道快照 */
     fun getSubscribedChannels(): Set<String> {
@@ -72,6 +89,12 @@ class WsConnection @JvmOverloads constructor(
             return dynamicChannels.toSet()
         }
     }
+
+    /** 是否处于主动断开状态 */
+    fun isManualDisconnect(): Boolean = synchronized(lock) { manualDisconnect }
+
+    /** 最近一次连接配置；未连接过为 null */
+    fun currentConfig(): WsConfig? = synchronized(lock) { currentConfig }
 
     /**
      * 设置逻辑频道同步扩展点。
@@ -84,18 +107,18 @@ class WsConnection @JvmOverloads constructor(
     }
 
     /**
-     * 建立连接。
+     * 发起 WebSocket 握手（异步）。
      *
      * 必填校验：
      * - 始终要求 url 非空且为 ws/wss
      * - 当 [WsConfig.requireAuth] 为 true 时，要求 Token / headers / query 至少一项有效
      *
-     * 若已连接则直接回调 [WsListener.onConnected](false)。
-     */
-    /**
+     * 若已连接则短路：直接派发 [WsConnectionEvents.onConnected](isReconnect)。
+     *
+     * @param isReconnect 是否属于断线重连
      * @return true 表示已启动建连流程；false 表示配置非法已拒绝（调用方应结束 in-flight）
      */
-    fun connect(config: WsConfig, listener: WsListener): Boolean {
+    fun connect(config: WsConfig, isReconnect: Boolean): Boolean {
         @Suppress("SENSELESS_COMPARISON")
         if (config == null) {
             WsLog.logger(tag, "WsConfig 为 null，跳过连接")
@@ -106,32 +129,24 @@ class WsConnection @JvmOverloads constructor(
             return false
         }
         synchronized(lock) {
-            this.listener = listener
             currentConfig = resolved
             manualDisconnect = false
-            cancelReconnectLocked()
-            reconnectAttempt = 0
-            infiniteBackoffSeconds = 0
             seedChannelsFromConfigLocked(resolved)
             if (isConnected()) {
-                dispatchConnected(resolved, reconnect = false)
+                dispatchConnected(isReconnect)
                 return true
             }
-            openSocketLocked(resolved, isReconnect = false)
+            openSocketLocked(resolved, isReconnect)
         }
         return true
     }
 
-    /** 主动断开并释放资源；不会触发 [WsListener.onDisconnected] / 重连 */
+    /** 主动断开并释放资源；不会触发 [WsConnectionEvents.onDisconnected] / 重连 */
     fun disconnect() {
         synchronized(lock) {
             manualDisconnect = true
-            cancelReconnectLocked()
-            listener = null
             currentConfig = null
             hasConnectedOnce = false
-            reconnectAttempt = 0
-            infiniteBackoffSeconds = 0
             dynamicChannels.clear()
             closeSocketLocked(code = 1000, reason = "manual disconnect")
         }
@@ -148,19 +163,11 @@ class WsConnection @JvmOverloads constructor(
         }
         synchronized(lock) {
             val socket = webSocket ?: return false
-            if (!openingOrOpen.get()) {
+            if (!isConnected()) {
                 return false
             }
             return try {
-                val ok = socket.send(text)
-                if (ok) {
-                    val config = currentConfig
-                    val target = listener
-                    if (config != null && target != null) {
-                        dispatchMessageCallback(config) { target.onDeliveryComplete() }
-                    }
-                }
-                ok
+                socket.send(text)
             } catch (e: Exception) {
                 WsLog.logger(tag, "发送文本失败: ${e.message}")
                 false
@@ -179,19 +186,11 @@ class WsConnection @JvmOverloads constructor(
         }
         synchronized(lock) {
             val socket = webSocket ?: return false
-            if (!openingOrOpen.get()) {
+            if (!isConnected()) {
                 return false
             }
             return try {
-                val ok = socket.send(payload.toByteString())
-                if (ok) {
-                    val config = currentConfig
-                    val target = listener
-                    if (config != null && target != null) {
-                        dispatchMessageCallback(config) { target.onDeliveryComplete() }
-                    }
-                }
-                ok
+                socket.send(payload.toByteString())
             } catch (e: Exception) {
                 WsLog.logger(tag, "发送二进制失败: ${e.message}")
                 false
@@ -202,10 +201,10 @@ class WsConnection @JvmOverloads constructor(
     /**
      * 追加逻辑频道登记；连上后通过 [WsChannelBinder] 通知宿主发订帧。
      */
-    fun subscribe(channels: Collection<String>?): Boolean {
+    fun subscribe(channels: Collection<String>?) {
         val valid = channels.orEmpty().mapNotNull { it?.trim()?.takeIf { c -> c.isNotEmpty() } }.distinct()
         if (valid.isEmpty()) {
-            return true
+            return
         }
         val desired: Set<String>
         val binder: WsChannelBinder?
@@ -219,14 +218,13 @@ class WsConnection @JvmOverloads constructor(
         if (connected && binder != null) {
             binder.onChannelsChanged(desired, valid.toSet(), emptySet())
         }
-        return connected
     }
 
     /** 从登记中移除频道 */
-    fun unsubscribe(channels: Collection<String>?): Boolean {
+    fun unsubscribe(channels: Collection<String>?) {
         val valid = channels.orEmpty().mapNotNull { it?.trim()?.takeIf { c -> c.isNotEmpty() } }.distinct()
         if (valid.isEmpty()) {
-            return true
+            return
         }
         val desired: Set<String>
         val binder: WsChannelBinder?
@@ -240,7 +238,6 @@ class WsConnection @JvmOverloads constructor(
         if (connected && binder != null) {
             binder.onChannelsChanged(desired, emptySet(), valid.toSet())
         }
-        return true
     }
 
     /**
@@ -269,6 +266,19 @@ class WsConnection @JvmOverloads constructor(
         return diff
     }
 
+    /**
+     * 连接成功后恢复频道通知（由 [io.coderf.arklab.ws.WsClient] 在 onConnected 时调用）。
+     *
+     * reconnect 且配置 [WsConfig.resubscribeOnReconnect] 为 false 时跳过。
+     */
+    fun restoreChannelsIfNeeded(reconnect: Boolean) {
+        val config = synchronized(lock) { currentConfig } ?: return
+        if (reconnect && !config.resubscribeOnReconnect) {
+            return
+        }
+        notifyChannelsOnConnected()
+    }
+
     /** 解析 TokenProvider 覆盖 authToken */
     private fun resolveConfig(config: WsConfig): WsConfig {
         val fresh = config.authTokenProvider?.token()?.takeIf { it.isNotBlank() }
@@ -289,8 +299,6 @@ class WsConnection @JvmOverloads constructor(
             .automaticReconnect(config.automaticReconnect)
             .subscribeChannels(*(config.subscribeChannels ?: emptyArray()))
             .resubscribeOnReconnect(config.resubscribeOnReconnect)
-            .dispatchConnectOnMainThread(config.dispatchConnectOnMainThread)
-            .dispatchMessageOnMainThread(config.dispatchMessageOnMainThread)
             .requireAuth(config.requireAuth)
             .maxReconnectAttempts(config.maxReconnectAttempts)
             .reconnectIntervalSeconds(config.reconnectIntervalSeconds)
@@ -337,12 +345,13 @@ class WsConnection @JvmOverloads constructor(
     private fun openSocketLocked(config: WsConfig, isReconnect: Boolean) {
         closeSocketLocked(code = 1001, reason = "reopen")
         val request = buildRequest(config) ?: run {
-            dispatchError(config, WsException("无法构建 WebSocket Request（URL 非法）"))
+            dispatchError(WsException("无法构建 WebSocket Request（URL 非法）"))
             return
         }
         val client = buildOkHttpClient(config)
         okHttpClient = client
         openingOrOpen.set(true)
+        socketOpened.set(false)
         // 日志用配置原始 ws/wss，避免 OkHttp Request.url 把 wss 显示成 https 造成误解
         WsLog.logger(tag, "WS 发起连接 reconnect=$isReconnect url=${sanitizeUrlForLog(config.url)}")
         webSocket = client.newWebSocket(request, createListener(config))
@@ -410,26 +419,22 @@ class WsConnection @JvmOverloads constructor(
                     reconnect = hasConnectedOnce
                     hasConnectedOnce = true
                     openingOrOpen.set(true)
-                    resetReconnectStateLocked()
+                    socketOpened.set(true)
                 }
-                if (!reconnect || config.resubscribeOnReconnect) {
-                    notifyChannelsOnConnected(config)
-                }
-                dispatchConnected(config, reconnect)
+                dispatchConnected(reconnect)
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val bytes = text.toByteArray(StandardCharsets.UTF_8)
-                dispatchInbound(
-                    config,
+                eventsSnapshot()?.onMessage(
                     WsRawMessage(payload = bytes, isBinary = false),
-                    text,
                 )
             }
 
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
-                val raw = WsRawMessage(payload = bytes.toByteArray(), isBinary = true)
-                dispatchInbound(config, raw, raw.payloadAsUtf8())
+                eventsSnapshot()?.onMessage(
+                    WsRawMessage(payload = bytes.toByteArray(), isBinary = true),
+                )
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
@@ -439,19 +444,43 @@ class WsConnection @JvmOverloads constructor(
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 WsLog.logger(tag, "WS onClosed code=$code reason=$reason")
-                handleUnexpectedClose(config, "closed code=$code reason=$reason")
+                val shouldDispatch: Boolean
+                synchronized(lock) {
+                    if (this@WsConnection.webSocket !== webSocket) {
+                        // onFailure 已清理，或已是新 socket：忽略过期关闭回调
+                        return
+                    }
+                    openingOrOpen.set(false)
+                    socketOpened.set(false)
+                    this@WsConnection.webSocket = null
+                    shouldDispatch = !manualDisconnect
+                }
+                if (shouldDispatch) {
+                    dispatchDisconnected()
+                }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 WsLog.logger(tag, "WS onFailure: ${t.message} code=${response?.code}")
-                openingOrOpen.set(false)
-                dispatchError(config, WsException(t.message, t))
-                handleUnexpectedClose(config, t.message ?: "failure")
+                val shouldDispatch: Boolean
+                synchronized(lock) {
+                    if (this@WsConnection.webSocket !== webSocket) {
+                        return
+                    }
+                    openingOrOpen.set(false)
+                    socketOpened.set(false)
+                    this@WsConnection.webSocket = null
+                    shouldDispatch = !manualDisconnect
+                }
+                dispatchError(WsException(t.message, t))
+                if (shouldDispatch) {
+                    dispatchDisconnected()
+                }
             }
         }
     }
 
-    private fun notifyChannelsOnConnected(config: WsConfig) {
+    private fun notifyChannelsOnConnected() {
         val desired: Set<String>
         val binder: WsChannelBinder?
         synchronized(lock) {
@@ -464,137 +493,23 @@ class WsConnection @JvmOverloads constructor(
         binder.onChannelsChanged(desired, desired, emptySet())
     }
 
-    private fun dispatchInbound(config: WsConfig, raw: WsRawMessage, text: String) {
-        val target = synchronized(lock) { listener } ?: return
-        dispatchMessageCallback(config) {
-            target.onMessageRaw(raw)
-            if (!raw.isBinary) {
-                target.onMessage(text)
-            }
-        }
+    private fun eventsSnapshot(): WsConnectionEvents? = synchronized(lock) { events }
+
+    private fun dispatchConnected(reconnect: Boolean) {
+        eventsSnapshot()?.onConnected(reconnect)
     }
 
-    private fun handleUnexpectedClose(config: WsConfig, reason: String) {
-        val shouldReconnect: Boolean
-        synchronized(lock) {
-            openingOrOpen.set(false)
-            webSocket = null
-            if (manualDisconnect) {
-                return
-            }
-            shouldReconnect = config.automaticReconnect
-        }
-        dispatchDisconnected(config)
-        if (!shouldReconnect) {
-            return
-        }
-        synchronized(lock) {
-            if (manualDisconnect || currentConfig == null) {
-                return
-            }
-            // 首次握手失败与意外断连均走自动重连（有限 / 无限），便于弱网与 DNS 短暂失败恢复
-            if (config.usesCustomReconnect()) {
-                scheduleCustomReconnectLocked(config)
-            } else {
-                scheduleInfiniteReconnectLocked(config)
-            }
-        }
+    private fun dispatchDisconnected() {
+        eventsSnapshot()?.onDisconnected()
     }
 
-    private fun scheduleCustomReconnectLocked(config: WsConfig) {
-        if (manualDisconnect || !config.usesCustomReconnect()) {
-            return
-        }
-        val maxAttempts = config.maxReconnectAttempts ?: return
-        cancelReconnectLocked()
-        reconnectAttempt++
-        if (reconnectAttempt > maxAttempts) {
-            WsLog.logger(tag, "WS 已达最大重连次数: $maxAttempts")
-            dispatchReconnectExhausted(config)
-            return
-        }
-        val delaySeconds = config.effectiveReconnectIntervalSeconds()
-        WsLog.logger(tag, "WS 安排重连: attempt=$reconnectAttempt/$maxAttempts delay=${delaySeconds}s")
-        dispatchReconnecting(config, reconnectAttempt, maxAttempts, delaySeconds)
-        val runnable = Runnable {
-            synchronized(lock) {
-                attemptReconnectLocked(config, isCustom = true)
-            }
-        }
-        reconnectRunnable = runnable
-        mainHandler.postDelayed(runnable, delaySeconds * 1000L)
-    }
-
-    private fun scheduleInfiniteReconnectLocked(config: WsConfig) {
-        if (manualDisconnect || !config.automaticReconnect) {
-            return
-        }
-        cancelReconnectLocked()
-        val minDelay = config.reconnectMinDelaySeconds
-            ?: WsConfig.DEFAULT_RECONNECT_MIN_DELAY_SECONDS
-        val maxDelay = config.reconnectMaxDelaySeconds
-            ?: WsConfig.DEFAULT_RECONNECT_MAX_DELAY_SECONDS
-        if (infiniteBackoffSeconds <= 0) {
-            infiniteBackoffSeconds = minDelay.coerceAtLeast(1)
-        } else {
-            infiniteBackoffSeconds = (infiniteBackoffSeconds * 2).coerceAtMost(maxDelay.coerceAtLeast(minDelay))
-        }
-        val delaySeconds = infiniteBackoffSeconds
-        WsLog.logger(tag, "WS 无限重连安排 delay=${delaySeconds}s")
-        val runnable = Runnable {
-            synchronized(lock) {
-                attemptReconnectLocked(config, isCustom = false)
-            }
-        }
-        reconnectRunnable = runnable
-        mainHandler.postDelayed(runnable, delaySeconds * 1000L)
-    }
-
-    private fun attemptReconnectLocked(config: WsConfig, isCustom: Boolean) {
-        reconnectRunnable = null
-        if (manualDisconnect) {
-            return
-        }
-        if (isConnected()) {
-            reconnectAttempt = 0
-            infiniteBackoffSeconds = 0
-            return
-        }
-        val refreshed = resolveConfig(config)
-        currentConfig = refreshed
-        if (!validateConfig(refreshed)) {
-            if (isCustom) {
-                scheduleCustomReconnectLocked(config)
-            } else {
-                scheduleInfiniteReconnectLocked(config)
-            }
-            return
-        }
-        try {
-            openSocketLocked(refreshed, isReconnect = true)
-        } catch (e: Exception) {
-            WsLog.logger(tag, "WS 重连异常: ${e.message}")
-            if (isCustom) {
-                scheduleCustomReconnectLocked(config)
-            } else {
-                scheduleInfiniteReconnectLocked(config)
-            }
-        }
-    }
-
-    private fun cancelReconnectLocked() {
-        reconnectRunnable?.let { mainHandler.removeCallbacks(it) }
-        reconnectRunnable = null
-    }
-
-    private fun resetReconnectStateLocked() {
-        cancelReconnectLocked()
-        reconnectAttempt = 0
-        infiniteBackoffSeconds = 0
+    private fun dispatchError(exception: WsException) {
+        eventsSnapshot()?.onError(exception)
     }
 
     private fun closeSocketLocked(code: Int, reason: String) {
         openingOrOpen.set(false)
+        socketOpened.set(false)
         try {
             webSocket?.close(code, reason)
         } catch (_: Exception) {
@@ -606,54 +521,6 @@ class WsConnection @JvmOverloads constructor(
         webSocket = null
         // 不 shutdown dispatcher：每次建连新建 Client，交由 GC；避免误伤进程内其它 OkHttp
         okHttpClient = null
-    }
-
-    private fun dispatchConnected(config: WsConfig, reconnect: Boolean) {
-        val target = listener ?: return
-        dispatchConnectCallback(config) { target.onConnected(reconnect) }
-    }
-
-    private fun dispatchDisconnected(config: WsConfig) {
-        val target = listener ?: return
-        dispatchConnectCallback(config) { target.onDisconnected() }
-    }
-
-    private fun dispatchReconnecting(
-        config: WsConfig,
-        attempt: Int,
-        maxAttempts: Int,
-        delaySeconds: Int,
-    ) {
-        val target = listener ?: return
-        dispatchConnectCallback(config) {
-            target.onReconnecting(attempt, maxAttempts, delaySeconds)
-        }
-    }
-
-    private fun dispatchReconnectExhausted(config: WsConfig) {
-        val target = listener ?: return
-        dispatchConnectCallback(config) { target.onReconnectExhausted() }
-    }
-
-    private fun dispatchError(config: WsConfig, exception: WsException) {
-        val target = listener ?: return
-        dispatchConnectCallback(config) { target.onError(exception) }
-    }
-
-    private fun dispatchConnectCallback(config: WsConfig, action: () -> Unit) {
-        if (config.dispatchConnectOnMainThread) {
-            mainHandler.post(action)
-        } else {
-            action()
-        }
-    }
-
-    private fun dispatchMessageCallback(config: WsConfig?, action: () -> Unit) {
-        if (config?.dispatchMessageOnMainThread == true) {
-            mainHandler.post(action)
-        } else {
-            action()
-        }
     }
 
     /**

@@ -4,7 +4,13 @@ import android.app.Dialog
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import io.coderf.arklab.ws.WsClient
+import io.coderf.arklab.ws.WsConnectionState
 import io.coderf.arklab.ws.utils.WsLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import java.util.ArrayDeque
 import java.util.WeakHashMap
 
@@ -21,17 +27,20 @@ import java.util.WeakHashMap
  * 传输仍委托 [WsClient]，本类只编排「谁该订哪些逻辑频道」。
  * **不包含**业务消息解析、信封、bizCode 等，由宿主二次扩展。
  *
- * @param client 异步 WebSocket 客户端
+ * @param client 协程 WebSocket 客户端
  * @param subscribePolicy 焦点栈如何贡献页面侧频道；Overlay 始终并入最终集合
+ * @param autoFlushOnConnected 连接成功后是否自动 [flushPendingSubscriptions]
  *
  * @author fz
- * @version 1.0
+ * @version 2.0
  * @since 1.0
  * @created 2026/10/30
+ * @updated 2026/12/30 11:00
  */
 class WsSession @JvmOverloads constructor(
     private val client: WsClient,
     private val subscribePolicy: WsSubscribePolicy = WsSubscribePolicy.FOCUS_REPLACE,
+    private val autoFlushOnConnected: Boolean = true,
 ) {
 
     /** 同步锁，保护会话表与焦点栈 */
@@ -48,6 +57,30 @@ class WsSession @JvmOverloads constructor(
      * 仍保留该 Owner 频道（兼容 1.4）。
      */
     private var pausedKeepOwner: LifecycleOwner? = null
+
+    /** Session 编排 Scope；订退在此串行合并 */
+    private val sessionJob = SupervisorJob()
+    private val sessionScope = CoroutineScope(sessionJob + Dispatchers.Main.immediate)
+
+    /** latest-wins：只保留最新一次对齐请求 */
+    private val syncSignal = Channel<Unit>(Channel.CONFLATED)
+
+    init {
+        sessionScope.launch {
+            for (ignored in syncSignal) {
+                syncLatest()
+            }
+        }
+        if (autoFlushOnConnected) {
+            sessionScope.launch {
+                client.connectionState.collect { state ->
+                    if (state is WsConnectionState.Connected) {
+                        flushPendingSubscriptions()
+                    }
+                }
+            }
+        }
+    }
 
     /** 当前订阅策略 */
     fun getSubscribePolicy(): WsSubscribePolicy = subscribePolicy
@@ -288,17 +321,28 @@ class WsSession @JvmOverloads constructor(
         }
     }
 
-    /** 将页面侧 ∪ Overlay 对齐到对端；未连接时仅缓存 */
+    /** 将页面侧 ∪ Overlay 对齐到对端；未连接时仅缓存。实际 sync 走 latest-wins 队列 */
     private fun applyEffectiveLocked() {
         val desired = OverlayChannelBook.union(resolveFocusChannelsLocked(), overlayBook.all())
-        if (client.isConnected()) {
-            client.syncChannels(desired)
-        } else {
+        if (!client.isConnected()) {
             WsLog.logger(
                 TAG,
                 "尚未连接，有效频道已缓存 count=${desired.size}，待 flushPendingSubscriptions",
             )
         }
+        syncSignal.trySend(Unit)
+    }
+
+    /** 取出当前有效频道并 suspend sync；未连接则跳过对端调用 */
+    private suspend fun syncLatest() {
+        val desired: Set<String>
+        synchronized(lock) {
+            desired = OverlayChannelBook.union(resolveFocusChannelsLocked(), overlayBook.all())
+        }
+        if (!client.isConnected()) {
+            return
+        }
+        client.syncChannels(desired)
     }
 
     /**

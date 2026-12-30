@@ -1,9 +1,8 @@
-package io.coderf.arklab.ws.widget
+package io.coderf.arklab.ws.ui
 
-import android.app.Dialog
 import android.content.Context
+import android.graphics.drawable.Drawable
 import android.os.CountDownTimer
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.ViewGroup
 import io.coderf.arklab.ws.R
@@ -12,59 +11,102 @@ import io.coderf.arklab.ws.databinding.DialogWsReconnectBinding
 /**
  * WebSocket 重连等待弹窗：转圈 + 重试进度文案 + 可选退出按钮。
  *
- * 配合 [io.coderf.arklab.ws.WsListener.onReconnecting] 使用：
+ * 继承本模块极简 [BaseDialog]：默认背景为 M3 `surfaceContainerHigh` + 16dp 圆角，
+ * 宽度默认屏宽 4/5，文字与分割线走 [WsThemeAttrs]，与 ConfirmDialog 总体观感对齐，
+ * 但不依赖、不继承 core-base。
+ *
+ * 配合 [io.coderf.arklab.ws.WsConnectionState.Reconnecting] 使用：
  * ```
  * dialog.updateReconnectState(attempt, maxAttempts, nextRetryDelaySeconds)
  * ```
  *
+ * @param context 上下文
+ * @param dialogWidthDp 弹窗宽度（dp）；`<=0` 时使用 [BaseDialog] 默认占屏比 4/5
+ *
  * @author fz
- * @version 1.0
+ * @version 2.0
  * @since 1.0
  * @created 2026/10/30
  */
 class WsReconnectDialog @JvmOverloads constructor(
     context: Context,
-    private val dialogWidthDp: Int = DEFAULT_DIALOG_WIDTH_DP,
-) : Dialog(context, R.style.WsReconnectDialogTheme) {
+    private val dialogWidthDp: Int = 0,
+) : BaseDialog(context) {
 
+    /** ViewBinding */
     private val binding = DialogWsReconnectBinding.inflate(layoutInflater)
+
+    /** 退出按钮点击回调 */
     private var onExitClickListener: (() -> Unit)? = null
+
+    /** 重试倒计时 */
     private var countdownTimer: CountDownTimer? = null
+
+    /** 当前第几次重连 */
     private var attempt = 0
+
+    /** 最大重连次数 */
     private var maxAttempts = 0
 
     init {
+        outSide = false
         setContentView(binding.root)
-        setCanceledOnTouchOutside(false)
-        setCancelable(false)
         binding.btnExit.setOnClickListener {
             onExitClickListener?.invoke()
         }
+        applyThemeTokens()
     }
 
+    /** Java：设置退出按钮回调 */
     fun setOnExitClickListener(listener: Runnable): WsReconnectDialog {
         onExitClickListener = { listener.run() }
         return this
     }
 
+    /** Kotlin：设置退出按钮回调 */
     fun setOnExitClickListener(listener: () -> Unit): WsReconnectDialog {
         onExitClickListener = listener
         return this
     }
 
+    override fun setWidthRatio(widthNumerator: Int, widthDenominator: Int): WsReconnectDialog {
+        super.setWidthRatio(widthNumerator, widthDenominator)
+        return this
+    }
+
+    override fun setBgDrawable(bgDrawable: Drawable?): WsReconnectDialog {
+        super.setBgDrawable(bgDrawable)
+        return this
+    }
+
+    override fun setCanOutSide(outSide: Boolean): WsReconnectDialog {
+        super.setCanOutSide(outSide)
+        return this
+    }
+
+    /** 配置弹窗尺寸/位置/圆角背景并开启进度环，供链式 show */
     fun builder(): WsReconnectDialog {
-        window?.apply {
-            setLayout(
-                dpToPx(context, dialogWidthDp.toFloat()),
+        applyThemeTokens()
+        applyDefaultWindowAfterContent()
+        if (dialogWidthDp > 0) {
+            applyWindow(
+                Gravity.CENTER,
+                WsUiUtil.dp2px(context, dialogWidthDp.toFloat()),
                 ViewGroup.LayoutParams.WRAP_CONTENT,
+                resolveBackgroundDrawable(),
             )
-            setGravity(Gravity.CENTER)
-            setBackgroundDrawableResource(android.R.color.transparent)
         }
         binding.progressReconnect.isIndeterminate = true
         return this
     }
 
+    /**
+     * 更新重连进度文案并启动倒计时。
+     *
+     * @param attempt 当前第几次重连（从 1 开始）
+     * @param maxAttempts 最大重连次数
+     * @param nextRetryDelaySeconds 距下次发起连接的秒数
+     */
     fun updateReconnectState(
         attempt: Int,
         maxAttempts: Int,
@@ -76,17 +118,32 @@ class WsReconnectDialog @JvmOverloads constructor(
         startCountdown(nextRetryDelaySeconds)
     }
 
+    /** 展示时开启进度环 */
     override fun show() {
         super.show()
         binding.progressReconnect.show()
     }
 
+    /** 关闭时停止进度环并取消倒计时 */
     override fun dismiss() {
         binding.progressReconnect.hide()
         cancelCountdown()
         super.dismiss()
     }
 
+    /** 把标题、次要文案、分割线、退出按钮与进度环对齐当前主题 Token */
+    private fun applyThemeTokens() {
+        val ctx = context
+        binding.tvTitle.setTextColor(WsThemeAttrs.onSurface(ctx))
+        binding.tvStatus.setTextColor(WsThemeAttrs.onSurfaceVariant(ctx))
+        binding.tvDetail.setTextColor(WsThemeAttrs.onSurfaceVariant(ctx))
+        binding.divider.setBackgroundColor(WsThemeAttrs.outlineVariant(ctx))
+        binding.btnExit.setTextColor(WsThemeAttrs.error(ctx))
+        binding.progressReconnect.setIndicatorColor(WsThemeAttrs.primary(ctx))
+        binding.progressReconnect.trackColor = WsThemeAttrs.outlineVariant(ctx)
+    }
+
+    /** 启动秒级倒计时刷新文案；秒数 ≤0 时直接展示「重试中」 */
     private fun startCountdown(totalSeconds: Int) {
         cancelCountdown()
         if (totalSeconds <= 0) {
@@ -105,11 +162,13 @@ class WsReconnectDialog @JvmOverloads constructor(
         }.start()
     }
 
+    /** 取消倒计时 */
     private fun cancelCountdown() {
         countdownTimer?.cancel()
         countdownTimer = null
     }
 
+    /** 拼装倒计时/重试中文案 */
     private fun buildDetailText(
         attempt: Int,
         maxAttempts: Int,
@@ -129,17 +188,5 @@ class WsReconnectDialog @JvmOverloads constructor(
                 maxAttempts,
             )
         }
-    }
-
-    private fun dpToPx(context: Context, dp: Float): Int {
-        return TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP,
-            dp,
-            context.resources.displayMetrics,
-        ).toInt()
-    }
-
-    companion object {
-        private const val DEFAULT_DIALOG_WIDTH_DP = 300
     }
 }

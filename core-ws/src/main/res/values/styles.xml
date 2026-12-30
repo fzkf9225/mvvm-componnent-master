@@ -1,7 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="WsReconnectDialogTheme" parent="Theme.Material3.DayNight.Dialog">
+    <!-- 弹框 dialog：对齐 GNSS / ConfirmDialog 的透明浮层，不依赖 core-base -->
+    <style name="WsDialogStyle" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/ws_dialog_surface</item>
+        <item name="colorOnSurface">@color/ws_dialog_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/ws_dialog_on_surface_variant</item>
+        <item name="colorPrimary">@color/ws_dialog_primary</item>
         <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowFrame">@null</item>
         <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsTranslucent">true</item>
     </style>
+
+    <!-- 兼容旧主题名 -->
+    <style name="WsReconnectDialogTheme" parent="WsDialogStyle" />
 </resources>

@@ -25,7 +25,7 @@
 
 历史文档仍保留备查，不再作为当前接入 / 迁移入口：[UPGRADE.md](UPGRADE.md)、[MODULES.md](MODULES.md)、[MIGRATION-2.0.0.md](MIGRATION-2.0.0.md)、[MIGRATION-3.0.0.md](MIGRATION-3.0.0.md)。
 
-当前预览版坐标：**common `5.0.0`** · **core-base `4.0.0`** · **core-video `1.1.0`** · **core-scan `1.1.0`** · **core-gallery `1.0.1`** · **core-webview `1.1.0`** · **core-network `3.0.0`** · **core-db `3.0.0`** · **core-ui `1.4.0`** · **core-utils `1.3.2`** · **core-log `1.3.0`** · **room-processor `1.3.0`** · **core-form `5.0.0`** · **core-media `5.0.0`** · **core-speak `1.1.5`** · **core-ws `1.0.3`** · **core-mqtt `2.0.0`** · **core-gnss `4.2.0`** · **annotation `3.3.2`**。主题为 **Material3 DayNight**（Views + MDC 1.14）。页面由单一 `uiState` 驱动。业务侧仍可依赖 `common`，但 Maven 请 **显式钉住** 上述坐标。`core-base` 包名仍为 `io.coderf.arklab.common`。Rx 轨见 [mvvm-rx-demo](https://github.com/fzkf9225/mvvm-rx-demo)。
+当前预览版坐标：**common `5.0.0`** · **core-base `4.0.0`** · **core-video `1.1.0`** · **core-scan `1.1.0`** · **core-gallery `1.0.1`** · **core-webview `1.1.0`** · **core-network `3.0.0`** · **core-db `3.0.0`** · **core-ui `1.4.0`** · **core-utils `1.3.2`** · **core-log `1.3.0`** · **room-processor `1.3.0`** · **core-form `5.0.0`** · **core-media `5.0.0`** · **core-speak `1.1.5`** · **core-ws `2.0.0`** · **core-mqtt `2.0.0`** · **core-gnss `4.2.0`** · **annotation `3.3.2`**。主题为 **Material3 DayNight**（Views + MDC 1.14）。页面由单一 `uiState` 驱动。业务侧仍可依赖 `common`，但 Maven 请 **显式钉住** 上述坐标。`core-base` 包名仍为 `io.coderf.arklab.common`。Rx 轨见 [mvvm-rx-demo](https://github.com/fzkf9225/mvvm-rx-demo)。
 
 当前页面契约：`BaseViewModel<S>` 持有 `uiState`，宿主渲染 `chrome` 后页面 `render(state)`。Loading / Toast / 错误 / 路由写入 `ScreenChrome`。
 

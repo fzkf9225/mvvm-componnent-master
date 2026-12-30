@@ -8,45 +8,53 @@ import io.coderf.arklab.ws.session.WsChannelsProvider
 import io.coderf.arklab.ws.session.WsSession
 import io.coderf.arklab.ws.session.WsSubscribePolicy
 import io.coderf.arklab.ws.utils.WsLog
+import kotlinx.coroutines.CoroutineScope
 
 /**
  * 降低接入门槛的静态入口：三步完成「建客户端 → 绑生命周期频道 → 连接」。
  *
- * ## 最快路径（Java）
- * ```java
- * WsClient client = Ws.createClient("BizWs");
- * client.setChannelBinder((desired, added, removed) -> {
+ * ## 最快路径
+ * ```kotlin
+ * val client = Ws.createClient("BizWs")
+ * client.setChannelBinder { desired, added, removed ->
  *     // 宿主按业务信封编码订退帧后 client.send(...)
- * });
- * WsSession session = Ws.createSession(client);
- * session.observe(activity, () -> Arrays.asList("channel_a", "channel_b"));
- * client.connect(Ws.simpleConfig(url, token), listener, ok -> {
- *     if (ok) session.flushPendingSubscriptions();
- * });
+ * }
+ * val session = Ws.createSession(client) // 连接成功后自动 flush
+ * session.observe(activity) { listOf("channel_a", "channel_b") }
+ * client.connect(Ws.simpleConfig(url, token))
  * ```
  *
  * ## 类名对照
  * | 推荐 | 含义 |
  * |------|------|
- * | [WsClient] | 业务异步客户端（日常入口） |
+ * | [WsClient] | 协程客户端（日常入口） |
  * | [WsConfig] | 连接参数 |
  * | [WsSession] | Lifecycle 自动频道编排 + Overlay |
- * | [io.coderf.arklab.ws.core.WsConnection] | 同步底层（一般别直接用） |
+ * | [io.coderf.arklab.ws.core.WsConnection] | 底层（一般别直接用） |
  * | [io.coderf.arklab.ws.presence.PresenceClient] | 在线心跳专用通道 |
  *
  * 业务消息解析（信封 / bizCode 等）请在宿主模块自行扩展，本入口不提供。
  *
  * @author fz
- * @version 1.0
+ * @version 2.0
  * @since 1.0
  * @created 2026/10/30
+ * @updated 2026/12/30 11:00
  */
 object Ws {
 
-    /** 创建异步客户端 */
+    /**
+     * 创建协程客户端。
+     *
+     * @param tag 日志 Tag，便于多通道区分
+     * @param parentScope 可选宿主 Scope（如 applicationScope）
+     */
     @JvmStatic
     @JvmOverloads
-    fun createClient(tag: String = "Ws"): WsClient = WsClient(tag)
+    fun createClient(
+        tag: String = "Ws",
+        parentScope: CoroutineScope? = null,
+    ): WsClient = WsClient(tag, parentScope)
 
     /** 创建 Lifecycle 频道会话 */
     @JvmStatic
@@ -55,12 +63,12 @@ object Ws {
         client: WsClient,
         subscribePolicy: WsSubscribePolicy = WsSubscribePolicy.FOCUS_REPLACE,
     ): WsSession {
-        requireNotNull(client) { "Ws.createSession client must not be null" }
         return WsSession(client, subscribePolicy)
     }
 
     /**
-     * 一站式：创建 session 并绑定 Owner（仍需自行 [WsClient.connect] + [WsSession.flushPendingSubscriptions]）。
+     * 一站式：创建 session 并绑定 Owner。连接成功后 Session 可自动 flush，
+     * 也可显式 [WsSession.flushPendingSubscriptions]。
      */
     @JvmStatic
     @JvmOverloads
@@ -71,9 +79,6 @@ object Ws {
         unsubscribeOnPause: Boolean = true,
         subscribePolicy: WsSubscribePolicy = WsSubscribePolicy.FOCUS_REPLACE,
     ): WsSession {
-        requireNotNull(client) { "Ws.bindChannels client must not be null" }
-        requireNotNull(owner) { "Ws.bindChannels LifecycleOwner must not be null" }
-        requireNotNull(channelsProvider) { "Ws.bindChannels channelsProvider must not be null" }
         val session = WsSession(client, subscribePolicy)
         session.observe(owner, channelsProvider, unsubscribeOnPause)
         return session
@@ -81,7 +86,7 @@ object Ws {
 
     /**
      * 最简连接配置：URL + Token（Header 注入）+ 可选初始逻辑频道。
-     * 默认：协议 ping 30s、无限退避重连；主线程回调由 [WsClient.connect] 强制打开。
+     * 默认：协议 ping 30s、无限退避重连。
      */
     @JvmStatic
     @JvmOverloads
@@ -90,12 +95,11 @@ object Ws {
         authToken: String = "",
         vararg subscribeChannels: String,
     ): WsConfig {
-        require(!url.isNullOrBlank()) { "Ws.simpleConfig url must not be blank" }
-        val token = authToken.orEmpty()
+        require(url.isNotBlank()) { "Ws.simpleConfig url must not be blank" }
         val builder = WsConfig.builder()
             .url(url)
-            .authToken(token)
-            .requireAuth(token.isNotBlank())
+            .authToken(authToken)
+            .requireAuth(authToken.isNotBlank())
         if (subscribeChannels.isNotEmpty()) {
             builder.subscribeChannels(*subscribeChannels)
         }
@@ -111,7 +115,7 @@ object Ws {
         url: String,
         vararg subscribeChannels: String,
     ): WsConfig {
-        require(!url.isNullOrBlank()) { "Ws.anonymousConfig url must not be blank" }
+        require(url.isNotBlank()) { "Ws.anonymousConfig url must not be blank" }
         val builder = WsConfig.builder()
             .url(url)
             .requireAuth(false)
@@ -134,7 +138,7 @@ object Ws {
         authQueryKey: String = "Blade-Auth",
         vararg subscribeChannels: String,
     ): WsConfig {
-        require(!url.isNullOrBlank()) { "Ws.queryAuthConfig url must not be blank" }
+        require(url.isNotBlank()) { "Ws.queryAuthConfig url must not be blank" }
         val builder = WsConfig.builder()
             .url(url)
             .authToken(authToken.orEmpty())
@@ -159,7 +163,7 @@ object Ws {
         reconnectIntervalSeconds: Int = 5,
         vararg subscribeChannels: String,
     ): WsConfig {
-        require(!url.isNullOrBlank()) { "Ws.reconnectConfig url must not be blank" }
+        require(url.isNotBlank()) { "Ws.reconnectConfig url must not be blank" }
         val token = authToken.orEmpty()
         val builder = WsConfig.builder()
             .url(url)
@@ -183,7 +187,6 @@ object Ws {
         enable: Boolean = true,
         fileLogLevel: FileLogLevel = FileLogLevel.NONE,
     ) {
-        requireNotNull(application) { "Ws.enableDebug Application must not be null" }
         WsLog.setEnableDebug(enable)
         if (fileLogLevel != FileLogLevel.NONE) {
             ArkLog.startFileLog(application, fileLogLevel)

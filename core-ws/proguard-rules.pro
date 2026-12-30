@@ -1,9 +1,14 @@
-# Keep line number information for debugging stack traces.
+# ============================================================================
+# core-ws 模块自身混淆规则
+#
+# 仅在本模块 minifyEnabled = true 时生效（当前 build.gradle 为 false）。
+# 宿主 App 开启 R8 时真正起作用的是 consumer-rules.pro，两份文件中
+# 关于 io.coderf.arklab.ws.* 与 OkHttp 的保留范围必须保持一致。
+# ============================================================================
+
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+-keepattributes Exceptions,Signature,InnerClasses,EnclosingMethod
+-keepattributes *Annotation*
 
-# OkHttp
--dontwarn okhttp3.**
--dontwarn okio.**
--keep class okhttp3.** { *; }
--keep interface okhttp3.** { *; }
+-include consumer-rules.pro
