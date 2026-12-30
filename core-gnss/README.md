@@ -8,6 +8,16 @@ namespace：`io.coderf.arklab.gnss`
 
 **本库不依赖 `core-base`，不提供 ViewModel。** 页面 UDF 请在宿主 collect `sessionState` / `locations` 后投影。
 
+## 版本更新说明
+
+目前版本为`5.*版本`，适配迁移，可以参考下面的说明
+
+### 5.0.2
+- 优化一些样式
+
+### 5.0.1 
+- 修复GPS+Network定位是可能会造成的定位回放的问题，新增过滤算法
+
 ### 5.0.0 引擎形态（Kotlin / 协程）
 
 - `GpsService`：**薄壳**——FGS、通知、Alarm、`serviceScope`；`onDestroy` 取消 Scope。

@@ -174,7 +174,7 @@ class GpsSettingConfig @JvmOverloads constructor(
     private val locationFilters: MutableList<LocationFilter> = CopyOnWriteArrayList()
 
     /** 轨迹内存上限；默认 1000，传 0 表示不限制 */
-    var maxLocationHistorySize: Int = 1000
+    var maxLocationHistorySize: Int = 0
         private set
 
     /**

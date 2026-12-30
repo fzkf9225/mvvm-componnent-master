@@ -1,4 +1,5 @@
 package io.coderf.arklab.gnss.ui;
+
 import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
@@ -6,13 +7,8 @@ import android.graphics.drawable.Drawable;
 import android.text.SpannableString;
 import android.text.TextUtils;
 import android.text.method.LinkMovementMethod;
-import android.util.DisplayMetrics;
-import android.util.TypedValue;
-import android.view.Gravity;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.DimenRes;
@@ -20,24 +16,24 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 
-import java.util.Objects;
-
 import io.coderf.arklab.gnss.R;
 import io.coderf.arklab.gnss.api.GpsSettingConfig;
 import io.coderf.arklab.gnss.databinding.DialogGpsConfirmBinding;
-import io.coderf.arklab.gnss.ui.UiUtil;
 
 
 /**
- * updated by fz on 2024/12/2.
- * 确认弹框
+ * 确认弹框（双按钮 / 三按钮）。
+ * <p>
+ * 继承本模块极简 {@link BaseDialog}：默认背景为 M3 {@code surfaceContainerHigh} + 16dp 圆角，
+ * 分割线等走 {@link GnssThemeAttrs}，与 core-base ConfirmDialog 的圆角与 Token 语义对齐，
+ * 但不依赖、不继承 core-base。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
- * @updated 2026/9/1 22:51
+ * @updated 2026/12/29
  */
-public class GPSConfirmDialog extends Dialog {
+public class GPSConfirmDialog extends BaseDialog {
     /**
      * 弹框提示内容
      */
@@ -50,10 +46,6 @@ public class GPSConfirmDialog extends Dialog {
      * 弹框按钮点击监听
      */
     private OnDialogInterfaceClickListener onPositiveClickListener, onNegativeClickListener, onNeutralClickListener;
-    /**
-     * 是否允许点击外部取消
-     */
-    private boolean outSide = true;
     /**
      * 弹框右侧确认按钮文字
      */
@@ -94,10 +86,6 @@ public class GPSConfirmDialog extends Dialog {
      * 分割线颜色
      */
     private @ColorInt Integer lineColor = null;
-    /**
-     * 弹框背景
-     */
-    private Drawable bgDrawable;
 
     // 新增属性
     /** 确定按钮文字大小 (sp) */
@@ -123,17 +111,16 @@ public class GPSConfirmDialog extends Dialog {
     private int buttonHeightRes = -1;
 
     /**
-     * 布局填充器
-     */
-    private final LayoutInflater layoutInflater;
-    /**
      * 弹框布局
      */
     private DialogGpsConfirmBinding binding;
 
     public GPSConfirmDialog(@NonNull Context context) {
-        super(context, R.style.ActionSheetDialogStyle);
-        layoutInflater = LayoutInflater.from(context);
+        super(context);
+    }
+
+    public GPSConfirmDialog(@NonNull Context context, int themeResId) {
+        super(context, themeResId);
     }
 
     public GPSConfirmDialog setOnPositiveClickListener(OnDialogInterfaceClickListener onPositiveClickListener) {
@@ -141,8 +128,9 @@ public class GPSConfirmDialog extends Dialog {
         return this;
     }
 
+    @Override
     public GPSConfirmDialog setCanOutSide(boolean outSide) {
-        this.outSide = outSide;
+        super.setCanOutSide(outSide);
         return this;
     }
 
@@ -176,8 +164,9 @@ public class GPSConfirmDialog extends Dialog {
         return this;
     }
 
+    @Override
     public GPSConfirmDialog setBgDrawable(Drawable bgDrawable) {
-        this.bgDrawable = bgDrawable;
+        super.setBgDrawable(bgDrawable);
         return this;
     }
 
@@ -242,8 +231,6 @@ public class GPSConfirmDialog extends Dialog {
         this.isShowNeutralView = threeButtonMode;
         return this;
     }
-
-    // 新增setter方法
 
     public GPSConfirmDialog setPositiveTextSize(float spSize) {
         this.positiveTextSize = spSize;
@@ -372,9 +359,9 @@ public class GPSConfirmDialog extends Dialog {
     private void initView() {
         binding = DialogGpsConfirmBinding.inflate(layoutInflater, null, false);
 
-        int defaultLineColor = resolveThemeColor(
-                com.google.android.material.R.attr.colorOutlineVariant, R.color.gps_dialog_on_surface_variant);
-        int lineColorValue = lineColor == null ? defaultLineColor : lineColor;
+        int lineColorValue = lineColor == null
+                ? GnssThemeAttrs.outlineVariant(getContext())
+                : lineColor;
 
         if (isThreeButtonMode) {
             initThreeButtonLayout(lineColorValue);
@@ -422,59 +409,12 @@ public class GPSConfirmDialog extends Dialog {
             binding.dialogTextView.setMovementMethod(LinkMovementMethod.getInstance());
         }
 
-        setCanceledOnTouchOutside(outSide);
-        setCancelable(outSide);
         setContentView(binding.getRoot());
 
-        Window dialogWindow = getWindow();
-        if (dialogWindow == null) {
-            return;
-        }
-
-        DisplayMetrics appDisplayMetrics = getContext().getApplicationContext().getResources().getDisplayMetrics();
-        if (appDisplayMetrics != null) {
-            dialogWindow.setLayout(appDisplayMetrics.widthPixels * 4 / 5,
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-        } else {
-            dialogWindow.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
-
-        dialogWindow.setGravity(Gravity.CENTER);
-        Drawable surfaceDrawable = Objects.requireNonNullElseGet(bgDrawable, this::createDefaultSurfaceDrawable);
+        // 内容区与 Window 共用同一套圆角表面背景（Token + 16dp）
+        Drawable surfaceDrawable = resolveBackgroundDrawable();
         binding.clConfirm.setBackground(surfaceDrawable);
-        dialogWindow.setBackgroundDrawable(surfaceDrawable);
-    }
-
-    private Drawable createDefaultSurfaceDrawable() {
-        int radius = UiUtil.dp2px(getContext(), 8f);
-        return UiUtil.createRectDrawable(
-                resolveDialogSurfaceColor(),
-                radius,
-                radius,
-                radius,
-                radius
-        );
-    }
-
-    private int resolveDialogSurfaceColor() {
-        return resolveThemeColor(
-                com.google.android.material.R.attr.colorSurfaceContainerHigh, R.color.gps_dialog_surface);
-    }
-
-    @ColorInt
-    private int resolveThemeColor(int attr, int fallbackRes) {
-        TypedValue typedValue = new TypedValue();
-        if (getContext().getTheme().resolveAttribute(attr, typedValue, true)) {
-            if (typedValue.resourceId != 0) {
-                return ContextCompat.getColor(getContext(), typedValue.resourceId);
-            }
-            if (typedValue.type >= TypedValue.TYPE_FIRST_COLOR_INT
-                    && typedValue.type <= TypedValue.TYPE_LAST_COLOR_INT) {
-                return typedValue.data;
-            }
-        }
-        return ContextCompat.getColor(getContext(), fallbackRes);
+        applyDefaultWindowAfterContent();
     }
 
     private void initTwoButtonLayout(int lineColorValue) {
