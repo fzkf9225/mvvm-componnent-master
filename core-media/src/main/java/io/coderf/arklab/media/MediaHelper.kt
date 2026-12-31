@@ -73,14 +73,14 @@ class MediaHelper :
     }
 
     /** 当前媒体会话的状态与结果事件持有者。 */
-    private lateinit var mediaViewModel: MediaViewModel
+    private var mediaViewModel: MediaViewModel
 
 
     /** 配置与输出路径等，可在注入后继续 setter 修改 */
-    internal lateinit var mediaBuilder: MediaBuilder
+    internal var mediaBuilder: MediaBuilder
 
     /** 媒体流程专用 Loading / Toast（与页面请求 UI 分离） */
-    internal lateinit var uiController: UIController
+    internal var uiController: UIController
 
     /** 注册权限与选择器 Launcher，随 Lifecycle 释放 */
     private val mediaLifecycleObserver: MediaLifecycleObserver = MediaLifecycleObserver(this)
@@ -104,10 +104,7 @@ class MediaHelper :
             ?: throw IllegalArgumentException("MediaBuilder.bindLifeCycle(LifecycleOwner) is required before build()")
         val storeOwner = lifecycleOwner as? ViewModelStoreOwner
             ?: throw IllegalArgumentException("LifecycleOwner must also be a ViewModelStoreOwner")
-        mediaViewModel = ViewModelProvider(storeOwner).get(
-            "io.coderf.arklab.media.session.${mediaBuilder.getMediaSessionKey()}",
-            MediaViewModel::class.java,
-        )
+        mediaViewModel = ViewModelProvider(storeOwner)["io.coderf.arklab.media.session.${mediaBuilder.getMediaSessionKey()}", MediaViewModel::class.java]
         uiController = UIController(mediaBuilder.getContext(), lifecycleOwner.lifecycle)
         lifecycleOwner.lifecycle.addObserver(mediaLifecycleObserver)
     }
