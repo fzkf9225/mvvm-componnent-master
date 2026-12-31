@@ -181,6 +181,7 @@ class LocationPipelineTest {
     @Test
     fun network_deferredDuringGpsAcquireWindow() {
         config.setEnableGps(true).setGpsAcquireTimeoutSeconds(15)
+        session.isGpsEnabled = true
         session.startTimeStamp = System.currentTimeMillis()
         val network = loc(31.0, 121.0, 30f, 1_000_000L, provider = "network")
         val result = LocationPipeline.process(network, session, config)
@@ -193,6 +194,7 @@ class LocationPipelineTest {
     @Test
     fun network_acceptedAfterGpsAcquireTimeout() {
         config.setEnableGps(true).setGpsAcquireTimeoutSeconds(15)
+        session.isGpsEnabled = true
         session.startTimeStamp = System.currentTimeMillis() - 16_000L
         val network = loc(31.0, 121.0, 30f, 1_000_000L, provider = "network")
         val result = LocationPipeline.process(network, session, config)
@@ -203,6 +205,16 @@ class LocationPipelineTest {
     @Test
     fun network_acceptedImmediatelyWhenGpsDisabled() {
         config.setEnableGps(false).setGpsAcquireTimeoutSeconds(15)
+        session.startTimeStamp = System.currentTimeMillis()
+        val network = loc(31.0, 121.0, 30f, 1_000_000L, provider = "network")
+        val result = LocationPipeline.process(network, session, config)
+        assertTrue(result is LocationPipeline.Result.Accepted)
+    }
+
+    @Test
+    fun network_acceptedImmediatelyWhenGpsProviderOff() {
+        config.setEnableGps(true).setGpsAcquireTimeoutSeconds(15)
+        session.isGpsEnabled = false
         session.startTimeStamp = System.currentTimeMillis()
         val network = loc(31.0, 121.0, 30f, 1_000_000L, provider = "network")
         val result = LocationPipeline.process(network, session, config)

@@ -138,11 +138,13 @@ object ScreenChromeBinder {
             is UiRoute.SystemAction -> {
                 val intent = Intent(route.action)
                 route.dataUri?.let { intent.data = Uri.parse(it) }
+                route.extras?.let(intent::putExtras)
                 if (host.chromeContext() !is android.app.Activity) {
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 host.chromeContext().startActivity(intent)
             }
+            is UiRoute.NavDestination -> host.navigateNavDestination(route.destId, route.extras)
             is UiRoute.Custom -> host.handleCustomRoute(route)
         }
     }

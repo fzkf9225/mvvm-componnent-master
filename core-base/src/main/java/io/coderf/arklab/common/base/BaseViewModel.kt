@@ -1,6 +1,7 @@
 package io.coderf.arklab.common.base
 
 import android.annotation.SuppressLint
+import androidx.annotation.IdRes
 import androidx.lifecycle.viewModelScope
 import io.coderf.arklab.common.base.host.BaseHostViewModel
 import io.coderf.arklab.core.bean.RequestOptions
@@ -45,7 +46,7 @@ import kotlinx.coroutines.withContext
  * @author fz
  * @version 4.0
  * @since 1.0
- * @updated 2026/12/23
+ * @updated 2026/12/31
  */
 open class BaseViewModel<S : ScreenUiState>(
     initialState: S
@@ -136,7 +137,7 @@ open class BaseViewModel<S : ScreenUiState>(
     }
 
     /**
-     * 打开应用内页面。
+     * 打开应用内 Activity。
      *
      * @param target 目标 Activity
      * @param extras 可选参数
@@ -144,6 +145,46 @@ open class BaseViewModel<S : ScreenUiState>(
     @JvmOverloads
     fun navigateTo(target: Class<*>, extras: android.os.Bundle? = null) {
         postRoute { id -> UiRoute.ActivityClass(id, target.name, extras) }
+    }
+
+    /**
+     * 按 Navigation destination / action id 跳转。
+     *
+     * 宿主用当前 NavController 执行；页面不在导航图内时这次路由会被忽略。
+     *
+     * @param destId 目标 destination 或 action 的资源 id
+     * @param extras 可选参数
+     */
+    @JvmOverloads
+    fun navigateTo(@IdRes destId: Int, extras: android.os.Bundle? = null) {
+        postRoute { id -> UiRoute.NavDestination(id, destId, extras) }
+    }
+
+    /**
+     * 打开系统或外部 Action，例如系统设置页。
+     *
+     * @param action Intent action
+     * @param dataUri 可选 data
+     * @param extras 可选 Intent 参数
+     */
+    @JvmOverloads
+    fun navigateSystem(
+        action: String,
+        dataUri: String? = null,
+        extras: android.os.Bundle? = null,
+    ) {
+        postRoute { id -> UiRoute.SystemAction(id, action, dataUri, extras) }
+    }
+
+    /**
+     * 发出页面自定义路由，由宿主 [io.coderf.arklab.common.base.host.ScreenChromeHost.handleCustomRoute] 处理。
+     *
+     * @param key 业务约定的路由键
+     * @param extras 可选参数
+     */
+    @JvmOverloads
+    fun navigateCustom(key: String, extras: android.os.Bundle? = null) {
+        postRoute { id -> UiRoute.Custom(id, key, extras) }
     }
 
     /**

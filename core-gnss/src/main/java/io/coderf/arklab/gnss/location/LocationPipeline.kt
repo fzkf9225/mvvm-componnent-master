@@ -385,7 +385,7 @@ object LocationPipeline {
     /**
      * 冷启动尚未拿到 GPS 时，是否应继续忽略 network。
      *
-     * GPS 关闭、超时为 0、或本会话已接受过 GPS 时不等待。
+     * 配置关闭 GPS、系统 GPS Provider 未开启、超时为 0、或本会话已接受过 GPS 时不等待。
      * 超时按会话启动后的墙钟计算，避免 `loc.time` 与开机时钟不一致。
      */
     private fun shouldDeferNetworkUntilGpsAcquire(
@@ -394,6 +394,7 @@ object LocationPipeline {
         config: GpsSettingConfig
     ): Boolean {
         if (!config.isEnableGps) return false
+        if (!session.isGpsEnabled) return false
         if (config.gpsAcquireTimeoutSeconds <= 0) return false
         if (!isNetworkProvider(loc)) return false
         if (session.lastGpsAcceptedTimeMillis > 0L) return false

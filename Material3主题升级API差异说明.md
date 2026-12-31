@@ -317,7 +317,7 @@ public class ActionToolbar extends MaterialToolbar
 |---|---|---|
 | `ValueLabelView.getValueTextView()` | `AppCompatTextView` | `MaterialTextView` |
 | `ValueDisplayView.getValueTextView()` | `AppCompatTextView` | `MaterialTextView` |
-| `IconDotTextView` / `IconLabelValueView` 内部 Image | `AppCompatImageView` | `ShapeableImageView` |
+| `IconLabelValueView` 内部 Image | `AppCompatImageView` | `ShapeableImageView` |
 
 ### 4.10 `SpeakButton`
 
@@ -327,8 +327,8 @@ public class ActionToolbar extends MaterialToolbar
 
 `FormConstraintLayout` 内部创建的子 View 类型全部换了，`instanceof` / 强转必须更新。
 
-| 控件 | 升级前 | 升级后 | 注意 |
-|---|---|---|---|
+|---|---|---|---|| 控件 | 升级前 | 升级后 | 注意 |
+
 | `FormEditText` / `FormEditArea` | `new AppCompatEditText()` + 直接 `setBackground(drawable)` | `new TextInputEditText()`，**先 `setBackground(null)`** | 不先清空会叠一层 TextInput 默认背景 |
 | `FormSwitch` | 内部 `SwitchCompat`；`getSwitchCompat()`；`setThumbTintList` / `setTrackTintList` | 内部 `ShapeableImageView`；**`getSwitchIcon()`**；点击切换 + 自定义 pill drawable | **breaking**，不要再调 `getSwitchCompat()` |
 | `FormCheckbox` / `FormRadio` | `AppCompatImageView` + `AppCompatTextView` | `ShapeableImageView` + `MaterialTextView` | 视觉 API 差不多 |

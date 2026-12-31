@@ -6,6 +6,10 @@
     <string name="gps_background_permission_go_settings">Go to settings</string>
     <string name="gps_background_permission_app_details">App info</string>
     <string name="gps_background_permission_later">Not now</string>
+    <string name="gps_precise_permission_message">Approximate location is on. Precise location is required for GNSS tracking and check-in. Allow precise location to continue.</string>
+    <string name="gps_precise_permission_positive">Allow precise</string>
+    <string name="gps_precise_permission_negative">Cancel</string>
+    <string name="gps_precise_permission_denied">Precise location is required</string>
 
     <string name="title_drawer_uploadsettings">Upload settings</string>
     <string name="navigation_drawer_open">Open navigation drawer</string>

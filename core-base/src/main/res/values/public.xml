@@ -94,7 +94,6 @@
     <!--drawable-->
     <public name="bg_edittext" type="drawable"/>
     <public name="ib_clear_image_selector" type="drawable"/>
-    <public name="ic_red_dot" type="drawable"/>
     <public name="main_index_selector" type="drawable"/>
     <public name="main_me_selector" type="drawable"/>
     <public name="main_setting_selector" type="drawable"/>
@@ -149,7 +148,6 @@
     <public name="option_item" type="layout"/>
     <public name="option_selected_view" type="layout"/>
     <public name="option_text_view" type="layout"/>
-    <public name="fragment_grid_menu" type="layout"/>
     <public name="loading_dialog" type="layout"/>
     <public name="popup_cascade_view" type="layout"/>
     <public name="popup_multi_cascade" type="layout"/>

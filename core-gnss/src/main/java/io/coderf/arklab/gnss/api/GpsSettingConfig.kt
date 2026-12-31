@@ -452,6 +452,7 @@ class GpsSettingConfig @JvmOverloads constructor(
     /**
      * 轨迹质量增强预设。以 GNSS 为主、可 network 兜底，收紧精度/位移与静止抖动过滤。
      * 含冷启动等 GPS（15s）与 network 回放过滤，适合巡护类持续轨迹。
+     * 持续采点关闭「窗口内择优」，避免把 1 秒轨迹拖成整段重试周期才吐一点。
      */
     fun setTrackingQualityMode(): GpsSettingConfig {
         isEnableGps = true
@@ -463,7 +464,7 @@ class GpsSettingConfig @JvmOverloads constructor(
         minDistanceInterval = 5f
         minAccuracy = 15f
         retryPeriodSeconds = 60
-        isGetBestPossibleAccuracy = true
+        isGetBestPossibleAccuracy = false
         absoluteTimeoutSeconds = 120
         isFilterLargeJump = true
         isEnableStationaryJitterFilter = true

@@ -239,6 +239,59 @@ object DateUtil {
         }
     }
 
+    /**
+     * 将日期字符串从 [fromPattern] 转为 [toPattern]。
+     *
+     * 空串返回空串；解析失败返回原串，便于界面直接展示。
+     * 等价于先 [parseOrNull] 再 [dateToString]，但只需一次调用。
+     *
+     * @param dateStr 源日期字符串
+     * @param fromPattern 源格式，空则使用 [DEFAULT_DATE_TIME_FORMAT]
+     * @param toPattern 目标格式，空则使用 [DEFAULT_FORMAT_DATE]
+     * @return 转换后的字符串
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun convertDateFormat(
+        dateStr: String?,
+        fromPattern: String? = DEFAULT_DATE_TIME_FORMAT,
+        toPattern: String? = DEFAULT_FORMAT_DATE,
+    ): String {
+        if (dateStr.isNullOrEmpty()) return ""
+        val from = if (fromPattern.isNullOrEmpty()) DEFAULT_DATE_TIME_FORMAT else fromPattern
+        val to = if (toPattern.isNullOrEmpty()) DEFAULT_FORMAT_DATE else toPattern
+        return try {
+            dateToString(parseToDate(dateStr, from), to)
+        } catch (_: DateTimeParseException) {
+            dateStr
+        }
+    }
+
+    /**
+     * 将日期字符串从 [fromPattern] 转为 [toPattern]；失败或空串返回 null。
+     *
+     * @param dateStr 源日期字符串
+     * @param fromPattern 源格式，空则使用 [DEFAULT_DATE_TIME_FORMAT]
+     * @param toPattern 目标格式，空则使用 [DEFAULT_FORMAT_DATE]
+     * @return 转换后的字符串；失败为 null
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun convertDateFormatOrNull(
+        dateStr: String?,
+        fromPattern: String? = DEFAULT_DATE_TIME_FORMAT,
+        toPattern: String? = DEFAULT_FORMAT_DATE,
+    ): String? {
+        if (dateStr.isNullOrEmpty()) return null
+        val from = if (fromPattern.isNullOrEmpty()) DEFAULT_DATE_TIME_FORMAT else fromPattern
+        val to = if (toPattern.isNullOrEmpty()) DEFAULT_FORMAT_DATE else toPattern
+        return try {
+            dateToString(parseToDate(dateStr, from), to)
+        } catch (_: DateTimeParseException) {
+            null
+        }
+    }
+
     /** 格式化日期显示格式。null 返回空串。 */
     @JvmStatic
     fun dateFormat(date: Date?, format: String?): String {
@@ -661,15 +714,13 @@ object DateUtil {
     /** date1 是否严格在 date2 之前（按时间戳比较）。任一 null 返回 false。 */
     @JvmStatic
     fun isBefore(date1: Date?, date2: Date?): Boolean {
-        if (date1 == null || date2 == null) return false
-        return date1.time < date2.time
+        return !(date1 == null || date2 == null) && date1.time < date2.time
     }
 
     /** date1 是否严格在 date2 之后。任一 null 返回 false。 */
     @JvmStatic
     fun isAfter(date1: Date?, date2: Date?): Boolean {
-        if (date1 == null || date2 == null) return false
-        return date1.time > date2.time
+        return !(date1 == null || date2 == null) && date1.time > date2.time
     }
 
     /** 判断 target 是否在 [start, end] 闭区间内（按时间戳）。任一 null 返回 false。 */

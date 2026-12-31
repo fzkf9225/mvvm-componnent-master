@@ -11,6 +11,14 @@ namespace：`io.coderf.arklab.common`
 
 ---
 
+## 4.0.2（未发布）
+
+- 重构网格化菜单自定义控件
+- 优化一些代码写法
+- 移除`IconDotTextView`控件
+- `BaseViewModel` 导航补齐：Activity、Navigation destId + Bundle、系统 Action、自定义路由
+
+
 ## 4.0.1
 
 - 优化一些注释和代码写法
@@ -358,7 +366,7 @@ Material3 控件落地补丁：官方已经能表达的圆角 / 描边不再包�
 - `CornerTextView`、`CircleTextView`、`CornerConstraintLayout`：XML `app:radius` / `app:bgColor` / `app:stroke*`，背景为 `MaterialShapeDrawable`
 - `CircleTextView` 文字按圆心 `FontMetrics` 居中，不再 `onDraw` 画圆
 - `ClearableEditText` / `PasswordEditText`：官方 `endIconMode` 无法同时清 + 眼、图标尺寸也不同，继续用 compound drawable
-- `GridMenuView` 继承 `CornerConstraintLayout`
+- `GridMenuView` 位于 `widget.gridmenu`，继承 `CornerConstraintLayout`；分页走 `ViewPager2` + `RecyclerView`，角标接入 `BadgeHelper`
 
 **其它**
 

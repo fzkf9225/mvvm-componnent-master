@@ -9,6 +9,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.annotation.StringRes
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
+import androidx.navigation.fragment.findNavController
 import io.coderf.arklab.common.base.BaseViewModel
 import io.coderf.arklab.common.base.RequestErrorPresenter
 import io.coderf.arklab.core.ui.state.ScreenUiState
@@ -204,6 +205,18 @@ abstract class BaseHostFragment<VM : BaseViewModel<*>> : Fragment(),
      * [useActivityViewModel] 为 true 时自定义路由由 Activity 处理，本方法不会被走到。
      */
     override fun handleCustomRoute(route: UiRoute.Custom) {}
+
+    /**
+     * 用当前 Fragment 所在 NavController 执行 destination / action 跳转。
+     */
+    override fun navigateNavDestination(destId: Int, extras: Bundle?): Boolean {
+        return try {
+            findNavController().navigate(destId, extras)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     open fun useActivityViewModel(): Boolean = false
 

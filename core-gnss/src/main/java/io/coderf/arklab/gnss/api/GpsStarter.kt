@@ -396,13 +396,12 @@ class GpsStarter @JvmOverloads constructor(
             return
         }
         val checker = PermissionsChecker.getInstance()
-        if (checker.lacksPermissions(
-                context,
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION,
-            )
-        ) {
+        if (checker.lacksPermissions(context, Manifest.permission.ACCESS_COARSE_LOCATION)) {
             failWithoutUi("缺少定位权限（无 LifecycleOwner 无法申请）")
+            return
+        }
+        if (checker.lacksPermissions(context, Manifest.permission.ACCESS_FINE_LOCATION)) {
+            failWithoutUi("缺少精确位置权限（无 LifecycleOwner 无法申请）")
             return
         }
         if (checkBackPermission &&

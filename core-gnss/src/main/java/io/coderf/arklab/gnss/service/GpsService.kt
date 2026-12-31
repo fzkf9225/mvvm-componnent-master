@@ -31,6 +31,7 @@ import kotlinx.coroutines.SupervisorJob
  * @version 1.0
  * @since 1.0
  * @created 2026/12/29 11:11
+ * @updated 2026/12/31 15:47
  */
 class GpsService : Service(), LocationHost {
 
@@ -290,12 +291,20 @@ class GpsService : Service(), LocationHost {
         return cb.getNotification(applicationContext, engine.locationHub.sessionState.value)
     }
 
-    /** 用当前 sessionState 刷新通知栏文案。 */
+    /**
+     * 用当前 sessionState 刷新前台通知。
+     * FGS 通知用同一 id 再次 [startForeground]，保证常驻栏跟随 sessionState 刷新。
+     */
     private fun showBusinessNotification() {
         try {
-            val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
             val cb = engine.getSessionDelegate()
-            nm.notify(cb.config.notificationId, buildCallbackNotification())
+            val notification = buildCallbackNotification()
+            val id = cb.config.notificationId
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            } else {
+                startForeground(id, notification)
+            }
         } catch (t: Throwable) {
             LogUtil.loggerE(TAG, "showNotification: ${t.message}")
         }

@@ -43,11 +43,27 @@ sealed class UiRoute {
      *
      * @param action Intent action
      * @param dataUri 可选 data
+     * @param extras 可选 Intent 参数
      */
     data class SystemAction(
         override val id: Long,
         val action: String,
         val dataUri: String? = null,
+        val extras: Bundle? = null,
+    ) : UiRoute()
+
+    /**
+     * Navigation 图内跳转（destination / action id）。
+     *
+     * 由宿主用当前 [androidx.navigation.NavController] 执行。
+     *
+     * @param destId 目标 destination 或 action 的资源 id
+     * @param extras 可选页面参数
+     */
+    data class NavDestination(
+        override val id: Long,
+        val destId: Int,
+        val extras: Bundle? = null,
     ) : UiRoute()
 
     /**

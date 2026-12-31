@@ -485,31 +485,22 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/vertical_margin_xl"
                 app:layout_constraintTop_toBottomOf="@+id/mRecyclerview_image" />
-            <!-- 在布局文件中使用 -->
-            <io.coderf.arklab.common.widget.customview.IconDotTextView
+
+            <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/iconDotTextView"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                app:imageSrc="@mipmap/ic_launcher"
-                app:label="首页"
-                app:textSize="14sp"
-                app:textColor="?attr/colorOnSurface"
-                app:layoutDirection="icon_top_text_bottom"
-                app:iconTextSpacing="8dp"
+                app:drawableTopCompat="@mipmap/ic_launcher"
+                android:text="首页"
+                android:textSize="14sp"
+                android:gravity="center_horizontal"
+                android:textColor="?attr/colorOnSurface"
+                android:drawablePadding="8dp"
                 android:layout_marginTop="@dimen/vertical_margin_xl"
-                app:dotShow="true"
-                app:dotMaxCount="99"
-                app:isBold="true"
-                app:dotTextSize="10sp"
+                android:textStyle="bold"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/mRecyclerview_video"
-                app:dotTextColor="@color/white"
-                app:dotBackgroundColor="@color/theme_orange"
-                app:dotWidth="20dp"
-                app:dotHeight="20dp"
-                app:dotPadding="2dp" />
-
+                app:layout_constraintTop_toBottomOf="@+id/mRecyclerview_video" />
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/tv_calendarView_single"
                 android:layout_width="match_parent"
@@ -606,7 +597,7 @@
                 app:strokeColor="@color/theme_green"
                 app:strokeWidth="3dp" />
 
-            <io.coderf.arklab.common.widget.customview.GridMenuView
+            <io.coderf.arklab.common.widget.gridmenu.GridMenuView
                 android:id="@+id/gridMenuView"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"

@@ -1,5 +1,6 @@
 package io.coderf.arklab.core.utils.ext
 
+import io.coderf.arklab.core.utils.DateUtil
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -137,16 +138,13 @@ fun Date.addMonths(months: Int): Date {
  *
  * @param pattern 解析格式，默认 `"yyyy-MM-dd HH:mm:ss"`
  */
-fun String.toDate(pattern: String = "yyyy-MM-dd HH:mm:ss"): Date? {
-    return try {
-        SimpleDateFormat(pattern, Locale.getDefault()).parse(this)
-    } catch (_: Exception) {
-        null
-    }
-}
+fun String.toDate(pattern: String = "yyyy-MM-dd HH:mm:ss"): Date? =
+    DateUtil.parseOrNull(this, pattern)
 
 /**
  * 日期字符串格式转换；解析失败则原样返回。
+ *
+ * 内部走 [DateUtil.convertDateFormat]，与 DateUtil 两步调用（解析 + 再格式化）等价。
  *
  * @param fromPattern 源格式
  * @param toPattern   目标格式
@@ -154,18 +152,7 @@ fun String.toDate(pattern: String = "yyyy-MM-dd HH:mm:ss"): Date? {
 fun String.convertDateFormat(
     fromPattern: String = "yyyy-MM-dd HH:mm:ss",
     toPattern: String = "yyyy-MM-dd"
-): String {
-    return try {
-        val date = SimpleDateFormat(fromPattern, Locale.getDefault()).parse(this)
-        if (date != null) {
-            SimpleDateFormat(toPattern, Locale.getDefault()).format(date)
-        } else {
-            this
-        }
-    } catch (_: Exception) {
-        this
-    }
-}
+): String = DateUtil.convertDateFormat(this, fromPattern, toPattern)
 
 /**
  * 判断字符串表示的日期是否为今天。

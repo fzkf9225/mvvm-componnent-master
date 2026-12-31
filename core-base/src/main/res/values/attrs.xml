@@ -348,40 +348,6 @@
         </attr>
     </declare-styleable>
 
-    <declare-styleable name="IconDotTextView">
-        <attr name="textSize" />
-        <attr name="textColor" />
-        <attr name="imageHeight" />
-        <attr name="imageWidth" />
-        <attr name="imageSrc" />
-        <attr name="label" />
-        <!-- 新增：角标相关属性 -->
-        <attr name="dotTextSize" format="dimension" />
-        <attr name="dotTextColor" format="color" />
-        <attr name="dotBackground" format="reference" />
-        <attr name="dotBackgroundColor" format="color" />
-        <attr name="dotWidth" />
-        <attr name="dotHeight" />
-        <attr name="dotPadding" />
-        <attr name="dotShow" />
-        <!--显示行数-->
-        <attr name="line" />
-        <attr name="dotMaxCount" format="integer" />
-
-        <!-- 新增：布局方向 -->
-        <attr name="layoutDirection" format="enum">
-            <enum name="icon_top_text_bottom" value="0" />
-            <enum name="icon_bottom_text_top" value="1" />
-        </attr>
-        <!-- label是否加粗 -->
-        <attr name="isBold" />
-        <!-- 新增：图标与文字的间距 -->
-        <attr name="iconTextSpacing" format="dimension" />
-        <!-- 新增：角标的偏移量 -->
-        <attr name="dotOffsetX" format="dimension" />
-        <attr name="dotOffsetY" format="dimension" />
-    </declare-styleable>
-
     <declare-styleable name="Custom_Progress_Bar">
         <attr name="bgColor" />
         <attr name="textColor" />

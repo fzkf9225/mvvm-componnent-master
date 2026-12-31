@@ -8,6 +8,10 @@ namespace：`io.coderf.arklab.core.ui`
 
 ---
 
+## 1.4.1(未发布变更)
+
+- `UiRoute` 新增 `NavDestination`（Navigation destId + extras）；`SystemAction` 支持 extras
+
 ## 1.4.0
 
 屏幕状态契约：`ScreenChrome` / `ScreenUiState` / `ContentState` / `EmptyUiState`，以及 notice / route 消费协议。宿主 collect 与 chrome 渲染在 `core-base`。迁移见 [MIGRATION-4.0.0.md](../MIGRATION-4.0.0.md)。

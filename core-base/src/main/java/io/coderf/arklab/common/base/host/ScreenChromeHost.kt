@@ -39,4 +39,13 @@ interface ScreenChromeHost : RequestUi {
 
     /** 处理 [UiRoute.Custom]；默认忽略。 */
     fun handleCustomRoute(route: UiRoute.Custom) {}
+
+    /**
+     * 执行 [UiRoute.NavDestination]。
+     *
+     * @param destId Navigation destination 或 action id
+     * @param extras 可选参数
+     * @return 已交给 NavController 处理时为 true
+     */
+    fun navigateNavDestination(destId: Int, extras: android.os.Bundle?): Boolean = false
 }

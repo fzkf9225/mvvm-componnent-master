@@ -39,7 +39,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * @version 1.1
  * @since 1.0
  * @created 2026/12/29 10:11
- * @updated 2026/12/29 15:11
+ * @updated 2026/12/31 15:47
  */
 @SuppressLint("MissingPermission")
 class GnssEngine(
@@ -257,9 +257,10 @@ class GnssEngine(
             is LocationPipeline.Result.Accepted -> {
                 val output = result.output
                 fileLogger.write(output)
+                // 先写入 sessionState，再刷通知；通知文案读 lastAcceptedLocation
+                dispatchAcceptedLocation(output)
                 hooks.showNotification()
                 stopManagerAndResetAlarm()
-                dispatchAcceptedLocation(output)
                 // 达到上限：先回调宿主；配置了自动停服才请求 teardown
                 val maxMin = sessionDelegate.config.maxTrackDurationMinutes
                 if (maxMin > 0 &&
@@ -351,8 +352,10 @@ class GnssEngine(
     /**
      * 按配置选择 FUSED 或 GPS/NETWORK 并订阅。
      * 单次且 preferGetCurrentLocation 时优先走 [tryGetCurrentLocationForSinglePoint]。
+     *
+     * @param allowCurrentLocation false 时跳过 getCurrentLocation，直接挂持续订阅
      */
-    private fun startGpsManagerInternal() {
+    private fun startGpsManagerInternal(allowCurrentLocation: Boolean = true) {
         if (gpsLocationManager == null) {
             gpsLocationManager =
                 appContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -369,7 +372,10 @@ class GnssEngine(
         session.isTowerEnabled = netOn
         val useFused =
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && config.isEnableFused && fusedOn
-        if (session.isSinglePointMode && config.isPreferGetCurrentLocation) {
+        if (allowCurrentLocation &&
+            session.isSinglePointMode &&
+            config.isPreferGetCurrentLocation
+        ) {
             if (tryGetCurrentLocationForSinglePoint()) return
         }
         cancelProviderFlows()
@@ -473,9 +479,10 @@ class GnssEngine(
                         )
                         location.extras = extras
                         onLocationChanged(location)
+                        fallbackToContinuousIfOnceStillWaiting()
                     } else {
                         LogUtil.loggerI(GpsService.TAG, "getCurrentLocation 无结果，回退持续请求")
-                        startGpsManagerInternal()
+                        startGpsManagerInternal(allowCurrentLocation = false)
                     }
                 },
             )
@@ -484,6 +491,18 @@ class GnssEngine(
             LogUtil.loggerE(GpsService.TAG, "getCurrentLocation: ${t.message}")
             false
         }
+    }
+
+    /**
+     * 单次 getCurrentLocation 已回调，但点被过滤或尚未 Accepted 时，改挂持续订阅。
+     * 点已被接受并触发停服时会话已结束，这里直接返回。
+     */
+    private fun fallbackToContinuousIfOnceStillWaiting() {
+        if (!shouldFallbackToContinuousUpdates(session.isStarted, session.isSinglePointMode)) {
+            return
+        }
+        LogUtil.loggerI(GpsService.TAG, "getCurrentLocation 结果未通过过滤，回退持续请求")
+        startGpsManagerInternal(allowCurrentLocation = false)
     }
 
     /** 为 getCurrentLocation 选择当前可用的 Provider。 */
@@ -644,5 +663,17 @@ class GnssEngine(
             if (!sessionStarted) return true
             return currentlyOnce
         }
+
+        /**
+         * 单次 getCurrentLocation 回调后，会话仍在跑则应改挂持续订阅。
+         *
+         * @param sessionStarted 当前会话是否仍在采集
+         * @param singlePointMode 是否单次模式
+         */
+        @JvmStatic
+        fun shouldFallbackToContinuousUpdates(
+            sessionStarted: Boolean,
+            singlePointMode: Boolean,
+        ): Boolean = sessionStarted && singlePointMode
     }
 }

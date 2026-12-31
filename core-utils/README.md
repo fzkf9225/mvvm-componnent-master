@@ -7,6 +7,11 @@ Maven：`io.coderf.arklab.core:utils:1.3.2`
 namespace：`io.coderf.arklab.core.utils`
 
 ---
+## ## 1.3.2(未发布变更)
+
+- 新增 `DateUtil.convertDateFormat` / `convertDateFormatOrNull`：日期字符串一次完成「源格式 → 目标格式」
+- Kotlin 可用 `String.convertDateFormat(fromPattern, toPattern)`，内部委托 `DateUtil`
+
 ## 1.3.2
 
 - 与本预览版 `core-base 4.0.0` 配套发布

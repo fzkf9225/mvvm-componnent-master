@@ -13,16 +13,15 @@ import android.view.View;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.fragment.app.Fragment;
 
 import com.bumptech.glide.Glide;
+import com.google.android.material.badge.ExperimentalBadgeUtils;
 
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import dagger.hilt.android.AndroidEntryPoint;
 import io.coderf.arklab.common.adapter.ImageShowAdapter;
@@ -34,7 +33,10 @@ import io.coderf.arklab.common.bean.BannerBean;
 import io.coderf.arklab.common.bean.GridMenuBean;
 import io.coderf.arklab.common.bean.base.ToolbarConfig;
 import io.coderf.arklab.common.enums.AttachmentTypeEnum;
-import io.coderf.arklab.common.listener.OnMenuClickListener;
+import io.coderf.arklab.common.widget.feedback.BadgeConfig;
+import io.coderf.arklab.common.widget.feedback.BadgeHandle;
+import io.coderf.arklab.common.widget.feedback.BadgeHelper;
+import io.coderf.arklab.common.widget.gridmenu.OnMenuClickListener;
 import io.coderf.arklab.core.utils.DateUtil;
 import io.coderf.arklab.core.utils.DensityUtil;
 import io.coderf.arklab.common.utils.common.DrawableUtil;
@@ -65,13 +67,16 @@ import io.coderf.arklab.common.utils.theme.ThemeAttrs;
  * @since 1.0
  * @updated 2026/9/1 22:51
  */
+@ExperimentalBadgeUtils
 @AndroidEntryPoint
 public class WightActivity extends BaseStatefulActivity<WightViewModel, ActivityWightBinding> {
     private UseCase useCase;
     private String imageUrl = "https://img1.baidu.com/it/u=805676447,2282344960&fm=253&fmt=auto&app=120&f=JPEG?w=1280&h=800";
     private ImageShowAdapter imageShowAdapter;
     private VideoShowAdapter videoShowAdapter;
+    private BadgeHandle iconBadge;
     private boolean initPadding = false;
+
     @Override
     protected int getLayoutId() {
         return R.layout.activity_wight;
@@ -82,6 +87,7 @@ public class WightActivity extends BaseStatefulActivity<WightViewModel, Activity
         return "组件示例";
     }
 
+    @ExperimentalBadgeUtils
     @SuppressLint("NotifyDataSetChanged")
     @Override
     public void initView(Bundle savedInstanceState) {
@@ -207,13 +213,28 @@ public class WightActivity extends BaseStatefulActivity<WightViewModel, Activity
                 .load("https://n.sinaimg.cn/translate/125/w690h1035/20180414/Rb2D-fzcyxmu4457695.jpg")
                 .into(binding.roundedShapeableImageView);
 //        binding.customBannerPicture.setOnViewPagerSelectedListener(position -> LogUtil.show(TAG, "当前选中页：" + position));
-        binding.gridMenuView.bindLifecycle(this, getSupportFragmentManager());
         binding.gridMenuView.setDrawableResCurrent(DrawableUtil.createCircleDrawable(
                 ContextCompat.getColor(this, io.coderf.arklab.common.R.color.theme_green),
                 DensityUtil.dp2px(this, 5f)
         ));
         binding.gridMenuView.setOnMenuClickListener(menuClickListener);
-        binding.iconDotTextView.setDotText("66");
+        iconBadge = BadgeHelper.attach(binding.iconDotTextView,
+                66,
+                BadgeConfig.builder()
+                        .backgroundColor(ThemeAttrs.primary(this))
+                        .textColor(ThemeAttrs.onPrimary(this))
+                        .horizontalOffsetDp(8)
+                        .verticalOffsetDp(8)
+                        .build());
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (iconBadge != null) {
+            iconBadge.detach();
+            iconBadge = null;
+        }
+        super.onDestroy();
     }
 
     private void initBannerDemo(BannerView<BannerBean> bannerView, List<BannerBean> bannerData, int indicatorStyle) {
@@ -278,12 +299,12 @@ public class WightActivity extends BaseStatefulActivity<WightViewModel, Activity
 
     OnMenuClickListener menuClickListener = new OnMenuClickListener() {
         @Override
-        public void onMenuLongClick(@Nullable View v, @Nullable Fragment fragment, @Nullable GridMenuBean menuBean) {
+        public void onMenuLongClick(@Nullable View v, @Nullable GridMenuBean menuBean, int position) {
 
         }
 
         @Override
-        public void onMenuClick(@Nullable View v, @Nullable Fragment fragment, @Nullable GridMenuBean menuBean) {
+        public void onMenuClick(@Nullable View v, @Nullable GridMenuBean menuBean, int position) {
             if (menuBean == null || TextUtils.isEmpty(menuBean.getComponentName())) {
                 showToast("此页面正在研发中请稍后再试！");
                 return;
@@ -317,7 +338,7 @@ public class WightActivity extends BaseStatefulActivity<WightViewModel, Activity
                 .setTextColor(io.coderf.arklab.common.R.color.onPrimary)
                 .setBackIconRes(io.coderf.arklab.common.R.drawable.icon_fh)
                 .setBgColor(io.coderf.arklab.common.R.color.themeColor)
-                .setHeight(DensityUtil.dp2px(this,32f))
+                .setHeight(DensityUtil.dp2px(this, 32f))
                 .setStatusBarIconsLight(true)
                 .setTitleTextSizeSp(15)
                 .applyStatusBar();
@@ -325,11 +346,11 @@ public class WightActivity extends BaseStatefulActivity<WightViewModel, Activity
 
     /** 默认顶在 Toolbar 下；clipToPadding=false，上滑可钻进透明区。 */
     private void applyScrollTopInsetUnderToolbar() {
-        if(initPadding){
+        if (initPadding) {
             return;
         }
         View scroll = binding.scrollContent;
-        scroll.post(()->{
+        scroll.post(() -> {
             int top = ScreenUtil.getStatusBarHeight(this)
                     + getToolbarBind().getToolbarConfig().getHeight()
                     + scroll.getPaddingTop();
@@ -347,13 +368,26 @@ public class WightActivity extends BaseStatefulActivity<WightViewModel, Activity
         }
         getToolbarBind().getToolbarConfig().setTitle(useCase.getName());
         List<UseCase> useCaseList = UseCaseEnum.toUseCaseList();
-        List<GridMenuBean> gridMenuBeanList = useCaseList.stream().map(item -> {
-            GridMenuBean gridMenuBean = new GridMenuBean(0, R.mipmap.ic_launcher, item.getName(), item.getDescribe(), item.getClx().getName());
+        List<GridMenuBean> gridMenuBeanList = new ArrayList<>();
+        for (int i = 0; i < useCaseList.size(); i++) {
+            UseCase item = useCaseList.get(i);
+            GridMenuBean gridMenuBean = new GridMenuBean(
+                    i + 1,
+                    R.mipmap.ic_launcher,
+                    item.getName(),
+                    item.getDescribe(),
+                    item.getClx().getName()
+            );
             if ("自定义组件".equalsIgnoreCase(item.getName())) {
                 gridMenuBean.setGray(true);
             }
-            return gridMenuBean;
-        }).collect(Collectors.toList());
+            if (i == 0) {
+                gridMenuBean.setBadgeNumber(3);
+            } else if (i == 1) {
+                gridMenuBean.setBadgeText("NEW");
+            }
+            gridMenuBeanList.add(gridMenuBean);
+        }
         binding.gridMenuView.initData(gridMenuBeanList);
     }
 

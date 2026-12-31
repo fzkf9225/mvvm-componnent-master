@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import io.coderf.arklab.common.R
+import androidx.core.net.toUri
 
 /**
  * 识码链接打开注册表。未注册时回落系统浏览器。
@@ -48,7 +49,7 @@ object QrCodeUrlOpenerRegistry {
 
     private fun openSystemBrowser(context: Context, url: String) {
         try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            val intent = Intent(Intent.ACTION_VIEW, url.toUri())
             if (unwrapActivity(context) == null) {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }

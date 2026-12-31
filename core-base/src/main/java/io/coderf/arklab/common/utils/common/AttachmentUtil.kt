@@ -55,11 +55,11 @@ object AttachmentUtil {
     const val TAG: String = "AttachmentUtil"
 
     @JvmStatic
-    fun toStringList(attachmentList: MutableList<AttachmentBean?>?): MutableList<String?>? {
+    fun toStringList(attachmentList: MutableList<AttachmentBean>?): MutableList<String>? {
         if (attachmentList == null) {
             return null
         }
-        return attachmentList.map { it?.path }.toMutableList()
+        return attachmentList.map { it.path }.toMutableList()
     }
 
     /**
@@ -328,17 +328,17 @@ object AttachmentUtil {
     }
 
     @JvmStatic
-    fun getIds(attachmentList: MutableList<AttachmentBean>?): kotlin.String {
+    fun getIds(attachmentList: MutableList<AttachmentBean>?): String {
         return getIds(attachmentList, ",")
     }
 
     /** 服务端 fileId 集合  */
     @JvmStatic
-    fun getFileIdList(attachmentList: MutableList<AttachmentBean>?): MutableList<kotlin.String?> {
+    fun getFileIdList(attachmentList: MutableList<AttachmentBean>?): MutableList<String?> {
         if (attachmentList.isNullOrEmpty()) {
             return mutableListOf<kotlin.String?>()
         }
-        return attachmentList.mapNotNull { it?.fileId }
+        return attachmentList.mapNotNull { it.fileId }
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .toMutableList()
@@ -358,7 +358,7 @@ object AttachmentUtil {
     }
 
     @JvmStatic
-    fun getFileIds(attachmentList: MutableList<AttachmentBean>?): kotlin.String {
+    fun getFileIds(attachmentList: MutableList<AttachmentBean>?): String {
         return getFileIds(attachmentList, ",")
     }
 

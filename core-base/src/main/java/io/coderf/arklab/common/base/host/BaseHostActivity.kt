@@ -10,6 +10,10 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.annotation.MenuRes
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
+import androidx.navigation.NavController
+import androidx.navigation.fragment.NavHostFragment
 import androidx.appcompat.widget.Toolbar
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.lifecycle.ViewModelProvider
@@ -376,6 +380,46 @@ abstract class BaseHostActivity<VM : BaseViewModel<*>> : AppCompatActivity(),
      * 处理 [UiRoute.Custom]。默认忽略；业务页按 [UiRoute.Custom.key] 自行跳转或执行。
      */
     override fun handleCustomRoute(route: UiRoute.Custom) {}
+
+    /**
+     * 用当前可见 NavHost 执行 destination / action 跳转。
+     * 页面有多个 NavHost 时可重写本方法指定目标。
+     */
+    override fun navigateNavDestination(destId: Int, extras: Bundle?): Boolean {
+        val navController = findNavControllerOrNull() ?: return false
+        return try {
+            navController.navigate(destId, extras)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * 查找当前页可用的 NavController。
+     *
+     * @return 优先可见 NavHost；找不到为 null
+     */
+    private fun findNavControllerOrNull(): NavController? {
+        val navHost = findNavHostFragment(supportFragmentManager) ?: return null
+        return navHost.navController
+    }
+
+    /**
+     * 在 Fragment 树中查找 NavHost。
+     *
+     * @param fragmentManager 起始 FragmentManager
+     * @return 可见 NavHost，否则第一个 NavHost；没有则 null
+     */
+    private fun findNavHostFragment(fragmentManager: FragmentManager): NavHostFragment? {
+        val fragments: List<Fragment> = fragmentManager.fragments
+        fragments.filterIsInstance<NavHostFragment>().firstOrNull { it.isVisible }?.let { return it }
+        fragments.filterIsInstance<NavHostFragment>().firstOrNull()?.let { return it }
+        for (fragment in fragments) {
+            findNavHostFragment(fragment.childFragmentManager)?.let { return it }
+        }
+        return null
+    }
 
     override fun onAuthSuccess(data: Bundle?) {
         // default no-op

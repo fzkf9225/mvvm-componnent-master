@@ -12,10 +12,20 @@ namespace：`io.coderf.arklab.gnss`
 
 目前版本为`5.*版本`，适配迁移，可以参考下面的说明
 
+### 5.0.4 （未发布）
+- 修复持续轨迹不再做 60 秒择优
+- 修复单次 getCurrentLocation 失败后继续采
+- 系统 GPS 关着时不再空等 15 秒
+- 修复Android 12+ 大致位置
+
 ### 5.0.3
 - 修复「首个 network 点当轨迹起点偏移过大」：可选冷启动等待 GPS（`gpsAcquireTimeoutSeconds`）；**库默认 0（不等待）**，轨迹场景用 `GpsScene.ContinuousTrack` 或自行设为 15
 - 新增场景预设 `GpsScene` + `GpsSettingConfig.forScene`：`OnceCoarse` / `OncePrecise` / `ContinuousTrack` / `PowerSave` / `GpsOnly`（不改写 `getInstance()`）
 - `GpsCallback` 名称迁移为 `GnssSessionDelegate`；`setGpsCallback` → `setSessionDelegate`，字段 `gpsCallback` → `sessionDelegate`
+- `ContinuousTrack` / `setTrackingQualityMode` 关闭窗口择优，持续轨迹按点输出
+- 单次 `getCurrentLocation` 结果被过滤或为空时，回退持续订阅
+- 冷启动等 GPS 仅在系统 GPS Provider 开启时生效
+- Android 12+ 仅授予大致位置时，引导升级精确位置，不再当成完全未授权
 
 ### 5.0.2
 - 优化一些样式

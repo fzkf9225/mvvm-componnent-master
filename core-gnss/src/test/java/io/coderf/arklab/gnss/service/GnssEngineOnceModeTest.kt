@@ -52,4 +52,34 @@ class GnssEngineOnceModeTest {
             ),
         )
     }
+
+    @Test
+    fun onceStillRunning_fallsBackToContinuousUpdates() {
+        assertTrue(
+            GnssEngine.shouldFallbackToContinuousUpdates(
+                sessionStarted = true,
+                singlePointMode = true,
+            ),
+        )
+    }
+
+    @Test
+    fun onceAcceptedAndStopped_doesNotFallback() {
+        assertFalse(
+            GnssEngine.shouldFallbackToContinuousUpdates(
+                sessionStarted = false,
+                singlePointMode = true,
+            ),
+        )
+    }
+
+    @Test
+    fun continuousSession_doesNotFallbackFromCurrentLocation() {
+        assertFalse(
+            GnssEngine.shouldFallbackToContinuousUpdates(
+                sessionStarted = true,
+                singlePointMode = false,
+            ),
+        )
+    }
 }

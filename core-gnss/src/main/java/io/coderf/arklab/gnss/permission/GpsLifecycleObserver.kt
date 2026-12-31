@@ -204,12 +204,8 @@ class GpsLifecycleObserver constructor(
         callback: (Boolean, String) -> Unit
     ) {
         val ctx = requireHostContext { callback(false, HOST_CONTEXT_MISSING) } ?: return
-        if (PermissionsChecker.getInstance()
-                .lacksPermissions(
-                    ctx,
-                    *GpsSettingConfig.PERMISSIONS_LOCATION
-                )
-        ) {
+        val checker = PermissionsChecker.getInstance()
+        if (checker.lacksPermissions(ctx, Manifest.permission.ACCESS_COARSE_LOCATION)) {
             val dialog = configuredDialog(ctx)
                 .setMessage(
                     configOrDefault(
@@ -242,6 +238,10 @@ class GpsLifecycleObserver constructor(
             }
             return
         }
+        if (checker.lacksPermissions(ctx, Manifest.permission.ACCESS_FINE_LOCATION)) {
+            showPreciseLocationUpgradeDialog(ctx)
+            return
+        }
         if (!checkBackPermission) {
             callback(true, "不请求后台定位权限")
             return
@@ -249,19 +249,43 @@ class GpsLifecycleObserver constructor(
         checkBackgroundPermission(true, callback)
     }
 
+    /**
+     * 用户只授予大致位置时，引导升级到精确位置。
+     * 取消则按「需要精确位置」失败，不把大致位置当成完全未授权。
+     */
+    private fun showPreciseLocationUpgradeDialog(ctx: Context) {
+        val dialog = configuredDialog(ctx)
+            .setMessage(ctx.getString(R.string.gps_precise_permission_message))
+            .setPositiveText(ctx.getString(R.string.gps_precise_permission_positive))
+            .setNegativeText(ctx.getString(R.string.gps_precise_permission_negative))
+            .setCanOutSide(false)
+            .setOnNegativeClickListener {
+                notifyCheckResult(false, ctx.getString(R.string.gps_precise_permission_denied))
+            }
+            .setOnPositiveClickListener { _ ->
+                locationPermissionLauncher?.launch(GpsSettingConfig.PERMISSIONS_LOCATION)
+            }
+            .builder()
+        showGpsConfirmDialogIfIdle(dialog)
+    }
 
     /**
-     * 动态权限获取回调
+     * 动态权限获取回调。
+     * Android 12+ 用户可选大致位置：此时 COARSE 已授予、FINE 未授予，应引导升级而不是整段判失败。
      */
     private var locationPermissionCallback: ActivityResultCallback<Map<String, @JvmSuppressWildcards Boolean>> =
-        ActivityResultCallback<Map<String, @JvmSuppressWildcards Boolean>> { result ->
-            for ((_, value) in result) {
-                if (java.lang.Boolean.FALSE == value) {
-                    notifyCheckResult(false, "请先同意定位权限")
-                    return@ActivityResultCallback
-                }
+        ActivityResultCallback<Map<String, @JvmSuppressWildcards Boolean>> {
+            val ctx = requireHostContext {
+                notifyCheckResult(false, HOST_CONTEXT_MISSING)
+            } ?: return@ActivityResultCallback
+            val checker = PermissionsChecker.getInstance()
+            val hasCoarse = !checker.lacksPermissions(ctx, Manifest.permission.ACCESS_COARSE_LOCATION)
+            val hasFine = !checker.lacksPermissions(ctx, Manifest.permission.ACCESS_FINE_LOCATION)
+            when {
+                hasFine -> activeCheckCallback?.let { checkBackgroundPermission(checkBackPermission, it) }
+                hasCoarse -> showPreciseLocationUpgradeDialog(ctx)
+                else -> notifyCheckResult(false, "请先同意定位权限")
             }
-            activeCheckCallback?.let { checkBackgroundPermission(checkBackPermission, it) }
         }
 
     /**

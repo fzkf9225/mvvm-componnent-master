@@ -50,7 +50,7 @@ class GNSSActivity : BaseVbActivity<GNSSViewModel, ActivityGnssBinding>() {
     override fun setTitleBar(): String = "GPS 工具类"
 
     override fun initView(savedInstanceState: Bundle?) {
-        gpsStarter = GpsStarter(lifecycleOwner = this, context = this)
+        gpsStarter = GpsStarter(lifecycleOwner = this, context = this,stopServiceOnDestroy = true)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 gpsStarter.sessionState.collect { state ->

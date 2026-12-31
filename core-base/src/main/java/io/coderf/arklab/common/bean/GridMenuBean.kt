@@ -5,71 +5,83 @@ import android.os.Parcelable
 import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import androidx.databinding.BaseObservable
+import io.coderf.arklab.common.widget.gridmenu.IGridMenuItem
 
 /**
- * 分页网格菜单数据模型。自定义菜单项可实现 {@link io.coderf.arklab.common.widget.customview.inter.IGridMenuItem}，
- * 或继承本类以保持与 {@link io.coderf.arklab.common.widget.customview.GridMenuView} 的 Parcelable 兼容。
+ * 分页网格菜单数据模型。
+ *
+ * 自定义菜单项可实现 [IGridMenuItem] 后映射为本类。图标优先使用 [iconUrl]，否则使用 [icon]。
  *
  * @author fz
- * @version 1.0
+ * @version 1.1
  * @since 1.0
  * @created 2024/11/22 0:00
+ * @updated 2026/12/31 12:00
  */
-open class GridMenuBean : BaseObservable, Parcelable {
-    var id: Int
+open class GridMenuBean : BaseObservable, Parcelable, IGridMenuItem {
+    /** 稳定标识，供 Diff 判断是否为同一项；`0` 表示未指定。 */
+    override var id: Int = 0
 
-    /**
-     * 图标资源
-     */
+    /** 本地图标资源。 */
     @DrawableRes
-    var icon: Int
+    override var icon: Int = 0
 
-    /**
-     * 标题
-     */
-    var title: String
+    /** 网络图标地址；非空时优先于 [icon]。 */
+    override var iconUrl: String? = null
 
-    /**
-     * 描述
-     */
+    /** 菜单标题。 */
+    override var title: String = ""
+
+    /** 描述文案，点击跳转等业务可自行使用。 */
     var describe: String?
 
     /**
-     * 目标路径，通过intent.setComponent(new ComponentName(requireContext(), className));使用
+     * 目标页面类名，可通过
+     * `intent.setComponent(ComponentName(context, className))` 跳转。
      */
     var componentName: String?
 
-    /**
-     * 图标宽度
-     */
-    var iconWidth: Float?
+    /** 图标宽度（px）；空则回落到控件默认值。 */
+    override var iconWidth: Float? = null
 
-    /**
-     * 图标高度
-     */
-    var iconHeight: Float?
+    /** 图标高度（px）；空则回落到控件默认值。 */
+    override var iconHeight: Float? = null
 
-    /**
-     * 文字与图标的距离
-     */
-    var iconTextMargin: Float?
+    /** 图标与标题间距（px）；空则回落到控件默认值。 */
+    override var iconTextMargin: Float? = null
 
-    /**
-     * 文字颜色
-     */
+    /** 标题颜色；空则回落到控件默认值。 */
     @ColorInt
-    var labelColor: Int?
+    override var labelColor: Int? = null
+
+    /** 标题字号（px）；空则回落到控件默认值。 */
+    override var labelSize: Float? = null
+
+    /** 单色图标着色；空则保持原图。 */
+    @ColorInt
+    override var iconTint: Int? = null
+
+    /** 是否置灰展示。 */
+    override var isGray: Boolean? = false
+
+    /** 数字角标；`null` 或 `<=0` 时不显示数字。 */
+    override var badgeNumber: Int? = null
+
+    /** 文字角标；非空时覆盖数字角标。 */
+    override var badgeText: String? = null
 
     /**
-     * 文字大小
+     * @param id 稳定标识
+     * @param icon 本地图标资源
+     * @param title 标题
+     * @param describe 描述
+     * @param componentName 目标页面类名
+     * @param iconWidth 图标宽度（px）
+     * @param iconHeight 图标高度（px）
+     * @param iconTextMargin 图标与标题间距（px）
+     * @param labelColor 标题颜色
+     * @param labelSize 标题字号（px）
      */
-    var labelSize: Float?
-
-    /**
-     * 是否置灰
-     */
-    var isGray: Boolean? = false
-
     constructor(
         id: Int,
         @DrawableRes icon: Int,
@@ -109,7 +121,11 @@ open class GridMenuBean : BaseObservable, Parcelable {
         componentName: String?
     ) : this(id, icon, title, "", componentName, null, null, null, null, null)
 
-
+    /**
+     * 从 Parcel 还原菜单项，字段顺序需与 [writeToParcel] 保持一致。
+     *
+     * @param parcel 序列化数据
+     */
     constructor(parcel: Parcel) : this(
         id = parcel.readInt(),
         icon = parcel.readInt(),
@@ -121,7 +137,13 @@ open class GridMenuBean : BaseObservable, Parcelable {
         iconTextMargin = parcel.readValue(Float::class.java.classLoader) as? Float,
         labelColor = parcel.readValue(Int::class.java.classLoader) as? Int,
         labelSize = parcel.readValue(Float::class.java.classLoader) as? Float
-    )
+    ) {
+        isGray = parcel.readValue(Boolean::class.java.classLoader) as? Boolean
+        iconUrl = parcel.readString()
+        iconTint = parcel.readValue(Int::class.java.classLoader) as? Int
+        badgeNumber = parcel.readValue(Int::class.java.classLoader) as? Int
+        badgeText = parcel.readString()
+    }
 
     override fun writeToParcel(parcel: Parcel, flags: Int) {
         parcel.writeInt(id)
@@ -134,10 +156,30 @@ open class GridMenuBean : BaseObservable, Parcelable {
         parcel.writeValue(iconTextMargin)
         parcel.writeValue(labelColor)
         parcel.writeValue(labelSize)
+        parcel.writeValue(isGray)
+        parcel.writeString(iconUrl)
+        parcel.writeValue(iconTint)
+        parcel.writeValue(badgeNumber)
+        parcel.writeString(badgeText)
     }
 
     override fun describeContents(): Int {
         return 0
+    }
+
+    /**
+     * Diff / 分页使用的稳定键。
+     *
+     * `id != 0` 时用 id；否则回落到图标、标题、跳转类名与网络地址的组合，避免全部 `id=0` 被当成同一项。
+     *
+     * @return 稳定标识字符串
+     */
+    fun stableKey(): String {
+        return if (id != 0) {
+            "id:$id"
+        } else {
+            "k:$icon|$title|$componentName|$iconUrl"
+        }
     }
 
     override fun equals(other: Any?): Boolean {
@@ -148,6 +190,7 @@ open class GridMenuBean : BaseObservable, Parcelable {
 
         if (id != other.id) return false
         if (icon != other.icon) return false
+        if (iconUrl != other.iconUrl) return false
         if (title != other.title) return false
         if (describe != other.describe) return false
         if (componentName != other.componentName) return false
@@ -156,6 +199,10 @@ open class GridMenuBean : BaseObservable, Parcelable {
         if (iconTextMargin != other.iconTextMargin) return false
         if (labelColor != other.labelColor) return false
         if (labelSize != other.labelSize) return false
+        if (iconTint != other.iconTint) return false
+        if (isGray != other.isGray) return false
+        if (badgeNumber != other.badgeNumber) return false
+        if (badgeText != other.badgeText) return false
 
         return true
     }
@@ -163,6 +210,7 @@ open class GridMenuBean : BaseObservable, Parcelable {
     override fun hashCode(): Int {
         var result = id
         result = 31 * result + icon
+        result = 31 * result + (iconUrl?.hashCode() ?: 0)
         result = 31 * result + title.hashCode()
         result = 31 * result + (describe?.hashCode() ?: 0)
         result = 31 * result + (componentName?.hashCode() ?: 0)
@@ -171,13 +219,18 @@ open class GridMenuBean : BaseObservable, Parcelable {
         result = 31 * result + (iconTextMargin?.hashCode() ?: 0)
         result = 31 * result + (labelColor ?: 0)
         result = 31 * result + (labelSize?.hashCode() ?: 0)
+        result = 31 * result + (iconTint ?: 0)
+        result = 31 * result + (isGray?.hashCode() ?: 0)
+        result = 31 * result + (badgeNumber ?: 0)
+        result = 31 * result + (badgeText?.hashCode() ?: 0)
         return result
     }
 
     override fun toString(): String {
-        return "GridMenuBean(id=$id, icon=$icon, title='$title', describe='$describe', " +
+        return "GridMenuBean(id=$id, icon=$icon, iconUrl=$iconUrl, title='$title', describe='$describe', " +
                 "componentName=$componentName, iconWidth=$iconWidth, iconHeight=$iconHeight, " +
-                "iconTextMargin=$iconTextMargin, labelColor=$labelColor, labelSize=$labelSize)"
+                "iconTextMargin=$iconTextMargin, labelColor=$labelColor, labelSize=$labelSize, " +
+                "iconTint=$iconTint, isGray=$isGray, badgeNumber=$badgeNumber, badgeText=$badgeText)"
     }
 
     companion object CREATOR : Parcelable.Creator<GridMenuBean> {

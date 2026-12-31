@@ -6,6 +6,10 @@
     <string name="gps_background_permission_go_settings">前往设置</string>
     <string name="gps_background_permission_app_details">应用详情</string>
     <string name="gps_background_permission_later">稍后再说</string>
+    <string name="gps_precise_permission_message">当前为大致位置。轨迹记录和精确定位需要「精确位置」，请授权后继续。</string>
+    <string name="gps_precise_permission_positive">授权精确位置</string>
+    <string name="gps_precise_permission_negative">取消</string>
+    <string name="gps_precise_permission_denied">需要精确位置权限</string>
     <string name="title_drawer_uploadsettings">上传设置</string>
     <string name="navigation_drawer_open">打开导航栏</string>
     <string name="navigation_drawer_close">关闭导航栏</string>
